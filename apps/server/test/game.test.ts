@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ColyseusTestServer } from '@colyseus/testing/TestServer';
 import type { PlayerView } from '@mafia/engine';
 import { autoPlay, bootServer, FAST, join, profile, setTimers, sleep, SLOW, waitFor, type TestClient } from './helpers.js';
-import { createStubBot } from '../src/ai/stubBot.js';
+import { createStubBot, type BotAction } from '../src/ai/stubBot.js';
 
 let ts: ColyseusTestServer;
 beforeAll(async () => {
@@ -53,7 +53,8 @@ describe('full game with 3 humans + 2 AI', () => {
       for (const v of c.views) {
         expect(v.viewerId).toBe(me);
         if (v.phase !== 'ended') {
-          expect(v.players.every((p) => !('role' in p))).toBe(true);
+          // 베이직(이 방)은 처형된 사람의 직업만 바로 공개한다: 살아 있는 사람의 직업은 끝까지 안 보인다
+          expect(v.players.every((p) => !('role' in p) || !p.alive)).toBe(true);
           expect(v.you?.role).toBeTruthy();
         }
       }
@@ -101,14 +102,31 @@ describe('full game with 3 humans + 2 AI', () => {
   });
 });
 
+describe('ready can be taken back', () => {
+  it('unready before everyone is ready keeps the game in role_reveal', async () => {
+    setTimers(SLOW);
+    const { room, clients } = await lobby(5, { capacity: 5 });
+    clients[0]!.send('start');
+    await waitFor(() => room.state.phase === 'role_reveal');
+    clients[0]!.send('ready');
+    clients[0]!.send('unready');
+    await sleep(100);
+    for (const x of clients.slice(1)) x.send('ready');
+    await sleep(200);
+    expect(room.state.phase).toBe('role_reveal');
+    clients[0]!.send('ready');
+    await waitFor(() => room.state.phase === 'night');
+  });
+});
+
 describe('server-only phase actions', () => {
-  it('clients cannot skipTurn, resolveVote, resolveNight, startDiscussion or timeout', async () => {
+  it('clients cannot send endChat, resolveVote, resolveFinalVote, resolveNight, startDay or timeout', async () => {
     setTimers(SLOW);
     const { room, clients } = await lobby(5, { capacity: 5 });
     clients[0]!.send('start');
     await waitFor(() => room.state.phase === 'role_reveal');
 
-    const forbidden = ['timeout', 'resolveNight', 'startDiscussion', 'skipTurn', 'resolveVote'];
+    const forbidden = ['timeout', 'resolveNight', 'startDay', 'endChat', 'resolveVote', 'resolveFinalVote', 'skipTurn', 'startDiscussion'];
     const c = clients[1]!;
     for (const t of forbidden) c.send(t);
     await waitFor(() => c.errors().length >= forbidden.length);
@@ -180,7 +198,7 @@ describe('private channels', () => {
     }
     const other = clients.find((x) => x !== victim)!;
     expect(other.errors()).toContain('not_dead');
-    // dead speaking is blocked by the engine (not their turn / dead actor)
+    // dead speaking is blocked by the engine (wrong phase here, dead actor in the day)
     victim.send('speak', { text: '유령' });
     await waitFor(() => victim.errors().length >= 1);
   });
@@ -242,25 +260,146 @@ describe('clock sync', () => {
   });
 });
 
+describe('room time settings reach the game', () => {
+  it('the night uses the host-chosen seconds', async () => {
+    // AI 가 밤에 바로 움직여 일찍 끝나지 않도록 늦춘다
+    setTimers({ ...SLOW, aiActMs: 60_000 });
+    const { room, host } = await lobby(1, { capacity: 5, mode: 'classic' });
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('setTimes', { nightSec: 150, daySec: 420 });
+    await waitFor(() => room.state.daySec === 420);
+    const spans: Record<string, number> = {};
+    host.room.onStateChange((st: any) => {
+      if (st.deadline > 0) spans[st.phase] = st.deadline - st.serverNow;
+    });
+    host.send('start');
+    await waitFor(() => room.state.phase === 'role_reveal');
+    host.send('ready');
+    await waitFor(() => spans.night !== undefined, 5000, 'night span');
+    expect(spans.night).toBe(150 * SLOW.secondMs);
+  });
+});
+
 describe('stub bot', () => {
-  it('acts only from its own view and never targets teammates or itself', () => {
-    const bot = createStubBot(() => 0);
-    const view = (role: 'mafia' | 'citizen', phase: PlayerView['phase']): PlayerView => ({
+  const view = (over: Partial<PlayerView> & { role?: 'mafia' | 'citizen' } = {}): PlayerView => {
+    const { role = 'citizen', ...rest } = over;
+    return {
       viewerId: 'a',
       you: role === 'mafia' ? { role, teammates: ['b'] } : { role },
       players: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, isAI: true, alive: true })),
-      phase,
+      mode: 'classic',
+      phase: 'night',
       day: 1,
-      currentSpeaker: 'a',
       messages: [],
+      suspicion: {},
+      mySuspect: null,
+      nominee: null,
       lastNightResult: null,
       lastVoteResult: null,
+      lastFinalVote: null,
       result: null,
-    });
-    expect(bot.decide(view('mafia', 'role_reveal'))).toEqual({ type: 'ready' });
-    expect(bot.decide(view('mafia', 'night'))).toEqual({ type: 'mafiaTarget', targetId: 'c' });
-    expect(bot.decide(view('citizen', 'night'))).toBeNull();
-    expect(bot.decide(view('citizen', 'discussion'))).toEqual({ type: 'speak', text: '...' });
-    expect(bot.decide(view('citizen', 'vote'))).toEqual({ type: 'castVote', targetId: null });
+      ...rest,
+    };
+  };
+  type Decision = BotAction | BotAction[] | null;
+  const list = (d: unknown) => (Array.isArray(d) ? d : d ? [d] : []) as BotAction[];
+
+  it('acts only from its own view and never targets teammates or itself', () => {
+    const bot = createStubBot(() => 0);
+    expect(bot.decide(view({ role: 'mafia', phase: 'role_reveal' }))).toEqual({ type: 'ready' });
+    expect(bot.decide(view({ role: 'mafia', phase: 'night' }))).toEqual({ type: 'mafiaTarget', targetId: 'c' });
+    expect(bot.decide(view({ phase: 'night' }))).toBeNull();
+    expect(bot.decide(view({ phase: 'vote' }))).toEqual({ type: 'castVote', targetId: null });
+  });
+
+  it('says at most one short line per chat phase, only while alive', () => {
+    const lines = (phase: PlayerView['phase'], rand: () => number, mode: 'classic' | 'basic' = 'classic') =>
+      list(createStubBot(rand).decide(view({ phase, mode }))).filter((a) => a.type === 'speak');
+    for (const phase of ['free_talk', 'discussion'] as const) {
+      expect(lines(phase, () => 0)).toHaveLength(1);
+      expect(lines(phase, () => 0.99)).toHaveLength(0);
+      const [line] = lines(phase, () => 0) as { text: string }[];
+      expect(line!.text.length).toBeGreaterThan(0);
+      expect(line!.text.length).toBeLessThanOrEqual(30);
+    }
+    expect(lines('discussion', () => 0, 'basic')).toHaveLength(1);
+    const dead = view({ phase: 'free_talk', players: ['a', 'b'].map((id) => ({ id, name: id, isAI: true, alive: id !== 'a' })) });
+    expect(createStubBot(() => 0).decide(dead)).toBeNull();
+  });
+
+  it('sets a suspicion mark in classic discussion only, never on itself or a teammate', () => {
+    const bot = createStubBot(() => 0);
+    const marks = (v: PlayerView) => list(bot.decide(v)).filter((a) => a.type === 'suspect');
+    expect(marks(view({ phase: 'discussion' }))).toEqual([{ type: 'suspect', targetId: 'b' }]);
+    expect(marks(view({ role: 'mafia', phase: 'discussion' }))).toEqual([{ type: 'suspect', targetId: 'c' }]);
+    expect(marks(view({ phase: 'discussion', mode: 'basic' }))).toEqual([]);
+    expect(marks(view({ phase: 'free_talk' }))).toEqual([]);
+  });
+
+  it('the nominee says one line in last words; others stay quiet; voters approve or reject in the final vote', () => {
+    const bot = createStubBot(() => 0);
+    expect(bot.decide(view({ phase: 'last_words', nominee: 'a' }))).toMatchObject({ type: 'speak' });
+    expect(bot.decide(view({ phase: 'last_words', nominee: 'b' }))).toBeNull();
+    expect(bot.decide(view({ phase: 'final_vote', nominee: 'a' }))).toBeNull();
+    const yes = createStubBot(() => 0).decide(view({ phase: 'final_vote', nominee: 'b' }));
+    const no = createStubBot(() => 0.99).decide(view({ phase: 'final_vote', nominee: 'b' }));
+    expect(yes).toMatchObject({ type: 'finalVote' });
+    expect(no).toMatchObject({ type: 'finalVote' });
+    expect((yes as Exclude<Decision, unknown[]>)).not.toEqual(no);
+    // a mafia never convicts a teammate
+    expect(createStubBot(() => 0).decide(view({ role: 'mafia', phase: 'final_vote', nominee: 'b' }))).toEqual({ type: 'finalVote', approve: false });
+  });
+});
+
+describe('client messages for the new day', () => {
+  it('suspect and finalVote are validated before they reach the engine', async () => {
+    setTimers(SLOW);
+    const { room, clients } = await lobby(5, { capacity: 5, mode: 'classic' });
+    clients[0]!.send('start');
+    await waitFor(() => room.state.phase === 'role_reveal');
+    const c = clients[1]!;
+    c.send('finalVote', {});
+    c.send('finalVote', { approve: 'yes' });
+    c.send('suspect', { targetId: 5 });
+    await waitFor(() => c.errors().length >= 3);
+    expect(c.errors()).toEqual(['invalid_payload', 'invalid_payload', 'invalid_payload']);
+    // 올바른 모양이면 엔진까지 가서 단계 오류가 난다
+    c.send('finalVote', { approve: true });
+    c.send('suspect', { targetId: null });
+    await waitFor(() => c.errors().length >= 5);
+    expect(c.errors().slice(3)).toEqual(['wrong_phase', 'wrong_phase']);
+  });
+});
+
+async function fullGame(mode: 'basic' | 'classic') {
+  setTimers(FAST);
+  const { room, clients, host } = await lobby(2, { capacity: 5, mode });
+  host.send('setAiSeats', 3);
+  await waitFor(() => room.state.seats.length === 5);
+  for (const c of clients) autoPlay(c);
+  host.send('start');
+  await waitFor(() => room.state.phase === 'ended', 60_000, 'game end');
+  await waitFor(() => clients.every((c) => c.lastView()?.phase === 'ended'));
+  return { room, clients };
+}
+
+describe('full games with bots reach ended', () => {
+  it('basic', async () => {
+    const { room, clients } = await fullGame('basic');
+    const phases = new Set(clients[0]!.views.map((v) => v.phase));
+    expect(phases.has('free_talk')).toBe(false);
+    expect(['mafia', 'citizens', 'draw']).toContain(room.state.gameResult);
+  });
+  it('classic, through free_talk, discussion, vote and (when someone is nominated) the last words and final vote', async () => {
+    const { room, clients } = await fullGame('classic');
+    const phases = new Set(clients[0]!.views.map((v) => v.phase));
+    for (const p of ['night', 'morning', 'free_talk', 'discussion', 'vote']) expect(phases.has(p as never)).toBe(true);
+    expect(['mafia', 'citizens', 'draw']).toContain(room.state.gameResult);
+    // 지목이 생긴 판이라면 최후의 발언은 항상 찬반 투표로 이어졌다
+    const seq = clients[0]!.views.map((v) => v.phase);
+    for (let i = 0; i < seq.length; i++) if (seq[i] === 'last_words') expect(seq.slice(i).includes('final_vote')).toBe(true);
+    // 비밀 투표: 어떤 뷰에도 직업이 새지 않는다 (끝나기 전, 베이직이 아닌 클래식)
+    for (const c of clients) for (const v of c.views) if (v.phase !== 'ended') expect(v.players.every((p) => p.role === undefined)).toBe(true);
   });
 });

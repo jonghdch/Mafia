@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { Room, ServerError, type Client } from '@colyseus/core';
-import type { GameConfig, GameMode } from '@mafia/engine';
+import { DEFAULT_TIMES, isValidTimes, teamOf, type GameConfig, type GameMode } from '@mafia/engine';
 import { createStubBot, type Bot } from '../ai/stubBot.js';
 import { AI_NAMES, AI_NAMES_FALLBACK, DEFAULT_THEME, limits, timers } from '../config.js';
 import { GameSession, type ClientGameAction, type Outcome } from '../game/GameSession.js';
@@ -14,7 +14,8 @@ import {
   type RoomStatus,
   type Visibility,
 } from '../protocol.js';
-import { ChatLineSchema, MafiaState, SeatSchema } from '../state.js';
+import { getReplayStore, type Outcome3 } from '../replay/ReplayStore.js';
+import { ChatLineSchema, MafiaState, SeatSchema, SpectatorSchema } from '../state.js';
 
 export const ROOM_NAME = 'mafia';
 const INVALID_OPTIONS = 4002;
@@ -25,6 +26,15 @@ interface Human {
   profileId: string;
   joinSeq: number;
 }
+
+/** 관전자: 자리 없이 공개 정보만 본다. 대기실에서만 들어올 수 있다 */
+interface Spectator {
+  id: string;
+  profileId: string;
+}
+
+/** onAuth 가 돌려주는 값: 검증된 프로필 + 관전 여부 */
+type Auth = Profile & { spectate: boolean };
 
 const authError = (code: AuthErrorCode) => new ServerError(AUTH_ERROR_NUMBER, code);
 
@@ -38,12 +48,18 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private readonly humans = new Map<string, Human>(); // seatId -> human
   private readonly sessionToSeat = new Map<string, string>();
   private readonly clientBySeat = new Map<string, Client>();
+  private readonly spectators = new Map<string, Spectator>(); // spectatorId -> spectator
+  private readonly sessionToSpectator = new Map<string, string>();
+  private readonly clientBySpectator = new Map<string, Client>();
   private readonly reconnecting = new Set<string>();
   private readonly reconnectWaits = new Map<string, { reject: Function }>(); // seatId -> pending allowReconnection
   private readonly lastChatAt = new Map<string, number>();
   private joinCounter = 0;
+  private spectatorCounter = 0;
   private aiCounter = 0;
   private session: GameSession | undefined;
+  /** 이번 판의 사건 일지 번호. 저장에 실패했거나 아직 안 끝났으면 null */
+  private replayId: number | null = null;
 
   onCreate(options: unknown) {
     const o = (options ?? {}) as Record<string, unknown>;
@@ -59,6 +75,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     ) {
       throw new ServerError(INVALID_OPTIONS, 'invalid_options');
     }
+    // 밤·낮 길이: 없으면 모드 기본값, 있으면 허용 범위여야 한다
+    const nightSec = o.nightSec === undefined ? DEFAULT_TIMES[mode ?? 'classic'].nightSec : o.nightSec;
+    const daySec = o.daySec === undefined ? DEFAULT_TIMES[mode ?? 'classic'].daySec : o.daySec;
+    if (!isValidTimes(nightSec, daySec)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
     if (visibility === 'private') {
       if (!isValidPassword(o.password)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
       this.passwordHash = hashPassword(o.password);
@@ -77,6 +97,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.mode = mode;
     st.theme = theme;
     st.capacity = capacity;
+    st.nightSec = nightSec as number;
+    st.daySec = daySec as number;
     st.code = code;
     st.status = 'waiting';
     st.hostId = '';
@@ -98,13 +120,20 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   // ---- join / leave ----
 
-  onAuth(_client: Client, options: unknown): Profile {
+  onAuth(_client: Client, options: unknown): Auth {
     const profile = parseProfile(options);
     if (!profile) throw authError('invalid_profile');
     if (this.banned.has(profile.profileId)) throw authError('kicked');
-    if (this.session) throw authError('game_started');
-    if (this.totalSeats() >= this.state.capacity) throw authError('room_full');
-    const dup = [...this.humans.values()].some((h) => h.profileId === profile.profileId);
+    if (this.session) throw authError('game_started'); // 관전도 시작 전에만
+    const spectate = (options as { spectate?: unknown } | null)?.spectate === true;
+    if (spectate) {
+      if (this.spectators.size >= limits.spectatorMax) throw authError('spectators_full');
+    } else if (this.totalSeats() >= this.state.capacity) {
+      throw authError('room_full');
+    }
+    const dup =
+      [...this.humans.values()].some((h) => h.profileId === profile.profileId) ||
+      [...this.spectators.values()].some((x) => x.profileId === profile.profileId);
     if (dup) throw authError('invalid_profile');
     if (this.passwordHash) {
       const o = (options ?? {}) as Record<string, unknown>;
@@ -114,11 +143,12 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
         if (!verifyPassword(o.password, this.passwordHash)) throw authError('wrong_password');
       }
     }
-    return profile;
+    return { ...profile, spectate };
   }
 
-  onJoin(client: Client, _options: unknown, auth?: Profile) {
-    const profile = (client.auth ?? auth) as Profile;
+  onJoin(client: Client, _options: unknown, auth?: Auth) {
+    const profile = (client.auth ?? auth) as Auth;
+    if (profile.spectate) return this.joinSpectator(client, profile);
     if (this.totalSeats() >= this.state.capacity) throw authError('room_full');
     const seatId = `h${++this.joinCounter}`;
     this.humans.set(seatId, { seatId, profileId: profile.profileId, joinSeq: this.joinCounter });
@@ -133,11 +163,25 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.refresh();
   }
 
+  private joinSpectator(client: Client, profile: Auth) {
+    if (this.session) throw authError('game_started');
+    if (this.spectators.size >= limits.spectatorMax) throw authError('spectators_full');
+    const id = `s${++this.spectatorCounter}`;
+    this.spectators.set(id, { id, profileId: profile.profileId });
+    this.sessionToSpectator.set(client.sessionId, id);
+    this.clientBySpectator.set(id, client);
+    this.state.spectators.push(new SpectatorSchema({ id, nickname: profile.nickname }));
+    this.state.serverNow = Date.now();
+    client.send('you', { spectator: true });
+    this.refresh();
+  }
+
   onDrop(client: Client) {
-    const seatId = this.sessionToSeat.get(client.sessionId);
+    const specId = this.sessionToSpectator.get(client.sessionId);
+    const seatId = specId ?? this.sessionToSeat.get(client.sessionId);
     if (!seatId) return;
     this.reconnecting.add(seatId);
-    this.setConnected(seatId, false);
+    if (!specId) this.setConnected(seatId, false);
     // lobby: a shorter window; when it runs out onLeave removes the seat as for any leave
     const wait = this.allowReconnection(client, this.session ? timers.reconnectSeconds : timers.lobbyReconnectSeconds);
     this.reconnectWaits.set(seatId, wait);
@@ -145,6 +189,16 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   onReconnect(client: Client) {
+    const specId = this.sessionToSpectator.get(client.sessionId);
+    if (specId) {
+      this.reconnecting.delete(specId);
+      this.reconnectWaits.delete(specId);
+      this.clientBySpectator.set(specId, client);
+      this.state.serverNow = Date.now();
+      client.send('you', { spectator: true });
+      if (this.session) client.send('view', this.session.publicView());
+      return;
+    }
     const seatId = this.sessionToSeat.get(client.sessionId);
     if (!seatId) return;
     this.reconnecting.delete(seatId);
@@ -157,10 +211,23 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (this.session) {
       client.send('view', this.session.view(seatId));
       client.send('privateChats', this.session.chatsFor(seatId));
+      if (this.replayId !== null) client.send('replay', { id: this.replayId });
     }
   }
 
   onLeave(client: Client) {
+    const specId = this.sessionToSpectator.get(client.sessionId);
+    if (specId) {
+      this.sessionToSpectator.delete(client.sessionId);
+      this.reconnecting.delete(specId);
+      this.reconnectWaits.delete(specId);
+      this.clientBySpectator.delete(specId);
+      this.spectators.delete(specId);
+      const i = this.state.spectators.findIndex((x) => x.id === specId);
+      if (i >= 0) this.state.spectators.splice(i, 1);
+      this.refresh();
+      return;
+    }
     const seatId = this.sessionToSeat.get(client.sessionId);
     if (!seatId) return; // kicked earlier, already cleaned up
     this.sessionToSeat.delete(client.sessionId);
@@ -179,25 +246,35 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   // ---- messages ----
 
+  /** 관전자는 어떤 요청도 보낼 수 없다 (사용자 2026-10-20: 채팅·조작 전부 거절) */
+  private onMember(type: string, fn: (client: Client, msg: unknown) => void) {
+    this.onMessage(type, (client, msg) => {
+      if (this.sessionToSpectator.has(client.sessionId)) return this.sendError(client, 'spectator');
+      fn(client, msg);
+    });
+  }
+
   private registerMessages() {
-    this.onMessage('chat', (client, msg) => this.onChat(client, msg));
-    this.onMessage('setAiSeats', (client, msg) => this.reply(client, this.setAiSeats(client, msg)));
-    this.onMessage('kick', (client, msg) => this.reply(client, this.kick(client, msg)));
-    this.onMessage('start', (client) => this.reply(client, this.startGame(client)));
-    this.onMessage('backToLobby', (client) => this.reply(client, this.backToLobby(client)));
-    this.onMessage('getInviteToken', (client) => {
+    this.onMember('chat', (client, msg) => this.onChat(client, msg));
+    this.onMember('setAiSeats', (client, msg) => this.reply(client, this.setAiSeats(client, msg)));
+    this.onMember('removeAi', (client, msg) => this.reply(client, this.removeAi(client, msg)));
+    this.onMember('setTimes', (client, msg) => this.reply(client, this.setTimes(client, msg)));
+    this.onMember('kick', (client, msg) => this.reply(client, this.kick(client, msg)));
+    this.onMember('start', (client) => this.reply(client, this.startGame(client)));
+    this.onMember('backToLobby', (client) => this.reply(client, this.backToLobby(client)));
+    this.onMember('getInviteToken', (client) => {
       if (!this.sessionToSeat.has(client.sessionId)) return this.sendError(client, 'not_member');
       this.inviteToken ??= randomBytes(16).toString('hex');
       client.send('inviteToken', { token: this.inviteToken });
     });
-    this.onMessage('mafiaChat', (client, msg) =>
+    this.onMember('mafiaChat', (client, msg) =>
       this.reply(client, this.withSeat(client, (s, id) => s.mafiaSay(id, (msg as { text?: unknown } | undefined)?.text))));
-    this.onMessage('deadChat', (client, msg) =>
+    this.onMember('deadChat', (client, msg) =>
       this.reply(client, this.withSeat(client, (s, id) => s.deadSay(id, (msg as { text?: unknown } | undefined)?.text))));
     for (const type of GAME_MESSAGES) {
-      this.onMessage(type, (client, msg) => this.onGameMessage(client, type, msg));
+      this.onMember(type, (client, msg) => this.onGameMessage(client, type, msg));
     }
-    // Anything else (skipTurn, resolveNight, resolveVote, startDiscussion, timeout, ...) is refused.
+    // Anything else (endChat, resolveNight, resolveVote, resolveFinalVote, startDay, timeout, ...) is refused.
     this.onMessage('*', (client) => this.sendError(client, 'unknown_message'));
   }
 
@@ -212,6 +289,19 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.lastChatAt.set(seat.id, now);
     this.state.chat.push(new ChatLineSchema({ seatId: seat.id, nickname: seat.nickname, text, at: now }));
     while (this.state.chat.length > limits.lobbyChatKeep) this.state.chat.shift();
+  }
+
+  /** 대기실에서 방장이 고른 AI 한 자리를 뺀다 (사용자 2026-10-20: AI 카드를 누르면 빠짐) */
+  private removeAi(client: Client, msg: unknown): Outcome {
+    const denied = this.requireHost(client);
+    if (denied) return denied;
+    if (this.session) return { ok: false, code: 'game_started' };
+    const seatId = (msg as { seatId?: unknown } | undefined)?.seatId;
+    const i = this.state.seats.findIndex((s) => s.id === seatId);
+    if (i < 0 || !this.state.seats[i]!.isAI) return { ok: false, code: 'not_ai' };
+    this.state.seats.splice(i, 1);
+    this.refresh();
+    return { ok: true };
   }
 
   private setAiSeats(client: Client, msg: unknown): Outcome {
@@ -240,6 +330,22 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       current++;
     }
     this.refresh();
+    return { ok: true };
+  }
+
+  /** 대기실에서만, 방장만. 보낸 쪽만 바꾸고 나머지는 그대로 둔 채 전체가 범위 안인지 본다 */
+  private setTimes(client: Client, msg: unknown): Outcome {
+    const denied = this.requireHost(client);
+    if (denied) return denied;
+    if (this.session) return { ok: false, code: 'game_started' };
+    const o = (msg && typeof msg === 'object' ? msg : {}) as Record<string, unknown>;
+    const nightSec = o.nightSec === undefined ? this.state.nightSec : o.nightSec;
+    const daySec = o.daySec === undefined ? this.state.daySec : o.daySec;
+    if ((o.nightSec === undefined && o.daySec === undefined) || !isValidTimes(nightSec, daySec)) {
+      return { ok: false, code: 'invalid_times' };
+    }
+    this.state.nightSec = nightSec as number;
+    this.state.daySec = daySec as number;
     return { ok: true };
   }
 
@@ -307,10 +413,12 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
           deliverChat: (channel, recipients, line) => {
             for (const id of recipients) this.clientBySeat.get(id)?.send(channel === 'mafia' ? 'mafiaChat' : 'deadChat', line);
           },
+          ended: () => this.saveReplay(),
         },
         timers,
         bots,
         names,
+        { nightSec: this.state.nightSec, daySec: this.state.daySec },
       );
     } catch {
       return { ok: false, code: 'invalid_config' };
@@ -326,6 +434,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (!this.session || !this.session.ended) return { ok: false, code: 'game_not_ended' };
     this.session.dispose();
     this.session = undefined;
+    this.replayId = null;
     for (const h of [...this.humans.values()]) {
       if (!this.clientBySeat.has(h.seatId)) {
         this.removeSeat(h.seatId);
@@ -341,6 +450,38 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.fixHost();
     this.refresh();
     return { ok: true };
+  }
+
+  /** 끝난 판을 사건 일지에 저장하고 접속 중인 사람에게 번호를 알린다. 실패해도 방은 계속 돈다. */
+  private saveReplay() {
+    const session = this.session;
+    if (!session) return;
+    try {
+      const data = session.replayData();
+      const result = session.snapshot.result;
+      if (!result) return;
+      const participants = [...this.humans.values()].flatMap((h) => {
+        const p = data.players.find((x) => x.id === h.seatId);
+        if (!p) return [];
+        const outcome: Outcome3 = result === 'draw' ? 'draw' : teamOf(p.role) === result ? 'win' : 'loss';
+        return [{ profileId: h.profileId, seatId: h.seatId, role: p.role, outcome }];
+      });
+      const id = getReplayStore().save({
+        endedAt: Date.now(),
+        mode: this.state.mode as GameMode,
+        visibility: this.state.visibility === 'private' ? 'private' : 'public',
+        theme: this.state.theme,
+        result,
+        days: data.days,
+        players: data.players,
+        log: data.log,
+        participants,
+      });
+      this.replayId = id;
+      for (const client of this.clientBySeat.values()) client.send('replay', { id });
+    } catch (e) {
+      console.error('replay: save failed', e);
+    }
   }
 
   private onGameMessage(client: Client, type: (typeof GAME_MESSAGES)[number], msg: unknown) {
@@ -414,6 +555,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private publishViews() {
     if (!this.session) return;
     for (const [seatId, client] of this.clientBySeat) client.send('view', this.session.view(seatId));
+    if (this.clientBySpectator.size === 0) return;
+    const pub = this.session.publicView(); // 관전자 모두 같은 공개 view
+    for (const client of this.clientBySpectator.values()) client.send('view', pub);
   }
 
   private refresh() {
@@ -434,6 +578,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       players: s.seats.length,
       capacity: s.capacity,
       status: s.status as RoomStatus,
+      spectators: s.spectators.length,
     };
     this.setMetadata(meta).catch(() => {});
   }
@@ -443,6 +588,7 @@ function parseGameAction(type: (typeof GAME_MESSAGES)[number], msg: unknown): Cl
   const o = (msg && typeof msg === 'object' ? msg : {}) as Record<string, unknown>;
   switch (type) {
     case 'ready':
+    case 'unready':
       return { type };
     case 'mafiaTarget':
     case 'doctorProtect':
@@ -450,8 +596,11 @@ function parseGameAction(type: (typeof GAME_MESSAGES)[number], msg: unknown): Cl
       return typeof o.targetId === 'string' ? { type, targetId: o.targetId } : null;
     case 'speak':
       return typeof o.text === 'string' ? { type, text: o.text } : null;
+    case 'suspect':
     case 'castVote':
       if (o.targetId === undefined || o.targetId === null) return { type, targetId: null };
       return typeof o.targetId === 'string' ? { type, targetId: o.targetId } : null;
+    case 'finalVote':
+      return typeof o.approve === 'boolean' ? { type, approve: o.approve } : null;
   }
 }

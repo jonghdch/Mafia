@@ -3,13 +3,59 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import type express from 'express';
 import { MafiaRoom, ROOM_NAME } from './rooms/MafiaRoom.js';
 import type { RoomListing } from './protocol.js';
+import { getReplayStore, setReplayStore, type ReplayStore } from './replay/ReplayStore.js';
 
 async function listings() {
   const rooms = await matchMaker.query({ name: ROOM_NAME });
   return rooms.filter((r) => r.metadata && typeof r.metadata.code === 'string');
 }
 
-export function registerRoutes(app: express.Application) {
+const REPLAY_PAGE = 20;
+const positiveInt = (v: unknown): number | null =>
+  typeof v === 'string' && /^[1-9]\d{0,14}$/.test(v) ? Number(v) : null;
+const profileParam = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 64 ? v : null);
+
+export function registerRoutes(app: express.Application, store: () => ReplayStore = getReplayStore) {
+  // 내가 한 게임만. 계정이 없으므로 프로필 ID 가 열쇠다
+  app.get('/api/replays', (req, res) => {
+    const profile = profileParam(req.query.profile);
+    const { outcome, before, limit } = req.query;
+    const lim = limit === undefined ? REPLAY_PAGE : positiveInt(limit);
+    const bef = before === undefined ? undefined : positiveInt(before);
+    if (!profile || lim === null || bef === null || (outcome !== undefined && outcome !== 'win' && outcome !== 'loss')) {
+      res.status(400).json({ error: 'bad_request' });
+      return;
+    }
+    const size = Math.min(lim, REPLAY_PAGE);
+    try {
+      const rows = store().list(profile, { outcome, before: bef, limit: size + 1 });
+      res.json({ items: rows.slice(0, size), more: rows.length > size });
+    } catch (e) {
+      console.error('replay: list failed', e);
+      res.status(500).json({ error: 'server_error' });
+    }
+  });
+
+  app.get('/api/replays/:id', (req, res) => {
+    const profile = profileParam(req.query.profile);
+    const id = positiveInt(req.params.id);
+    if (!profile || id === null) {
+      res.status(400).json({ error: 'bad_request' });
+      return;
+    }
+    try {
+      const replay = store().get(id, profile);
+      if (!replay) {
+        res.status(404).json({ error: 'not_found' });
+        return;
+      }
+      res.json(replay);
+    } catch (e) {
+      console.error('replay: get failed', e);
+      res.status(500).json({ error: 'server_error' });
+    }
+  });
+
   app.get('/api/rooms', async (_req, res) => {
     const out: RoomListing[] = (await listings()).map((r) => {
       const m = r.metadata as RoomListing;
@@ -22,6 +68,7 @@ export function registerRoutes(app: express.Application) {
         players: m.players,
         capacity: m.capacity,
         status: m.status,
+        spectators: m.spectators ?? 0,
       };
     });
     res.json(out);
@@ -40,11 +87,12 @@ export function registerRoutes(app: express.Application) {
 }
 
 /** Build (not start) the game server. No `.env` loading: configuration is `PORT` from the process env only. */
-export function createServer() {
+export function createServer(opts: { replays?: ReplayStore } = {}) {
+  if (opts.replays) setReplayStore(opts.replays);
   return defineServer({
     rooms: { [ROOM_NAME]: defineRoom(MafiaRoom) },
     transport: new WebSocketTransport(),
-    express: registerRoutes,
+    express: (app) => registerRoutes(app),
     greet: false,
   });
 }

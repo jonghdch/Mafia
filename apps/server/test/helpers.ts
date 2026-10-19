@@ -4,29 +4,38 @@ import { ColyseusTestServer } from '@colyseus/testing/TestServer';
 import '@colyseus/testing/Room.ext';
 import { timers } from '../src/config.js';
 import { createServer } from '../src/server.js';
+import { createMemoryReplayStore, type ReplayStore } from '../src/replay/ReplayStore.js';
 import { createStubBot } from '../src/ai/stubBot.js';
 
 export const FAST = {
   roleRevealMs: 3_000,
-  nightMs: 500,
   morningMs: 30,
-  discussionTurnMs: 500,
-  voteMs: 500,
+  voteMs: 300,
+  lastWordsMs: 150,
+  finalVoteMs: 150,
+  // 방 설정의 1초(밤·낮 길이)를 2ms 로 줄인다: 베이직 기본 = 밤 60ms · 토론 300ms
+  secondMs: 2,
   reconnectSeconds: 60,
   lobbyReconnectSeconds: 1,
   aiActMs: 10,
   aiSpeakMs: 10,
+  aiSpeakJitterMs: 0,
 };
-export const SLOW = { ...FAST, roleRevealMs: 60_000, nightMs: 60_000, morningMs: 60_000, discussionTurnMs: 60_000, voteMs: 60_000 };
+export const SLOW = {
+  ...FAST,
+  roleRevealMs: 60_000, morningMs: 60_000, voteMs: 60_000, lastWordsMs: 60_000, finalVoteMs: 60_000,
+  secondMs: 1_000,
+};
 
 export function setTimers(t: typeof FAST) {
   Object.assign(timers, t);
 }
 
+// 서버는 모든 주소(::)에 붙으므로, 빈 포트도 같은 범위에서 찾아야 다른 프로세스와 겹치지 않는다
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => {
+    s.listen(0, () => {
       const { port } = s.address() as net.AddressInfo;
       s.close(() => resolve(port));
     });
@@ -34,11 +43,17 @@ async function freePort(): Promise<number> {
   });
 }
 
-export async function bootServer(): Promise<ColyseusTestServer> {
-  const server = createServer();
-  const port = await freePort();
-  await server.listen(port);
-  return new ColyseusTestServer(server);
+export async function bootServer(replays: ReplayStore = createMemoryReplayStore()): Promise<ColyseusTestServer> {
+  // 찾은 포트를 그사이 누가 가져가면 한 번 더 찾는다
+  for (let attempt = 0; ; attempt++) {
+    const server = createServer({ replays });
+    try {
+      await server.listen(await freePort());
+      return new ColyseusTestServer(server);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE' || attempt >= 2) throw e;
+    }
+  }
 }
 
 export interface Msg {
@@ -56,7 +71,7 @@ export interface TestClient {
   send(type: string, data?: unknown): void;
 }
 
-const LISTENED = ['you', 'view', 'error', 'kicked', 'inviteToken', 'mafiaChat', 'deadChat', 'privateChats'];
+const LISTENED = ['you', 'replay', 'view', 'error', 'kicked', 'inviteToken', 'mafiaChat', 'deadChat', 'privateChats'];
 
 let n = 0;
 export function profile(nickname: string, extra: Record<string, unknown> = {}) {
@@ -113,13 +128,15 @@ export function autoPlay(c: TestClient) {
   const bot = createStubBot();
   let last = '';
   c.room.onMessage('view', (v: PlayerView) => {
-    const key = `${v.phase}|${v.day}|${v.currentSpeaker}|${v.messages.length}`;
+    const key = `${v.phase}|${v.day}`;
     if (key === last) return;
     last = key;
-    const a = bot.decide(v);
-    if (a && !(a instanceof Promise)) {
-      const { type, ...rest } = a;
-      c.send(type, rest);
+    const d = bot.decide(v);
+    if (d && !(d instanceof Promise)) {
+      for (const a of Array.isArray(d) ? d : [d]) {
+        const { type, ...rest } = a;
+        c.send(type, rest);
+      }
     }
   });
 }

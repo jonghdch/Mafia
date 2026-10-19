@@ -1,7 +1,7 @@
 import type { PlayerView } from '@mafia/engine';
 
 /** Stable error codes. Auth errors are the ServerError message; message errors go in `{type:'error', code}`. */
-export const AUTH_ERRORS = ['room_full', 'game_started', 'wrong_password', 'kicked', 'invalid_profile'] as const;
+export const AUTH_ERRORS = ['room_full', 'game_started', 'wrong_password', 'kicked', 'invalid_profile', 'spectators_full'] as const;
 export type AuthErrorCode = (typeof AUTH_ERRORS)[number];
 
 /** Numeric close/error code used with ServerError for auth failures (message carries the stable string). */
@@ -19,16 +19,21 @@ export interface RoomListing {
   players: number;
   capacity: number;
   status: RoomStatus;
+  /** 관전 중인 사람 수 */
+  spectators: number;
 }
 
 /** Client -> server messages that are valid only in a running game. */
 export const GAME_MESSAGES = [
   'ready',
+  'unready',
   'mafiaTarget',
   'doctorProtect',
   'policeInvestigate',
   'speak',
+  'suspect',
   'castVote',
+  'finalVote',
 ] as const;
 
 export interface ErrorMessage {

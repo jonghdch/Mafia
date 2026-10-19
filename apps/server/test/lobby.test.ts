@@ -39,6 +39,7 @@ describe('room creation and HTTP', () => {
       players: 1,
       capacity: 6,
       status: 'waiting',
+      spectators: 0,
     });
     const raw = JSON.stringify(list) + JSON.stringify(room.metadata);
     expect(raw).not.toMatch(/1234|password|hash|salt/i);
@@ -177,6 +178,23 @@ describe('lobby controls', () => {
     expect(room.state.phase).toBe('');
   });
 
+  it('host removes one specific AI seat; others and non-AI seats are refused', async () => {
+    const { room, host } = await makeRoom({ capacity: 6 });
+    const guest = await join(ts, room.roomId, profile('손님'));
+    host.send('setAiSeats', 3);
+    await waitFor(() => room.state.seats.length === 5);
+    const ais = (room.state.seats.toJSON() as any[]).filter((s) => s.isAI);
+    const middle = ais[1]!;
+    guest.send('removeAi', { seatId: middle.id });
+    await waitFor(() => guest.errors().includes('not_host'));
+    host.send('removeAi', { seatId: host.seatId() });
+    await waitFor(() => host.errors().includes('not_ai'));
+    host.send('removeAi', { seatId: middle.id });
+    await waitFor(() => room.state.seats.length === 4);
+    const left = (room.state.seats.toJSON() as any[]).filter((s) => s.isAI).map((s) => s.id);
+    expect(left).toEqual([ais[0]!.id, ais[2]!.id]);
+  });
+
   it('kicked player is told, removed and cannot rejoin (even with an invite)', async () => {
     const { room, host } = await makeRoom({ visibility: 'private', password: '1234' });
     const target = { ...profile('쫓겨날사람'), password: '1234' };
@@ -277,5 +295,71 @@ describe('lobby controls', () => {
     expect(await joinError(ts, room.roomId, profile('늦은사람'))).toBe('game_started');
     const info = (await ts.http.get(`/api/rooms/${room.state.code}`)).data as any;
     expect(info.status).toBe('playing');
+  });
+});
+
+describe('night and day time settings', () => {
+  it('defaults per mode: basic 30s/180s, classic 60s/300s', async () => {
+    const b: any = await ts.createRoom('mafia', { ...base, mode: 'basic' });
+    expect([b.state.nightSec, b.state.daySec]).toEqual([30, 180]);
+    const c: any = await ts.createRoom('mafia', { ...base, mode: 'classic' });
+    expect([c.state.nightSec, c.state.daySec]).toEqual([60, 300]);
+  });
+
+  it('takes valid night/day from the create options, even when only one is given', async () => {
+    const a: any = await ts.createRoom('mafia', { ...base, mode: 'classic', nightSec: 120, daySec: 540 });
+    expect([a.state.nightSec, a.state.daySec]).toEqual([120, 540]);
+    const b: any = await ts.createRoom('mafia', { ...base, mode: 'basic', daySec: 600 });
+    expect([b.state.nightSec, b.state.daySec]).toEqual([30, 600]);
+    const edge: any = await ts.createRoom('mafia', { ...base, nightSec: 180, daySec: 180 });
+    expect([edge.state.nightSec, edge.state.daySec]).toEqual([180, 180]);
+  });
+
+  it('rejects out-of-range or off-step values on creation', async () => {
+    const bad = [
+      { nightSec: 15 }, { nightSec: 45 }, { nightSec: 210 }, { nightSec: 0 }, { nightSec: '60' }, { nightSec: null },
+      { daySec: 120 }, { daySec: 190 }, { daySec: 660 }, { daySec: 90.5 }, { daySec: 'abc' },
+    ];
+    for (const over of bad) await expect(ts.createRoom('mafia', { ...base, ...over }), JSON.stringify(over)).rejects.toBeTruthy();
+  });
+
+  it('only the host can change them in the lobby, and everyone sees the new values', async () => {
+    const { room, host, opts } = await makeRoom({ mode: 'classic' });
+    const guest = await join(ts, room.roomId, { ...opts, ...profile('손님') });
+    guest.send('setTimes', { nightSec: 90, daySec: 420 });
+    await waitFor(() => guest.errors().includes('not_host'));
+    expect([room.state.nightSec, room.state.daySec]).toEqual([60, 300]);
+
+    host.send('setTimes', { nightSec: 90, daySec: 420 });
+    await waitFor(() => room.state.nightSec === 90);
+    expect(room.state.daySec).toBe(420);
+    await waitFor(() => guest.room.state.daySec === 420);
+    expect(guest.room.state.nightSec).toBe(90);
+
+    // 한쪽만 보내면 나머지는 그대로
+    host.send('setTimes', { daySec: 180 });
+    await waitFor(() => room.state.daySec === 180);
+    expect(room.state.nightSec).toBe(90);
+  });
+
+  it('rejects invalid values without changing anything', async () => {
+    const { room, host } = await makeRoom({ mode: 'classic' });
+    for (const bad of [{ nightSec: 45 }, { daySec: 120 }, { nightSec: 60, daySec: 700 }, {}, 'x', { nightSec: '60' }]) {
+      host.send('setTimes', bad);
+    }
+    await waitFor(() => host.errors().length >= 6);
+    expect(host.errors()).toEqual(Array(6).fill('invalid_times'));
+    expect([room.state.nightSec, room.state.daySec]).toEqual([60, 300]);
+  });
+
+  it('is refused once the game started, and works again after returning to the lobby', async () => {
+    const { room, host } = await makeRoom({ capacity: 5 });
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => room.state.status === 'playing');
+    host.send('setTimes', { nightSec: 150 });
+    await waitFor(() => host.errors().includes('game_started'));
+    expect(room.state.nightSec).toBe(30);
   });
 });

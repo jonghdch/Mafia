@@ -6,22 +6,29 @@
 export const timers = {
   /** role_reveal -> `timeout` */
   roleRevealMs: 45_000,
-  /** night -> `resolveNight` (earlier when every night actor has acted) */
-  nightMs: 30_000,
-  /** morning -> `startDiscussion` */
+  /** morning -> `startDay` */
   morningMs: 6_000,
-  /** one discussion turn -> `skipTurn` */
-  discussionTurnMs: 30_000,
-  /** vote -> `resolveVote` (earlier when every alive seat has voted) */
+  /** vote -> `resolveVote` (earlier when every alive seat has voted). 고정 */
   voteMs: 30_000,
+  /** last_words -> `endChat`. 고정, 일찍 끝나지 않는다 */
+  lastWordsMs: 60_000,
+  /** final_vote -> `resolveFinalVote` (earlier when every eligible seat has voted). 고정 */
+  finalVoteMs: 20_000,
+  /**
+   * 방 설정(밤·낮 길이)의 1초가 실제로 몇 ms 인지. 밤과 대화 단계(자유발언·토론) 길이에만 곱한다.
+   * 테스트가 줄여 쓴다. 고정 단계는 위 값을 그대로 쓴다.
+   */
+  secondMs: 1_000,
   /** how long a dropped human keeps the seat during a game */
   reconnectSeconds: 60,
   /** how long a dropped human keeps the seat in the lobby */
   lobbyReconnectSeconds: 20,
   /** AI: delay before a night action / vote / ready */
   aiActMs: 500,
-  /** AI: delay before its speaking turn line */
+  /** AI: delay before a chat line / suspicion mark */
   aiSpeakMs: 1_000,
+  /** AI: 대화 단계에서 말·표시 시점을 흩뿌리는 최대 폭 (단계 길이의 60% 이내) */
+  aiSpeakJitterMs: 15_000,
 };
 
 export const limits = {
@@ -36,6 +43,8 @@ export const limits = {
   chatIntervalMs: 1_000,
   capacityMin: 5,
   capacityMax: 8,
+  /** 한 방의 관전자 수 (사용자 2026-10-20) */
+  spectatorMax: 10,
 };
 
 export const DEFAULT_THEME = 'fog-village';

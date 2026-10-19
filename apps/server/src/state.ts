@@ -13,6 +13,16 @@ export const SeatSchema = schema(
 );
 export type SeatSchema = SchemaType<typeof SeatSchema>;
 
+/** 관전자: 닉네임만. 사진·프로필 ID 는 두지 않는다 */
+export const SpectatorSchema = schema(
+  {
+    id: t.string(),
+    nickname: t.string(),
+  },
+  'Spectator',
+);
+export type SpectatorSchema = SchemaType<typeof SpectatorSchema>;
+
 export const ChatLineSchema = schema(
   {
     seatId: t.string(),
@@ -32,10 +42,14 @@ export const MafiaState = schema(
     mode: t.string(),
     theme: t.string(),
     capacity: t.number(),
+    /** 방 설정: 밤·낮 길이(초). 대기실에서만 바뀐다 */
+    nightSec: t.number(),
+    daySec: t.number(),
     code: t.string(),
     status: t.string(),
     hostId: t.string(),
     seats: t.array(SeatSchema),
+    spectators: t.array(SpectatorSchema),
     chat: t.array(ChatLineSchema),
     // game progress only; per-player data goes through `client.send('view')`
     phase: t.string(),
