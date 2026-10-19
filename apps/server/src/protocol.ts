@@ -1,0 +1,51 @@
+import type { PlayerView } from '@mafia/engine';
+
+/** Stable error codes. Auth errors are the ServerError message; message errors go in `{type:'error', code}`. */
+export const AUTH_ERRORS = ['room_full', 'game_started', 'wrong_password', 'kicked', 'invalid_profile'] as const;
+export type AuthErrorCode = (typeof AUTH_ERRORS)[number];
+
+/** Numeric close/error code used with ServerError for auth failures (message carries the stable string). */
+export const AUTH_ERROR_NUMBER = 4001;
+
+export type RoomStatus = 'waiting' | 'full' | 'playing';
+export type Visibility = 'public' | 'private';
+
+export interface RoomListing {
+  code: string;
+  name: string;
+  visibility: Visibility;
+  mode: 'basic' | 'classic';
+  theme: string;
+  players: number;
+  capacity: number;
+  status: RoomStatus;
+}
+
+/** Client -> server messages that are valid only in a running game. */
+export const GAME_MESSAGES = [
+  'ready',
+  'mafiaTarget',
+  'doctorProtect',
+  'policeInvestigate',
+  'speak',
+  'castVote',
+] as const;
+
+export interface ErrorMessage {
+  type: 'error';
+  code: string;
+}
+
+export interface PrivateChatLine {
+  seatId: string;
+  nickname: string;
+  text: string;
+  day: number;
+}
+
+export interface PrivateChats {
+  mafia: PrivateChatLine[];
+  dead: PrivateChatLine[];
+}
+
+export type ViewMessage = PlayerView;
