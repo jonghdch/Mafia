@@ -1,7 +1,42 @@
-.form {
+.page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
+}
+.cardWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* 세로가 긴 프로필 카드 (사진 가운데, 아래 닉네임) */
+.card {
+  position: relative;
+  overflow: hidden;
+  width: 220px;
+  aspect-ratio: 3 / 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.4), 0 12px 32px oklch(0 0 0 / 0.35);
+}
+.cardName {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.cardEmpty {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+  text-align: center;
 }
 .chars {
   display: flex;
@@ -25,37 +60,93 @@
   color: var(--color-text-faint);
   font-size: var(--text-small);
 }
-.list {
-  background: var(--card-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+/* 내 캐릭터 = 검은 서류철. 한 줄에 최대 3개, 넘치면 다음 줄로 */
+.folders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+  padding-top: var(--space-3);
 }
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-}
-.row + .row {
-  border-top: 1px solid var(--color-border);
-}
-.rowText {
-  flex: 1;
-  min-width: 0;
+.folder {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  text-align: left;
+  color: oklch(0.97 0 0);
+  isolation: isolate;
+  background: var(--p-gray-900);
+  border: 1px solid oklch(1 0 0 / 0.07);
+  border-radius: 4px 10px 10px 10px;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 10px 24px oklch(0 0 0 / 0.35);
+  cursor: pointer;
+  transition: transform var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
 }
-.rowName {
-  font-weight: 600;
+/* 서류철 위쪽 탭 */
+.folder::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: -1px;
+  width: 42%;
+  height: 14px;
+  background: inherit;
+  border: 1px solid oklch(1 0 0 / 0.07);
+  border-bottom: none;
+  border-radius: 6px 10px 0 0;
 }
-.rowIntro {
+/* 서류철 위로 튀어나온 종이 (탭 뒤, 앞판 위쪽 가장자리 밖) */
+.folder::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 10%;
+  width: 80%;
+  height: 9px;
+  background: linear-gradient(oklch(0.96 0 0), oklch(0.88 0 0));
+  box-shadow: 0 -1px 2px oklch(0 0 0 / 0.3);
+  z-index: -1;
+}
+.folder:hover {
+  transform: translateY(-2px);
+  border-color: oklch(1 0 0 / 0.16);
+}
+.folderName {
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.folderIntro {
   font-size: var(--text-small);
-  color: var(--color-text-muted);
+  color: oklch(0.75 0 0);
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.submit {
-  display: flex;
-  justify-content: flex-end;
+.folderPhoto {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
 }
+@media (max-width: 640px) {
+  .folders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder {
+    transition: none;
+  }
+  .folder:hover {
+    transform: none;
+  }
+}
+

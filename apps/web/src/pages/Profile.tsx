@@ -1,19 +1,19 @@
 import { Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { ImagePicker } from "../components/ImagePicker";
 import { PageShell } from "../components/PageShell";
+import { ProfileSetupDialog } from "../components/ProfileSetupDialog";
 import ui from "../components/ui.module.css";
 import { useProfile } from "../lib/ProfileContext";
-import { LIMITS, SAVE_FAILED_MESSAGE, validateNickname, type Character } from "../lib/profile";
+import { LIMITS, SAVE_FAILED_MESSAGE, hasValidProfile, type Character } from "../lib/profile";
 import { CharacterDialog } from "./CharacterDialog";
 import styles from "./Profile.module.css";
 
 /** next 는 같은 사이트 안의 경로만 허용한다. */
-function safeNext(raw: string | null): string {
+function safeNext(raw: string | null): string | null {
   if (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) return raw;
-  return "/";
+  return null;
 }
 
 export function Profile() {
@@ -21,30 +21,20 @@ export function Profile() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
+  const valid = hasValidProfile(profile);
 
-  const [nickname, setNickname] = useState(profile?.nickname ?? "");
-  const [photo, setPhoto] = useState<string | null>(profile?.photo ?? null);
+  const [editing, setEditing] = useState(false);
   const [characters, setCharacters] = useState<Character[]>(profile?.characters ?? []);
-  const [touched, setTouched] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
   const [dialogFailed, setDialogFailed] = useState(false);
   const [dialog, setDialog] = useState<{ open: boolean; character: Character | null }>({ open: false, character: null });
 
-  const error = validateNickname(nickname);
-  const shownError = touched || nickname.length > 0 ? error : null;
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setTouched(true);
-    if (error) return;
-    if (!save({ nickname, photo, characters })) {
-      setSaveFailed(true);
-      return;
-    }
-    navigate(next, { replace: true });
+  // 사진·닉네임은 수정 창에서 저장한다. 예전 ?next= 링크로 왔으면 저장 뒤 그리로 보낸다.
+  const onProfileSaved = () => {
+    setEditing(false);
+    if (next) navigate(next, { replace: true });
   };
 
-  // 캐릭터는 저장 버튼과 상관없이 바로 저장한다. 닉네임·사진은 디스크에 있는 값을 그대로 둔다.
+  // 캐릭터는 편집 창에서 저장할 때 바로 저장한다. 닉네임·사진은 디스크에 있는 값을 그대로 둔다.
   const commitCharacters = (list: Character[]) => {
     if (!save({ nickname: profile?.nickname ?? "", photo: profile?.photo ?? null, characters: list })) {
       setDialogFailed(true);
@@ -64,25 +54,18 @@ export function Profile() {
 
   return (
     <PageShell title="프로필" back={{ to: "/", label: "뒤로" }}>
-      <form onSubmit={submit} className={styles.form} noValidate>
-        <ImagePicker photo={photo} name={nickname} onChange={setPhoto} />
-
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor="nickname">닉네임</label>
-          <input
-            id="nickname"
-            className={ui.input}
-            value={nickname}
-            autoComplete="off"
-            aria-describedby="nickname-msg"
-            aria-invalid={shownError ? true : undefined}
-            onChange={(e) => setNickname(e.target.value)}
-            onBlur={() => setTouched(true)}
-          />
-          <p id="nickname-msg" className={shownError ? ui.error : ui.hint} role="status" aria-live="polite">
-            {shownError ?? `${LIMITS.nicknameMin}~${LIMITS.nicknameMax}자`}
-          </p>
-        </div>
+      <div className={styles.page}>
+        <section className={styles.cardWrap} aria-label="내 프로필">
+          <div className={styles.card}>
+            <Avatar photo={valid ? profile.photo : null} name={valid ? profile.nickname : ""} size={112} />
+            <p className={valid ? styles.cardName : styles.cardEmpty}>
+              {valid ? profile.nickname : "프로필을 만들어 주세요"}
+            </p>
+          </div>
+          <button type="button" className={ui.button} onClick={() => setEditing(true)}>
+            {valid ? "수정" : "만들기"}
+          </button>
+        </section>
 
         <section className={styles.chars} aria-labelledby="chars-h">
           <div className={styles.charsHead}>
@@ -106,41 +89,40 @@ export function Profile() {
           {characters.length === 0 ? (
             <p className={styles.empty}>아직 만든 캐릭터가 없어요.</p>
           ) : (
-            <ul className={styles.list}>
+            <ul className={styles.folders}>
               {characters.map((c) => (
-                <li key={c.id} className={styles.row}>
-                  <Avatar photo={c.photo} name={c.name} size={36} />
-                  <div className={styles.rowText}>
-                    <span className={styles.rowName}>{c.name}</span>
-                    {c.intro && <span className={styles.rowIntro}>{c.intro}</span>}
-                  </div>
+                <li key={c.id}>
+                  {/* 캐릭터 하나 = 이름이 적힌 서류철. 누르면 편집 창 */}
                   <button
                     type="button"
-                    className={`${ui.button} ${ui.ghost}`}
+                    className={styles.folder}
                     aria-label={`${c.name} 편집`}
                     onClick={() => {
                       setDialogFailed(false);
                       setDialog({ open: true, character: c });
                     }}
                   >
-                    편집
+                    <span className={styles.folderName}>{c.name}</span>
+                    {c.intro && <span className={styles.folderIntro}>{c.intro}</span>}
+                    <span className={styles.folderPhoto} aria-hidden="true">
+                      <Avatar photo={c.photo} name={c.name} size={36} />
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
         </section>
+      </div>
 
-        <p className={ui.error} role="status" aria-live="polite">
-          {saveFailed ? SAVE_FAILED_MESSAGE : ""}
-        </p>
-
-        <div className={styles.submit}>
-          <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={error !== null}>
-            저장
-          </button>
-        </div>
-      </form>
+      <ProfileSetupDialog
+        open={editing}
+        onClose={() => setEditing(false)}
+        onSaved={onProfileSaved}
+        title={valid ? "프로필 수정" : "프로필 만들기"}
+        submitLabel="저장"
+        showCharacterHint={false}
+      />
 
       <CharacterDialog
         open={dialog.open}

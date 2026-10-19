@@ -12,19 +12,28 @@ interface Props {
   onClose: () => void;
   /** 프로필을 저장한 뒤 */
   onSaved: () => void;
+  /** 프로필 페이지의 [수정]에서 열 때 쓰는 문구. 기본은 방 입장 전 만들기 팝업 문구 */
+  title?: string;
+  submitLabel?: string;
+  showCharacterHint?: boolean;
 }
 
-/** 프로필 없이 방 만들기·들어가기로 갈 때 띄우는 사진·닉네임만 받는 팝업. */
-export function ProfileSetupDialog({ open, onClose, onSaved }: Props) {
+/** 사진·닉네임만 받는 팝업. 방 입장 전 프로필 만들기와 프로필 페이지 수정이 같이 쓴다. */
+export function ProfileSetupDialog({ open, title = "프로필 만들기", ...rest }: Props) {
   return (
-    <Dialog open={open} onClose={onClose} title="프로필 만들기">
-      <SetupForm onClose={onClose} onSaved={onSaved} />
+    <Dialog open={open} onClose={rest.onClose} title={title}>
+      <SetupForm {...rest} />
     </Dialog>
   );
 }
 
 // Dialog 가 닫히면 이 폼은 사라지므로 다시 열 때마다 입력이 새로 시작한다.
-function SetupForm({ onClose, onSaved }: Omit<Props, "open">) {
+function SetupForm({
+  onClose,
+  onSaved,
+  submitLabel = "저장하고 계속",
+  showCharacterHint = true,
+}: Omit<Props, "open" | "title">) {
   const { profile, save } = useProfile();
   const [nickname, setNickname] = useState(profile?.nickname ?? "");
   const [photo, setPhoto] = useState<string | null>(profile?.photo ?? null);
@@ -68,7 +77,7 @@ function SetupForm({ onClose, onSaved }: Omit<Props, "open">) {
         </p>
       </div>
 
-      <p className={ui.hint}>캐릭터는 나중에 프로필에서 만들 수 있어요.</p>
+      {showCharacterHint && <p className={ui.hint}>캐릭터는 나중에 프로필에서 만들 수 있어요.</p>}
 
       <p className={ui.error} role="status" aria-live="polite">
         {saveFailed ? SAVE_FAILED_MESSAGE : ""}
@@ -79,7 +88,7 @@ function SetupForm({ onClose, onSaved }: Omit<Props, "open">) {
           취소
         </button>
         <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={error !== null}>
-          저장하고 계속
+          {submitLabel}
         </button>
       </div>
     </form>

@@ -1,7 +1,28 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NetError } from "../lib/net";
+import * as net from "../lib/net";
+import { FakeRoom, seat } from "../test/fakeRoom";
+import { ROOMS } from "../test/fixtures";
 import { renderApp, seedProfile } from "../test/utils";
+
+vi.mock("../lib/net", async (orig) => ({
+  ...(await orig<typeof import("../lib/net")>()),
+  listRooms: vi.fn(),
+  findRoom: vi.fn(),
+  joinByCode: vi.fn(),
+  createRoom: vi.fn(),
+  reconnect: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(net.listRooms).mockReset().mockResolvedValue(ROOMS);
+  vi.mocked(net.findRoom).mockReset().mockResolvedValue({ roomId: "r1", visibility: "public", status: "waiting", players: 3, capacity: 8 });
+  vi.mocked(net.joinByCode).mockReset();
+  vi.mocked(net.createRoom).mockReset();
+  vi.mocked(net.reconnect).mockReset().mockResolvedValue(null);
+});
 
 const loc = () => screen.getByTestId("loc").textContent;
 
@@ -52,9 +73,28 @@ describe("nickname validation UI", () => {
   it("shows an inline message and keeps save disabled", async () => {
     const user = userEvent.setup();
     renderApp("/profile");
-    await user.type(screen.getByLabelText("닉네임"), "a");
-    expect(screen.getByText("닉네임은 2~10자로 입력해 주세요.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "만들기" }));
+    const dialog = screen.getByRole("dialog", { name: "프로필 만들기" });
+    await user.type(within(dialog).getByLabelText("닉네임"), "a");
+    expect(within(dialog).getByText("닉네임은 2~10자로 입력해 주세요.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "저장" })).toBeDisabled();
+  });
+
+  it("profile card shows the nickname and 수정 updates it", async () => {
+    const user = userEvent.setup();
+    renderApp("/profile");
+    await user.click(screen.getByRole("button", { name: "만들기" }));
+    await user.type(screen.getByLabelText("닉네임"), "민지");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const card = screen.getByRole("region", { name: "내 프로필" });
+    expect(within(card).getByText("민지")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "수정" }));
+    const name = within(screen.getByRole("dialog", { name: "프로필 수정" })).getByLabelText("닉네임");
+    await user.clear(name);
+    await user.type(name, "서린");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(within(card).getByText("서린")).toBeInTheDocument());
   });
 
   it("opens the character dialog and adds a character", async () => {
@@ -125,53 +165,100 @@ describe("home keyboard navigation", () => {
 });
 
 describe("room list", () => {
-  const rows = () => screen.getAllByRole("row").slice(1);
+  const rows = async () => (await screen.findAllByRole("row")).slice(1);
+
+  it("loads rooms from the API", async () => {
+    seedProfile();
+    renderApp("/rooms");
+    expect(screen.getByText(/불러오는 중/)).toBeInTheDocument();
+    expect(await rows()).toHaveLength(8);
+    expect(net.listRooms).toHaveBeenCalled();
+    expect(screen.getByText("오늘 밤의 마을")).toBeInTheDocument();
+  });
+
+  it("shows an error with retry, then the list once the server answers", async () => {
+    const user = userEvent.setup();
+    seedProfile();
+    vi.mocked(net.listRooms).mockRejectedValueOnce(new NetError("network"));
+    renderApp("/rooms");
+    expect(await screen.findByRole("alert")).toHaveTextContent("방 목록을 불러오지 못했어요");
+    await user.click(screen.getByRole("button", { name: "다시 시도" }));
+    expect(await rows()).toHaveLength(8);
+  });
+
+  it("shows the empty state", async () => {
+    seedProfile();
+    vi.mocked(net.listRooms).mockResolvedValue([]);
+    renderApp("/rooms");
+    expect(await screen.findByText("지금 열린 방이 없어요. 직접 방을 만들어 보세요.")).toBeInTheDocument();
+  });
+
+  it("polls again about every 3 seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      seedProfile();
+      renderApp("/rooms");
+      await vi.waitFor(() => expect(net.listRooms).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(3100);
+      expect(vi.mocked(net.listRooms).mock.calls.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("private tab shows only private rooms", async () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/rooms");
-    expect(rows()).toHaveLength(8);
+    expect(await rows()).toHaveLength(8);
     await user.click(screen.getByLabelText("비공개"));
-    expect(rows()).toHaveLength(4);
-    rows().forEach((r) => expect(r).toHaveTextContent("비공개"));
+    expect(await rows()).toHaveLength(4);
+    (await rows()).forEach((r) => expect(r).toHaveTextContent("비공개"));
   });
 
   it("'대기 중인 방만' hides full and in-game rooms", async () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/rooms");
+    await rows();
     await user.click(screen.getByLabelText("대기 중인 방만"));
-    rows().forEach((r) => expect(r).toHaveTextContent("대기 중"));
-    expect(rows()).toHaveLength(5);
+    (await rows()).forEach((r) => expect(r).toHaveTextContent("대기 중"));
+    expect(await rows()).toHaveLength(5);
   });
 
-  it("disables full and in-game rooms", () => {
+  it("disables full and in-game rooms", async () => {
     seedProfile();
     renderApp("/rooms");
+    await rows();
     expect(screen.getByRole("button", { name: "안개 낀 항구 들어가기" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "동아리 모임 들어가기" })).toBeDisabled();
   });
 
-  it("wrong password shows a message, right password enters", async () => {
+  it("the server checks the password: wrong shows a message, right enters", async () => {
     const user = userEvent.setup();
     seedProfile();
+    const room = new FakeRoom({ code: "KLMN", visibility: "private", seats: [seat("h1", "민지")] });
+    vi.mocked(net.joinByCode).mockRejectedValueOnce(new NetError("wrong_password")).mockResolvedValueOnce(room as never);
     renderApp("/rooms");
+    await rows();
     await user.click(screen.getByRole("button", { name: "우리끼리 한 판 들어가기" }));
     const input = screen.getByLabelText("비밀번호");
     await user.type(input, "9999");
+    await user.click(screen.getByLabelText("위 내용을 확인했습니다"));
     await user.click(screen.getByRole("button", { name: "입장" }));
-    expect(screen.getByText("비밀번호가 맞지 않아요")).toBeInTheDocument();
+    expect(await screen.findByText("비밀번호가 맞지 않아요")).toBeInTheDocument();
     expect(loc()).toBe("/rooms");
     await user.clear(input);
     await user.type(input, "1234{Enter}");
-    expect(loc()).toBe("/r/KLMN");
+    await waitFor(() => expect(loc()).toBe("/r/KLMN"));
+    expect(net.joinByCode).toHaveBeenLastCalledWith("KLMN", expect.objectContaining({ id: "test-id" }), { password: "1234" });
   });
 
   it("Escape closes the password dialog and returns focus", async () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/rooms");
+    await rows();
     const trigger = screen.getByRole("button", { name: "우리끼리 한 판 들어가기" });
     await user.click(trigger);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -184,21 +271,24 @@ describe("room list", () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/rooms");
+    await rows();
     await user.selectOptions(screen.getByLabelText("모드"), "basic");
-    expect(rows()).toHaveLength(2);
-    rows().forEach((r) => expect(r).toHaveTextContent("베이직"));
+    expect(await rows()).toHaveLength(2);
+    (await rows()).forEach((r) => expect(r).toHaveTextContent("베이직"));
     await user.selectOptions(screen.getByLabelText("모드"), "classic");
-    expect(rows()).toHaveLength(6);
-    rows().forEach((r) => expect(r).toHaveTextContent("클래식"));
+    expect(await rows()).toHaveLength(6);
+    (await rows()).forEach((r) => expect(r).toHaveTextContent("클래식"));
   });
 
-  it("joins by code", async () => {
+  it("joins by code through the join screen (no password bypass)", async () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/rooms");
     await user.type(screen.getByLabelText("초대 코드"), "abcd");
     await user.click(screen.getByRole("button", { name: "참가" }));
     expect(loc()).toBe("/r/ABCD");
+    expect(await screen.findByRole("button", { name: "마을로 들어가기" })).toBeDisabled();
+    expect(net.joinByCode).not.toHaveBeenCalled();
   });
 });
 
@@ -274,13 +364,41 @@ describe("room create", () => {
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
     expect(loc()).toBe("/create");
     await user.type(screen.getByLabelText("비밀번호"), "4");
+    vi.mocked(net.createRoom).mockResolvedValue(new FakeRoom({ code: "WXYA", seats: [seat("h1", "민지")] }) as never);
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
-    expect(loc()).toMatch(/^\/r\/[A-Z]{4}$/);
+    await waitFor(() => expect(loc()).toBe("/r/WXYA"));
+  });
+
+  it("posts the chosen settings and the profile to the server", async () => {
+    const user = userEvent.setup();
+    seedProfile();
+    vi.mocked(net.createRoom).mockResolvedValue(new FakeRoom({ code: "QQQQ", seats: [seat("h1", "민지")] }) as never);
+    renderApp("/create");
+    await user.clear(screen.getByLabelText("방 이름"));
+    await user.type(screen.getByLabelText("방 이름"), "내 방");
+    await user.click(screen.getByLabelText("베이직"));
+    await user.click(screen.getByLabelText("5명"));
+    await user.click(screen.getByRole("button", { name: "방 만들기" }));
+    await waitFor(() => expect(loc()).toBe("/r/QQQQ"));
+    expect(net.createRoom).toHaveBeenCalledWith(
+      { name: "내 방", visibility: "public", mode: "basic", theme: "fog-village", capacity: 5 },
+      { id: "test-id", nickname: "민지", photo: null },
+    );
+  });
+
+  it("shows a server failure under the button and stays on the page", async () => {
+    const user = userEvent.setup();
+    seedProfile();
+    vi.mocked(net.createRoom).mockRejectedValue(new NetError("network"));
+    renderApp("/create");
+    await user.click(screen.getByRole("button", { name: "방 만들기" }));
+    expect(await screen.findByText(/서버에 연결하지 못했어요/)).toBeInTheDocument();
+    expect(loc()).toBe("/create");
   });
 });
 
 describe("placeholders", () => {
-  it.each(["/replays", "/replays/1", "/terms", "/privacy", "/r/ABCD", "/nope"])("%s renders with a home link", (p) => {
+  it.each(["/replays", "/replays/1", "/terms", "/privacy", "/nope"])("%s renders with a home link", (p) => {
     renderApp(p);
     expect(screen.getByRole("link", { name: "홈으로" })).toBeInTheDocument();
   });

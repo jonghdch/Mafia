@@ -72,6 +72,19 @@
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  transition: text-shadow 220ms ease-out;
+}
+/* 고른 메뉴 글자가 흰빛으로 번져 보이게 (사용자 요청) */
+.item[data-active="true"] .ko {
+  text-shadow:
+    0 0 6px oklch(1 0 0 / 0.55),
+    0 0 18px oklch(1 0 0 / 0.3),
+    0 0 36px oklch(1 0 0 / 0.15);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ko {
+    transition: none;
+  }
 }
 .en {
   margin-left: var(--space-5);
