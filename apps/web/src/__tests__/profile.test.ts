@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { PROFILE_KEY, hasValidProfile, loadProfile, saveProfile, validateCharacter, validateNickname } from "../lib/profile";
+import { PROFILE_KEY, hasValidProfile, idCode, idNumber, loadProfile, personaStats, saveProfile, validateCharacter, validateNickname } from "../lib/profile";
 
 describe("profile storage", () => {
   it("round-trips a profile", () => {
@@ -53,5 +53,31 @@ describe("validation", () => {
     expect(validateCharacter({ name: "a", intro: "a".repeat(41), personality: "" }).intro).toBeDefined();
     expect(validateCharacter({ name: "a", intro: "", personality: "a".repeat(201) }).personality).toBeDefined();
     expect(validateCharacter({ name: "a", intro: "a".repeat(40), personality: "a".repeat(200) })).toEqual({});
+  });
+});
+
+describe("idCode", () => {
+  it("is 14 uppercase letters/digits and stable for the same id", () => {
+    const a = idCode("3f2b9c1e-0000-4000-8000-123456789abc");
+    expect(a).toMatch(/^[A-Z0-9]{14}$/);
+    expect(idCode("3f2b9c1e-0000-4000-8000-123456789abc")).toBe(a);
+    expect(idCode("another-id")).not.toBe(a);
+  });
+});
+
+describe("idNumber", () => {
+  it("is a stable two-digit number 01-99", () => {
+    const n = idNumber("3f2b9c1e-0000-4000-8000-123456789abc");
+    expect(n).toMatch(/^(0[1-9]|[1-9][0-9])$/);
+    expect(idNumber("3f2b9c1e-0000-4000-8000-123456789abc")).toBe(n);
+  });
+});
+
+describe("personaStats", () => {
+  it("gives four English stats, 0-100, stable per id", () => {
+    const a = personaStats("c1");
+    expect(a.map((s) => s.label)).toEqual(["HP", "STR", "INT", "LUK"]);
+    for (const s of a) expect(s.value).toBeGreaterThanOrEqual(0), expect(s.value).toBeLessThanOrEqual(100);
+    expect(personaStats("c1")).toEqual(a);
   });
 });

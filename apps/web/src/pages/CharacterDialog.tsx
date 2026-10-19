@@ -52,7 +52,7 @@ function CharacterForm({ character, onSave, onDelete, onClose, error }: Omit<Pro
 
   return (
     <form onSubmit={submit} className={styles.form} noValidate>
-      <ImagePicker photo={photo} name={name} onChange={setPhoto} />
+      <ImagePicker photo={photo} name="" onChange={setPhoto} />
 
       <div className={ui.field}>
         <label className={ui.label} htmlFor="char-name">이름</label>

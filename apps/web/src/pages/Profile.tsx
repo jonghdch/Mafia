@@ -1,137 +1,87 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
+import { IdCard } from "../components/IdCard";
 import { PageShell } from "../components/PageShell";
-import { ProfileSetupDialog } from "../components/ProfileSetupDialog";
 import ui from "../components/ui.module.css";
 import { useProfile } from "../lib/ProfileContext";
-import { LIMITS, SAVE_FAILED_MESSAGE, hasValidProfile, type Character } from "../lib/profile";
-import { CharacterDialog } from "./CharacterDialog";
+import { userCode } from "../lib/auth";
+import { safeNext } from "../lib/nav";
+import { DEFAULT_TITLE, LIMITS, hasValidProfile, idNumber } from "../lib/profile";
 import styles from "./Profile.module.css";
 
-/** next 는 같은 사이트 안의 경로만 허용한다. */
-function safeNext(raw: string | null): string | null {
-  if (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) return raw;
-  return null;
-}
-
 export function Profile() {
-  const { profile, save } = useProfile();
+  const { profile } = useProfile();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const valid = hasValidProfile(profile);
+  const characters = profile?.characters ?? [];
 
-  const [editing, setEditing] = useState(false);
-  const [characters, setCharacters] = useState<Character[]>(profile?.characters ?? []);
-  const [dialogFailed, setDialogFailed] = useState(false);
-  const [dialog, setDialog] = useState<{ open: boolean; character: Character | null }>({ open: false, character: null });
-
-  // 사진·닉네임은 수정 창에서 저장한다. 예전 ?next= 링크로 왔으면 저장 뒤 그리로 보낸다.
-  const onProfileSaved = () => {
-    setEditing(false);
-    if (next) navigate(next, { replace: true });
-  };
-
-  // 캐릭터는 편집 창에서 저장할 때 바로 저장한다. 닉네임·사진은 디스크에 있는 값을 그대로 둔다.
-  const commitCharacters = (list: Character[]) => {
-    if (!save({ nickname: profile?.nickname ?? "", photo: profile?.photo ?? null, characters: list })) {
-      setDialogFailed(true);
-      return;
-    }
-    setDialogFailed(false);
-    setCharacters(list);
-    setDialog((d) => ({ ...d, open: false }));
-  };
-  const upsert = (c: Character) =>
-    commitCharacters(characters.some((x) => x.id === c.id) ? characters.map((x) => (x.id === c.id ? c : x)) : [...characters, c]);
-  const remove = (id: string) => commitCharacters(characters.filter((x) => x.id !== id));
-  const closeDialog = () => {
-    setDialogFailed(false);
-    setDialog((d) => ({ ...d, open: false }));
-  };
+  // 예전 /profile?next= 링크로 왔으면 수정 페이지까지 그대로 넘긴다
+  const editPath = next ? `/profile/edit?next=${encodeURIComponent(next)}` : "/profile/edit";
 
   return (
     <PageShell title="프로필" back={{ to: "/", label: "뒤로" }}>
       <div className={styles.page}>
         <section className={styles.cardWrap} aria-label="내 프로필">
-          <div className={styles.card}>
-            <Avatar photo={valid ? profile.photo : null} name={valid ? profile.nickname : ""} size={112} />
-            <p className={valid ? styles.cardName : styles.cardEmpty}>
-              {valid ? profile.nickname : "프로필을 만들어 주세요"}
-            </p>
+          <IdCard
+            agent={valid ? { id: profile.id, name: profile.nickname, photo: profile.photo, title: DEFAULT_TITLE } : null}
+            code={userCode(profile)}
+          />
+          {/* 두 버튼을 합친 폭 = 카드 폭. 카드처럼 고정 */}
+          <div className={styles.cardButtons}>
+            <button type="button" className={ui.button} onClick={() => navigate(editPath)}>
+              {valid ? "수정" : "만들기"}
+            </button>
+            {/* 공유(이미지 저장·복사·공유창)는 다음 작업에서 붙인다 */}
+            <button type="button" className={ui.button} disabled title="준비 중이에요">
+              프로필 공유
+            </button>
           </div>
-          <button type="button" className={ui.button} onClick={() => setEditing(true)}>
-            {valid ? "수정" : "만들기"}
-          </button>
         </section>
 
         <section className={styles.chars} aria-labelledby="chars-h">
-          <div className={styles.charsHead}>
-            <div>
-              <h2 id="chars-h" className={styles.h2}>내 캐릭터</h2>
-              <p className={ui.hint}>나만 보여요.</p>
-            </div>
-            <button
-              type="button"
-              className={ui.button}
-              disabled={characters.length >= LIMITS.maxCharacters}
-              onClick={() => {
-                setDialogFailed(false);
-                setDialog({ open: true, character: null });
-              }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              추가
-            </button>
-          </div>
-          {characters.length === 0 ? (
-            <p className={styles.empty}>아직 만든 캐릭터가 없어요.</p>
-          ) : (
-            <ul className={styles.folders}>
-              {characters.map((c) => (
-                <li key={c.id}>
-                  {/* 캐릭터 하나 = 이름이 적힌 서류철. 누르면 편집 창 */}
-                  <button
-                    type="button"
-                    className={styles.folder}
-                    aria-label={`${c.name} 편집`}
-                    onClick={() => {
-                      setDialogFailed(false);
-                      setDialog({ open: true, character: c });
-                    }}
-                  >
-                    <span className={styles.folderName}>{c.name}</span>
-                    {c.intro && <span className={styles.folderIntro}>{c.intro}</span>}
-                    <span className={styles.folderPhoto} aria-hidden="true">
-                      <Avatar photo={c.photo} name={c.name} size={36} />
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <h2 id="chars-h" className={styles.h2}>내 페르소나</h2>
+          <ul className={styles.folders} aria-labelledby="chars-h">
+            {characters.map((c) => (
+              <li key={c.id}>
+                {/* 페르소나 하나 = 이름이 적힌 서류철. 누르면 페르소나 페이지 */}
+                <button
+                  type="button"
+                  className={styles.folder}
+                  aria-label={`${c.name} 편집`}
+                  onClick={() => navigate(`/persona/${encodeURIComponent(c.id)}`)}
+                >
+                  {/* 탭에 페르소나 번호 (페르소나 페이지 문서 번호와 같은 값) */}
+                  <span className={styles.folderNo} aria-hidden="true">
+                    No.{idNumber(c.id)}
+                  </span>
+                  <span className={styles.folderName}>{c.name}</span>
+                  {c.intro && <span className={styles.folderIntro}>{c.intro}</span>}
+                  <span className={styles.folderPhoto} aria-hidden="true">
+                    {/* 페르소나는 사진이 없으면 이름 첫 글자 대신 ? (사용자 2026-10-19) */}
+                    <Avatar photo={c.photo} name="" size={42} shape="id" />
+                  </span>
+                </button>
+              </li>
+            ))}
+            {/* 추가 버튼 = 점선 서류철. 상한에 닿으면 숨긴다 */}
+            {characters.length < LIMITS.maxCharacters && (
+              <li className={styles.addSlot}>
+                <button
+                  type="button"
+                  className={styles.addFolder}
+                  aria-label="페르소나 추가"
+                  onClick={() => navigate("/persona/new")}
+                >
+                  <Plus size={28} aria-hidden="true" />
+                </button>
+              </li>
+            )}
+          </ul>
         </section>
       </div>
-
-      <ProfileSetupDialog
-        open={editing}
-        onClose={() => setEditing(false)}
-        onSaved={onProfileSaved}
-        title={valid ? "프로필 수정" : "프로필 만들기"}
-        submitLabel="저장"
-        showCharacterHint={false}
-      />
-
-      <CharacterDialog
-        open={dialog.open}
-        character={dialog.character}
-        onSave={upsert}
-        onDelete={remove}
-        onClose={closeDialog}
-        error={dialogFailed ? SAVE_FAILED_MESSAGE : null}
-      />
     </PageShell>
   );
 }

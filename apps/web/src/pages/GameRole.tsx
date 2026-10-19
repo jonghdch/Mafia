@@ -113,7 +113,7 @@ export function GameRole() {
                   disabled={ready}
                   onClick={() => pick(c.id)}
                 >
-                  <Avatar photo={c.photo} name={c.name} size={48} />
+                  <Avatar photo={c.photo} name="" size={48} />
                   <span>{c.name}{choice === c.id && <Check size={14} aria-label="선택됨" />}</span>
                 </button>
                 <button

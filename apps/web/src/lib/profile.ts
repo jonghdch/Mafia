@@ -10,6 +10,9 @@ export const LIMITS = {
   maxCharacters: 10, // 임시값
 } as const;
 
+/** 업적 기능이 생기기 전까지 모두가 받는 칭호 */
+export const DEFAULT_TITLE = "신입 주민";
+
 export interface Character {
   id: string;
   name: string;
@@ -37,6 +40,45 @@ export function newId(): string {
 }
 
 const len = (s: string) => [...s].length;
+
+const CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+/** 프로필 카드에 찍는 꾸밈용 코드번호(대문자·숫자 14자). 같은 ID면 늘 같은 값. */
+function hashId(id: string): number {
+  let h = 2166136261; // FNV-1a
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h;
+}
+
+export function idCode(id: string): string {
+  let h = hashId(id);
+  let out = "";
+  for (let i = 0; i < 14; i++) {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    out += CODE_CHARS[(h >>> 0) % CODE_CHARS.length];
+  }
+  return out;
+}
+
+/** 페르소나 카드 뒷면 스탯. 꾸밈용 고정 디자인이라 ID에서 값을 만든다 (사용자 2026-10-19). */
+export const PERSONA_STAT_LABELS = ["HP", "STR", "INT", "LUK"] as const;
+
+export function personaStats(id: string): { label: string; value: number }[] {
+  let h = hashId(`stat:${id}`);
+  return PERSONA_STAT_LABELS.map((label) => {
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    return { label, value: 20 + ((h >>> 0) % 81) }; // 20~100
+  });
+}
+
+/** 프로필 카드 오른쪽 위 카드 번호(01~99). 꾸밈용, 같은 ID면 늘 같은 값. */
+export function idNumber(id: string): string {
+  return String(((hashId(id) >>> 0) % 99) + 1).padStart(2, "0");
+}
 
 /** 에러 문구를 돌려준다. 유효하면 null. */
 export function validateNickname(raw: string): string | null {

@@ -5,6 +5,7 @@ import { NetError } from "../lib/net";
 import * as net from "../lib/net";
 import { FakeRoom, seat } from "../test/fakeRoom";
 import { ROOMS } from "../test/fixtures";
+import { idNumber } from "../lib/profile";
 import { renderApp, seedProfile } from "../test/utils";
 
 vi.mock("../lib/net", async (orig) => ({
@@ -74,38 +75,58 @@ describe("nickname validation UI", () => {
     const user = userEvent.setup();
     renderApp("/profile");
     await user.click(screen.getByRole("button", { name: "만들기" }));
-    const dialog = screen.getByRole("dialog", { name: "프로필 만들기" });
-    await user.type(within(dialog).getByLabelText("닉네임"), "a");
-    expect(within(dialog).getByText("닉네임은 2~10자로 입력해 주세요.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "저장" })).toBeDisabled();
+    await user.type(screen.getByLabelText("닉네임"), "a");
+    expect(screen.getByText("닉네임은 2~10자로 입력해 주세요.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
   });
 
   it("profile card shows the nickname and 수정 updates it", async () => {
     const user = userEvent.setup();
     renderApp("/profile");
+    expect(within(screen.getByRole("region", { name: "내 프로필" })).getByText("게스트")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "만들기" }));
     await user.type(screen.getByLabelText("닉네임"), "민지");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    const card = screen.getByRole("region", { name: "내 프로필" });
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    const card = await screen.findByRole("region", { name: "내 프로필" });
     expect(within(card).getByText("민지")).toBeInTheDocument();
+    expect(within(card).getByText("FIELD AGENT ID")).toBeInTheDocument();
+    expect(within(card).getByText("OPS.")).toBeInTheDocument();
+    expect(within(card).getByText(/^\d{2}$/)).toBeInTheDocument();
+    expect(card.querySelector("svg[data-barcode]")?.querySelectorAll("rect").length).toBeGreaterThan(20);
+    expect(within(card).getByText("신입 주민")).toBeInTheDocument();
+    // 로그인 기능이 생기기 전까지 유저 코드는 대시 (사용자 2026-10-19)
+    expect(within(card).getByText("-".repeat(14))).toBeInTheDocument();
+    expect(within(card).getByRole("meter", { name: "경험치" })).toHaveAttribute("aria-valuenow", "0");
     await user.click(screen.getByRole("button", { name: "수정" }));
-    const name = within(screen.getByRole("dialog", { name: "프로필 수정" })).getByLabelText("닉네임");
+    const name = screen.getByLabelText("닉네임");
     await user.clear(name);
     await user.type(name, "서린");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(within(card).getByText("서린")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    const after = await screen.findByRole("region", { name: "내 프로필" });
+    expect(within(after).getByText("서린")).toBeInTheDocument();
   });
 
-  it("opens the character dialog and adds a character", async () => {
-    const user = userEvent.setup();
+  it("persona section is titled 내 페르소나 without the 나만 보여요 hint", () => {
     renderApp("/profile");
-    await user.click(screen.getByRole("button", { name: /추가/ }));
-    const dialog = screen.getByRole("dialog", { name: "캐릭터 편집" });
-    await user.type(screen.getByLabelText("이름"), "한서린");
-    await user.click(within(dialog).getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByText("한서린")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "내 페르소나" })).toBeInTheDocument();
+    expect(screen.queryByText("나만 보여요.")).not.toBeInTheDocument();
+  });
+
+  it("a persona folder shows a rectangular ID photo, not a round avatar", () => {
+    seedProfile({ characters: [{ id: "c1", name: "한서린", intro: "", personality: "", photo: null }] });
+    renderApp("/profile");
+    const folder = screen.getByRole("button", { name: "한서린 편집" });
+    expect(folder.querySelector("[data-photo-shape='id']")).not.toBeNull();
+    expect(folder.querySelector("[data-photo-shape='circle']")).toBeNull();
+    expect(folder.querySelector("[data-photo-shape='id']")).toHaveTextContent("?");
+    expect(within(folder).getByText(`No.${idNumber("c1")}`)).toBeInTheDocument();
+  });
+
+  it("the add button is a dashed folder at the end of the persona list", () => {
+    renderApp("/profile");
+    const list = screen.getByRole("list", { name: "내 페르소나" });
+    expect(within(list).getByRole("button", { name: "페르소나 추가" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /추가/ })).toHaveLength(1);
   });
 });
 

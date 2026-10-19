@@ -1,0 +1,131 @@
+/* 왼쪽 요원증 미리보기(고정 크기) + 오른쪽 펼친 서류. 좁은 화면에선 위아래로 */
+.layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.preview {
+  position: sticky;
+  top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* 카드 아래 저장·삭제: 위아래로, 둘 다 카드 폭 (사용자 2026-10-19) */
+.cardButtons {
+  display: grid;
+  gap: var(--space-2);
+  width: 280px;
+}
+/* 카드 아래 삭제만 테두리를 둔다 (사용자 2026-10-19). 다른 곳의 위험 버튼은 그대로 */
+.cardButtons .delete {
+  border-color: color-mix(in oklch, var(--color-danger) 55%, transparent);
+}
+.cardButtons .delete:hover:not(:disabled) {
+  border-color: var(--color-danger);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+/* 펼친 서류: 프로필 페이지 서류철과 같은 질감 */
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: 22px; /* 탭 높이 */
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  background:
+    linear-gradient(oklch(0.32 0 0), oklch(0.32 0 0)),
+    url("../assets/folder-texture.jpg") center / 200px auto,
+    var(--p-gray-900);
+  background-blend-mode: multiply, normal;
+  border: 1px solid oklch(1 0 0 / 0.07);
+  border-radius: 4px 10px 10px 10px;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 10px 24px oklch(0 0 0 / 0.35);
+}
+.tab {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  position: absolute;
+  top: -22px;
+  left: -1px;
+  padding: 3px var(--space-4) 0;
+  min-width: 34%;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: oklch(0.85 0 0);
+  background: inherit;
+  background-blend-mode: inherit;
+  border: 1px solid oklch(1 0 0 / 0.07);
+  border-bottom: none;
+  border-radius: 6px 10px 0 0;
+}
+.tabLabel {
+  margin-left: auto; /* 번호가 없어도 오른쪽 끝 */
+}
+.docNo {
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: oklch(0.7 0 0);
+  font-variant-numeric: tabular-nums;
+}
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.rule {
+  height: 1px;
+  margin: calc(-1 * var(--space-2)) 0; /* 한 줄 소개와 성격·말투 사이를 좁힌다 (사용자) */
+  border: none;
+  background: oklch(1 0 0 / 0.1);
+}
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+/* 오류도 안내도 없을 때는 줄 높이를 차지하지 않게 */
+.below:empty {
+  display: none;
+}
+.footerRight {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+.dialogText {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+}
+.missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+@media (max-width: 720px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .preview {
+    position: static;
+  }
+  .form {
+    width: 100%;
+  }
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

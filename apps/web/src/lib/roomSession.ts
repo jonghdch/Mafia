@@ -1,6 +1,7 @@
 import type { PlayerView } from "@mafia/engine";
 import { clearToken, saveToken, type RoomStatus, type Visibility } from "./net";
 import { clearCharacter } from "./characterChoice";
+import { recordGame } from "./personaRecord";
 import { bufferMessages, drainMessages } from "./earlyMessages";
 
 /** 연결한 방 하나의 상태. 화면은 이 값만 그린다. 서버가 안 준 정보는 만들지 않는다. */
@@ -318,6 +319,9 @@ export class RoomSession {
   }
 
   private onView(v: PlayerView) {
+    // 끝나는 순간을 직접 본 판만 센다. 끝난 뒤 다시 들어온 경우(이전 view 없음)는 이미 셌거나 못 본 판이다
+    const prev = this.state.view;
+    if (prev && !prev.result && v.result && this.state.code) recordGame(this.state.code, v);
     const lines = narrate(this.state.view, v);
     const narration = lines.length
       ? [...this.state.narration, ...lines.map((text) => ({ id: ++this.narrationId, at: v.messages.length, text }))]

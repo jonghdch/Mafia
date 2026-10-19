@@ -32,13 +32,13 @@ export function ImagePicker({ photo, name, onChange }: Props) {
   return (
     <div className={styles.wrap}>
       <div className={styles.row}>
-        <Avatar photo={photo} name={name} size={72} />
+        <Avatar photo={photo} name={name} size={120} shape="id" />
         <div className={styles.actions}>
           <button type="button" className={ui.button} onClick={() => inputRef.current?.click()}>
-            사진 바꾸기
+            사진 업로드
           </button>
           <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => { onChange(null); setMessage(""); }} disabled={photo === null}>
-            기본 이미지로
+            기본 이미지
           </button>
         </div>
       </div>

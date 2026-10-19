@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { RequireProfile } from "./components/RequireProfile";
 import { Home } from "./pages/Home";
 import { Placeholder } from "./pages/Placeholder";
+import { PersonaEdit } from "./pages/PersonaEdit";
 import { Profile } from "./pages/Profile";
 import { RoomCreate } from "./pages/RoomCreate";
 import { RoomGate } from "./pages/RoomGate";
@@ -12,6 +13,9 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/profile" element={<Profile />} />
+      <Route path="/profile/edit" element={<PersonaEdit mode="profile" />} />
+      <Route path="/persona/new" element={<PersonaEdit mode="persona" />} />
+      <Route path="/persona/:id" element={<PersonaEdit mode="persona" />} />
       <Route path="/create" element={<RequireProfile><RoomCreate /></RequireProfile>} />
       <Route path="/rooms" element={<RequireProfile><RoomList /></RequireProfile>} />
       <Route path="/r/:code" element={<RequireProfile><RoomGate /></RequireProfile>} />

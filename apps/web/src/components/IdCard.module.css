@@ -1,0 +1,188 @@
+/* 세로가 긴 사원증 모양 흰 프로필 카드 (참고 = 사원증 사진)
+   반응형 금지 (사용자 결정 2026-10-19): 화면 폭과 상관없이 크기·배치가 고정이다. 안의 값만 바뀐다. */
+.card > * {
+  flex-shrink: 0;
+}
+.card {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  width: 280px;
+  min-width: 280px;
+  aspect-ratio: 53.98 / 85.6; /* 실제 카드 규격 ISO/IEC 7810 ID-1 (85.60 × 53.98mm), 세로로 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 18px var(--space-4) var(--space-4);
+  /* 낡은 종이 질감 위에 흰색을 반쯤 덮어 글자가 묻히지 않게 (질감 출처 = assets/SOURCES.md) */
+  background:
+    linear-gradient(oklch(0.98 0 0 / 0.5), oklch(0.98 0 0 / 0.5)),
+    url("../assets/card-texture.jpg") center / cover,
+    oklch(0.98 0 0);
+  border: none;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.4), 0 12px 32px oklch(0 0 0 / 0.35);
+  color: oklch(0.18 0 0);
+}
+/* 테두리 안쪽을 살짝 어둡게 해서 오래 쓴 카드처럼 (띠 위에도 덮인다) */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* 맨 바깥은 닳아서 하얗게, 그 안쪽은 손때로 어둡게 */
+  box-shadow:
+    inset 0 0 0 1px oklch(0.82 0 0 / 0.35),
+    inset 0 0 6px 4px oklch(0.82 0 0 / 0.2),
+    inset 0 0 26px 6px oklch(0.42 0.05 65 / 0.45);
+  pointer-events: none;
+}
+/* 목걸이 줄 구멍 */
+.lanyard {
+  flex-shrink: 0;
+  width: 56px;
+  height: 10px;
+  margin-bottom: var(--space-3);
+  border-radius: 5px;
+  background: var(--color-bg);
+  box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.6);
+}
+/* 사진 위 한 줄: 카드 끝에서 끝까지 포인트색 띠, 테두리 없음 */
+.cardTop {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  margin: 0 calc(-1 * var(--space-4)) var(--space-2);
+  padding: 6px var(--space-4);
+  /* 같은 종이 질감을 포인트색으로 물들여 종이에 인쇄한 것처럼 */
+  background:
+    linear-gradient(var(--color-accent), var(--color-accent)),
+    url("../assets/card-texture.jpg") center / 280px auto;
+  background-blend-mode: multiply;
+  color: var(--color-on-accent);
+}
+.cardCorner {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-on-accent);
+  font-variant-numeric: tabular-nums;
+}
+.cardCorner:last-child {
+  text-align: right;
+}
+.cardLabel {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--color-on-accent);
+}
+.cardName {
+  max-width: 100%;
+  margin-top: var(--space-2);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-align: center;
+  /* 이름이 길어도 한 줄로, 넘치면 말줄임 — 카드 모양 유지 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cardTitle {
+  margin-top: calc(-1 * var(--space-2) - 4px); /* 닉네임에 바짝 붙인다 */
+  font-size: var(--text-small);
+  color: oklch(0.42 0 0);
+}
+.exp {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: oklch(0.42 0 0);
+  font-variant-numeric: tabular-nums;
+}
+.stats {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: var(--space-3);
+}
+.stat {
+  display: grid;
+  grid-template-columns: 30px 1fr 22px;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: oklch(0.42 0 0);
+  font-variant-numeric: tabular-nums;
+}
+.statValue {
+  text-align: right;
+}
+/* 직사각형 테두리, 안쪽 채움과 1px 띄움 */
+.expBar {
+  height: 10px;
+  padding: 1px;
+  border: 1px solid oklch(0.18 0 0);
+}
+/* 0이어도 막대 시작점에 세로줄 하나는 보이게 */
+.expFill {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  background: oklch(0.18 0 0);
+}
+.cardCode {
+  margin-top: var(--space-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: oklch(0.3 0 0);
+  font-variant-numeric: tabular-nums;
+}
+.cardCode::before {
+  content: "[ ";
+}
+.cardCode::after {
+  content: " ]";
+}
+.barcode {
+  display: block;
+  flex-shrink: 0;
+  width: 70%;
+  height: 28px;
+  margin-top: var(--space-1);
+  fill: oklch(0.15 0 0);
+}
+.cardBrand {
+  margin-top: auto;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  color: oklch(0.45 0 0);
+}
+.card > .cardSpacer {
+  flex: 1 1 0;
+  margin-top: calc(-1 * var(--space-2)); /* 카드 gap 하나를 상쇄 */
+}
+/* 카드 끝에서 끝까지 가로지르는 선 */
+.cardRule {
+  align-self: stretch;
+  height: 3px;
+  margin: var(--space-2) calc(-1 * var(--space-4)) 0; /* 띠 아래 여백과 같게 */
+  background: var(--color-accent);
+}
+.cardRule + .cardBrand {
+  margin-top: var(--space-2);
+}

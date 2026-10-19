@@ -7,6 +7,9 @@
   justify-content: center;
   border: 1px solid var(--color-border);
 }
+.idPhoto {
+  border-radius: 3px; /* 증명사진처럼 네모 (사용자 2026-10-19) */
+}
 .fallback {
   background: var(--color-surface-raised);
   color: var(--color-text-muted);

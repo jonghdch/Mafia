@@ -1,11 +1,12 @@
 import { ChevronLeft } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import styles from "./PageShell.module.css";
 
 interface Props {
   title: string;
-  back?: { to: string; label: string };
+  /** onClick 에서 preventDefault 하면 이동을 막을 수 있다 (저장 안 한 변경 확인 등) */
+  back?: { to: string; label: string; onClick?: (e: MouseEvent<HTMLAnchorElement>) => void };
   action?: ReactNode;
   width?: "narrow" | "wide";
   children: ReactNode;
@@ -24,7 +25,7 @@ export function PageShell({ title, back, action, width = "narrow", children }: P
       <header className={styles.header}>
         <div className={`${styles.bar} ${width === "wide" ? styles.wide : ""}`}>
           {back ? (
-            <Link to={back.to} className={styles.back}>
+            <Link to={back.to} className={styles.back} onClick={back.onClick}>
               <ChevronLeft size={18} aria-hidden="true" />
               {back.label}
             </Link>
