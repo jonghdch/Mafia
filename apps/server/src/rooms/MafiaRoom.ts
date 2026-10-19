@@ -149,6 +149,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   onJoin(client: Client, _options: unknown, auth?: Auth) {
     const profile = (client.auth ?? auth) as Auth;
     if (profile.spectate) return this.joinSpectator(client, profile);
+    // 인증과 입장 사이에 게임이 시작될 수 있다. 엔진에 없는 자리가 생기지 않게 한 번 더 막는다
+    if (this.session) throw authError('game_started');
     if (this.totalSeats() >= this.state.capacity) throw authError('room_full');
     const seatId = `h${++this.joinCounter}`;
     this.humans.set(seatId, { seatId, profileId: profile.profileId, joinSeq: this.joinCounter });

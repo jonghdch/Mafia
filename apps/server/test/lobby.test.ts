@@ -296,6 +296,19 @@ describe('lobby controls', () => {
     const info = (await ts.http.get(`/api/rooms/${room.state.code}`)).data as any;
     expect(info.status).toBe('playing');
   });
+
+  it('a player whose auth passed just before start is still refused at join (no seat without an engine player)', async () => {
+    const { room, host } = await makeRoom({ capacity: 6 });
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => room.state.status === 'playing');
+    // 인증은 시작 전에 통과했고 onJoin 이 시작 뒤에 도는 경우
+    const late = { sessionId: 'late', send: () => {}, auth: undefined };
+    const auth = { profileId: 'late-profile', nickname: '늦은사람', photo: null, spectate: false };
+    expect(() => (room as any).onJoin(late, {}, auth)).toThrow(/game_started/);
+    expect(room.state.seats.length).toBe(5);
+  });
 });
 
 describe('night and day time settings', () => {
