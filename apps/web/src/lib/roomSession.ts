@@ -46,6 +46,8 @@ export interface PrivateLine {
   day: number;
   /** 받았을 때의 공개 메시지 수. 사망자 대화를 공개 대화 사이에 끼워 넣는 위치 */
   at?: number;
+  /** 사회자 문장과 같은 순번. 같은 `at` 에서 먼저 생긴 것이 먼저 보인다 */
+  seq?: number;
 }
 /** 사회자 문장. `at` 은 이 문장이 생겼을 때의 공개 메시지 수라서 채팅 사이 위치를 정한다. */
 export interface Narration {
@@ -341,14 +343,16 @@ export class RoomSession {
       case "mafiaChat":
         return this.set({ mafiaChat: [...this.state.mafiaChat, p as PrivateLine] });
       case "deadChat":
-        return this.set({ deadChat: [...this.state.deadChat, { ...(p as PrivateLine), at: this.state.view?.messages.length ?? 0 }] });
+        return this.set({
+          deadChat: [...this.state.deadChat, { ...(p as PrivateLine), at: this.state.view?.messages.length ?? 0, seq: ++this.narrationId }],
+        });
       case "replay":
         return typeof p?.id === "number" ? this.set({ replayId: p.id }) : undefined;
       case "privateChats":
         // 다시 들어와 받은 지난 대화는 위치를 모르니 지금까지의 공개 대화 뒤에 둔다
         return this.set({
           mafiaChat: p.mafia,
-          deadChat: (p.dead as PrivateLine[]).map((l) => ({ ...l, at: this.state.view?.messages.length ?? 0 })),
+          deadChat: (p.dead as PrivateLine[]).map((l) => ({ ...l, at: this.state.view?.messages.length ?? 0, seq: ++this.narrationId })),
         });
     }
   }

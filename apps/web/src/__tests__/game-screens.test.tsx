@@ -233,6 +233,18 @@ describe("lobby", () => {
     expect(room.sentOf("removeAi")).toHaveLength(0);
   });
 
+  it("adding then removing an AI before the server answers leaves no stuck placeholder (review 2026-10-20)", async () => {
+    const { user, room } = await enter({ state: { capacity: 8, seats: [...humans, seat("ai1", "안개", { isAI: true })] } });
+    await user.click((await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" }))[0]!);
+    expect(screen.getByText("AI 부르는 중")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "안개 빼기" }));
+    // 서버는 둘을 한 번에 반영: 안개가 빠지고 새 AI 가 들어와 AI 수는 그대로 1
+    act(() => room.setState({ seats: [...humans, seat("ai2", "이끼", { isAI: true })] }));
+    expect(screen.queryByText("AI 부르는 중")).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
+    expect(room.sentOf("setAiSeats").map((m) => m.payload)).toEqual([{ count: 2 }, { count: 2 }]);
+  });
+
   it("AI badge comes before the AI name; the host card is marked", async () => {
     const seats = [seat("h1", "민지"), seat("h2", "하늘"), seat("ai1", "안개", { isAI: true })];
     await enter({ state: { seats } });
@@ -488,6 +500,21 @@ describe("GAME_PLAY_01 panels", () => {
     await user.type(screen.getByLabelText("사망자 채널 메시지"), "아쉽다");
     await user.click(screen.getAllByRole("button", { name: "보내기" })[0]!);
     expect(room.sentOf("deadChat")[0]!.payload).toEqual({ text: "아쉽다" });
+  });
+
+  it("dead talk from the night stays before the morning announcement (review 2026-10-20)", async () => {
+    const players = makeView().players.map((p) => (p.id === "h1" ? { ...p, alive: false } : p));
+    const { room } = await enter({ state: play, view: makeView({ phase: "night", players, you: { role: "citizen" } }) });
+    await screen.findByText(/쓰러졌어요/);
+    act(() => room.emit("deadChat", { seatId: "ai2", nickname: "이끼", text: "밤에 한 말", day: 1 }));
+    act(() => room.emit("view", makeView({ phase: "morning", players, lastNightResult: { killed: "ai1" }, you: { role: "citizen" } })));
+    const feed = screen.getByRole("list", { name: "대화" });
+    const texts = await waitFor(() => {
+      const t = within(feed).getAllByRole("listitem").map((li) => li.textContent ?? "");
+      expect(t.some((x) => x.includes("보이지 않습니다"))).toBe(true);
+      return t;
+    });
+    expect(texts.findIndex((t) => t.includes("밤에 한 말"))).toBeLessThan(texts.findIndex((t) => t.includes("보이지 않습니다")));
   });
 
   it("clicking a player in the list pops up their card; mine shows my chosen persona (사용자 2026-10-20)", async () => {

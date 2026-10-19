@@ -184,19 +184,20 @@ function PlayerList({ view }: { view: PlayerView }) {
 
 function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { id: number; at: number; text: string }[]; dead?: PrivateLine[] }) {
   const items = useMemo(() => {
-    const out: { key: string; narr: boolean; dead?: boolean; who?: string; text: string }[] = [];
-    const lines = [...narration];
-    // 사망자 대화는 따로 상자 없이 공개 대화 사이에 넣는다 (사용자 2026-10-20). 서버는 사망자에게만 보낸다
-    const deadLines = dead.map((l, i) => ({ ...l, i }));
+    type Item = { key: string; narr: boolean; dead?: boolean; who?: string; text: string };
+    const out: Item[] = [];
+    // 사회자 문장과 사망자 대화(따로 상자 없이, 사용자 2026-10-20 — 서버는 사망자에게만 보낸다)를
+    // 생긴 순서대로 공개 대화 사이에 넣는다: (at, seq) 순
+    const lines = [
+      ...narration.map((n) => ({ at: n.at, seq: n.id, item: { key: `n${n.id}`, narr: true, text: n.text } as Item })),
+      ...dead.map((l, i) => ({
+        at: l.at ?? 0,
+        seq: l.seq ?? 0,
+        item: { key: `d${i}`, narr: false, dead: true, who: l.nickname, text: l.text } as Item,
+      })),
+    ].sort((a, b) => a.at - b.at || a.seq - b.seq);
     const flush = (upTo: number) => {
-      while (lines.length && lines[0]!.at <= upTo) {
-        const l = lines.shift()!;
-        out.push({ key: `n${l.id}`, narr: true, text: l.text });
-      }
-      while (deadLines.length && (deadLines[0]!.at ?? 0) <= upTo) {
-        const l = deadLines.shift()!;
-        out.push({ key: `d${l.i}`, narr: false, dead: true, who: l.nickname, text: l.text });
-      }
+      while (lines.length && lines[0]!.at <= upTo) out.push(lines.shift()!.item);
     };
     view.messages.forEach((m, i) => {
       flush(i);

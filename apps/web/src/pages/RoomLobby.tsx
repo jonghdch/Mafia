@@ -148,7 +148,12 @@ export function RoomLobby() {
               >
                 {/* 방장은 AI 카드를 눌러 그 AI를 뺀다 (사용자 2026-10-20). 카드 전체를 덮는 버튼 */}
                 {isHost && s.isAI && (
-                  <button type="button" className={styles.seatHit} aria-label={`${s.nickname} 빼기`} onClick={() => actions.removeAi(s.id)} />
+                  <button type="button" className={styles.seatHit} aria-label={`${s.nickname} 빼기`} onClick={() => {
+                      // 넣기 응답을 기다리는 중에 빼면 원하는 수와 실제 수가 다시는 같아지지 않는다 → 기다림을 푼다
+                      setWantAi(null);
+                      actions.removeAi(s.id);
+                    }}
+                  />
                 )}
                 <Avatar photo={s.photo || null} name={s.nickname} size={36} />
                 <span className={styles.seatName}>
