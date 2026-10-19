@@ -62,3 +62,23 @@
   justify-content: center;
   gap: var(--space-3);
 }
+/* 승리 문구: 마피아 빨강, 시민 파랑 (사용자 2026-10-20) */
+.title[data-result="mafia"] {
+  color: var(--color-accent-hover);
+}
+.title[data-result="citizens"] {
+  color: oklch(0.7 0.13 245);
+}
+/* 마피아였던 사람의 이름·직업은 빨간 글씨 */
+.table tr[data-team="mafia"] > th,
+.table tr[data-team="mafia"] > td:nth-child(2) {
+  color: var(--color-accent-hover);
+}
+.reward {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rewardChat {
+  font-size: var(--text-small);
+  color: var(--color-text-faint);
+}

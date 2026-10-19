@@ -1,6 +1,6 @@
 import type { RoomListing } from "../lib/net";
 
-const base = { theme: "fog-village" } as const;
+const base = { theme: "fog-village", spectators: 0 } as const;
 
 /** 방 목록 API 가 돌려주는 모양의 예시 8개. */
 export const ROOMS: RoomListing[] = [

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Reac
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Dialog } from "../components/Dialog";
 import { IdCard } from "../components/IdCard";
+import { getExp } from "../lib/exp";
 import { ImagePicker } from "../components/ImagePicker";
 import { PersonaCard } from "../components/PersonaCard";
 import { PageShell } from "../components/PageShell";
@@ -190,7 +191,7 @@ function EditForm({ mode, character }: { mode: "persona" | "profile"; character:
       <div className={styles.layout}>
         <section className={styles.preview} aria-label="요원증 미리보기">
           {isProfile ? (
-            <IdCard agent={agent} code={userCode(profile)} />
+            <IdCard agent={agent} code={userCode(profile)} exp={getExp()} />
           ) : (
             <PersonaCard
               id={personaId}

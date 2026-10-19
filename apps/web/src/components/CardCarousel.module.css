@@ -1,0 +1,96 @@
+/* 카드(280×444) 기준 가로 넘기기. 카드 크기는 바꾸지 않고 양옆만 줄여 보인다 */
+.wrap {
+  --card-w: 280px;
+  --gap: 24px;
+  /* 글 단보다 넓게 펼쳐 양옆 카드가 보이게 (화면 폭 안에서) */
+  position: relative;
+  left: 50%;
+  width: min(100vw - 2 * var(--space-4), 960px);
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.viewport {
+  overflow: hidden;
+  padding: var(--space-3) 0;
+  touch-action: pan-y; /* 가로 끌기는 넘기기로 쓴다 */
+  user-select: none;
+}
+/* 모든 카드를 한 칸에 겹쳐 두고, 고른 카드와의 거리(--d)만큼 옆으로 민다 */
+.track {
+  display: grid;
+  justify-items: center;
+}
+.slot {
+  grid-area: 1 / 1;
+  width: var(--card-w);
+  border-radius: 14px;
+  cursor: pointer;
+  transform: translateX(calc(var(--d) * (var(--card-w) + var(--gap))));
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms ease-out;
+}
+.slot[data-side="left"] {
+  transform: translateX(calc(var(--d) * (var(--card-w) + var(--gap)) + var(--card-w) * 0.09)) scale(0.82);
+  opacity: 0.45;
+}
+.slot[data-side="right"] {
+  transform: translateX(calc(var(--d) * (var(--card-w) + var(--gap)) - var(--card-w) * 0.09)) scale(0.82);
+  opacity: 0.45;
+}
+.slot[data-side]:hover {
+  opacity: 0.7;
+}
+/* 바로 옆보다 먼 카드는 숨긴다 */
+.slot[data-far] {
+  opacity: 0;
+  pointer-events: none;
+}
+.slot[data-jump] {
+  transition: none;
+}
+.slot[aria-checked="true"] {
+  cursor: default;
+  z-index: 1;
+}
+.slot:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+.wrap[data-disabled] .slot {
+  cursor: default;
+}
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--button-bg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+/* 카드 안 버튼(뒤집기 등)은 넘기기 중에 눌리지 않게 */
+.slot :global(button) {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot {
+    transition: none;
+  }
+}
+@media (max-width: 480px) {
+  .wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arrow {
+    display: none; /* 좁은 화면은 끌어 넘기기 */
+  }
+}

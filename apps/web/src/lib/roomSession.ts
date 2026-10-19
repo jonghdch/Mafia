@@ -1,8 +1,24 @@
-import type { PlayerView } from "@mafia/engine";
+import { DEFAULT_TIMES, type GameMode, type PlayerView } from "@mafia/engine";
 import { clearToken, saveToken, type RoomStatus, type Visibility } from "./net";
 import { clearCharacter } from "./characterChoice";
+import { addGameExp } from "./exp";
 import { recordGame } from "./personaRecord";
 import { bufferMessages, drainMessages } from "./earlyMessages";
+import { ROLE_LABEL } from "./gameText";
+import {
+  DISCUSSION_LINE,
+  FINAL_VOTE_LINE,
+  FREE_TALK_LINE,
+  NIGHT_LINE,
+  NO_NOMINEE_LINE,
+  VOTE_LINE,
+  endLine,
+  executionLine,
+  finalVoteLine,
+  lastWordsLine,
+  morningLine,
+  tallyLine,
+} from "./narration";
 
 /** 연결한 방 하나의 상태. 화면은 이 값만 그린다. 서버가 안 준 정보는 만들지 않는다. */
 export interface Seat {
@@ -11,6 +27,11 @@ export interface Seat {
   photo: string;
   isAI: boolean;
   connected: boolean;
+}
+/** 관전자: 닉네임만 안다 */
+export interface Spectator {
+  id: string;
+  nickname: string;
 }
 export interface LobbyLine {
   seatId: string;
@@ -23,6 +44,8 @@ export interface PrivateLine {
   nickname: string;
   text: string;
   day: number;
+  /** 받았을 때의 공개 메시지 수. 사망자 대화를 공개 대화 사이에 끼워 넣는 위치 */
+  at?: number;
 }
 /** 사회자 문장. `at` 은 이 문장이 생겼을 때의 공개 메시지 수라서 채팅 사이 위치를 정한다. */
 export interface Narration {
@@ -46,9 +69,13 @@ export interface RoomState {
   mode: string;
   theme: string;
   capacity: number;
+  /** 방 설정: 밤·낮 길이(초). 서버가 안 주면 모드 기본값 */
+  nightSec: number;
+  daySec: number;
   status: RoomStatus;
   hostId: string;
   seats: Seat[];
+  spectators: Spectator[];
   chat: LobbyLine[];
   /** 동기화 상태의 진행 정보. 빈 문자열이면 대기실. */
   phase: string;
@@ -58,10 +85,14 @@ export interface RoomState {
   clockOffset: number;
   gameResult: string;
   mySeatId: string | null;
+  /** 내가 관전자인가. 자리가 없고 공개 view 만 받는다 */
+  spectator: boolean;
   view: PlayerView | null;
   mafiaChat: PrivateLine[];
   deadChat: PrivateLine[];
   narration: Narration[];
+  /** 이번 판이 사건 일지로 저장된 번호. 서버가 판이 끝나면 알려 준다 */
+  replayId: number | null;
   inviteToken: string | null;
   /** 마지막 서버 오류 코드. 같은 코드가 다시 와도 알아채도록 번호를 함께 둔다. */
   lastError: { code: string; n: number } | null;
@@ -77,9 +108,12 @@ const EMPTY: RoomState = {
   mode: "classic",
   theme: "",
   capacity: 0,
+  nightSec: DEFAULT_TIMES.classic.nightSec,
+  daySec: DEFAULT_TIMES.classic.daySec,
   status: "waiting",
   hostId: "",
   seats: [],
+  spectators: [],
   chat: [],
   phase: "",
   day: 0,
@@ -87,10 +121,12 @@ const EMPTY: RoomState = {
   clockOffset: 0,
   gameResult: "",
   mySeatId: null,
+  spectator: false,
   view: null,
   mafiaChat: [],
   deadChat: [],
   narration: [],
+  replayId: null,
   inviteToken: null,
   lastError: null,
 };
@@ -99,16 +135,26 @@ const EMPTY: RoomState = {
 export interface RoomActions {
   chat(text: string): void;
   setAiSeats(count: number): void;
+  /** 대기실에서 고른 AI 한 자리를 뺀다 */
+  removeAi(seatId: string): void;
+  /** 방장이 대기실에서 밤·낮 길이(초)를 바꾼다. 보낸 쪽만 바뀐다 */
+  setTimes(times: { nightSec?: number; daySec?: number }): void;
   kick(seatId: string): void;
   start(): void;
   backToLobby(): void;
   requestInviteToken(): void;
   ready(): void;
+  /** 다른 사람이 다 준비하기 전에 준비를 되돌린다 */
+  unready(): void;
   mafiaTarget(targetId: string): void;
   doctorProtect(targetId: string): void;
   policeInvestigate(targetId: string): void;
   speak(text: string): void;
+  /** 클래식 토론의 의심 표시. null 이면 지운다 (표가 아니다) */
+  suspect(targetId: string | null): void;
   castVote(targetId: string | null): void;
+  /** 클래식 찬반 투표 */
+  finalVote(approve: boolean): void;
   mafiaChat(text: string): void;
   deadChat(text: string): void;
   leave(): Promise<void>;
@@ -139,36 +185,45 @@ export function narrate(prev: PlayerView | null, next: PlayerView): string[] {
     const r = next.lastVoteResult;
     const tally = Object.entries(r.tally)
       .sort((a, b) => b[1] - a[1])
-      .map(([id, n]) => `${nameOf(next, id)} ${n}표`)
-      .join(", ");
-    out.push(tally ? `투표 결과: ${tally}` : "투표 결과: 득표가 없었습니다");
-    out.push(r.executed ? `${nameOf(next, r.executed)}님이 처형되었습니다` : "아무도 처형되지 않았습니다");
+      .map(([id, n]) => ({ name: nameOf(next, id), n }));
+    out.push(tallyLine(tally));
+    if (next.mode === "basic") {
+      // 베이직은 처형된 사람의 직업을 바로 밝힌다
+      const role = r.executed ? next.players.find((p) => p.id === r.executed)?.role : undefined;
+      out.push(executionLine(r.executed ? nameOf(next, r.executed) : null, role ? ROLE_LABEL[role] : undefined));
+    } else if (!r.nominee) {
+      out.push(NO_NOMINEE_LINE);
+    }
+    // 클래식에서 지목된 사람이 있으면 아래 last_words 문장이 이어서 알린다
+  }
+  if (prev.phase === "final_vote" && next.lastFinalVote) {
+    const r = next.lastFinalVote;
+    out.push(finalVoteLine(r.approve, r.reject, nameOf(next, r.nominee), r.executed ? nameOf(next, r.executed) : null));
   }
   switch (next.phase) {
     case "night":
-      out.push("밤이 찾아왔습니다");
+      out.push(NIGHT_LINE);
       break;
     case "morning":
-      out.push(
-        next.lastNightResult?.killed
-          ? `아침, ${nameOf(next, next.lastNightResult.killed)}님이 보이지 않습니다`
-          : "조용한 밤이었습니다",
-      );
+      out.push(morningLine(next.lastNightResult?.killed ? nameOf(next, next.lastNightResult.killed) : null));
+      break;
+    case "free_talk":
+      out.push(FREE_TALK_LINE);
       break;
     case "discussion":
-      out.push("낮 토론이 시작됩니다");
+      out.push(DISCUSSION_LINE);
       break;
     case "vote":
-      out.push("투표 시간입니다");
+      out.push(VOTE_LINE);
+      break;
+    case "last_words":
+      out.push(lastWordsLine(nameOf(next, next.nominee)));
+      break;
+    case "final_vote":
+      out.push(FINAL_VOTE_LINE);
       break;
     case "ended":
-      out.push(
-        next.result === "mafia"
-          ? "마피아가 마을을 차지했습니다"
-          : next.result === "citizens"
-            ? "마을에서 마피아가 모두 사라졌습니다"
-            : "결판이 나지 않은 채 날이 저물었습니다",
-      );
+      out.push(endLine(next.result));
       break;
   }
   return out;
@@ -188,16 +243,21 @@ export class RoomSession {
     this.actions = {
       chat: (text) => send("chat")({ text }),
       setAiSeats: (count) => send("setAiSeats")({ count }),
+      removeAi: (seatId) => send("removeAi")({ seatId }),
+      setTimes: (times) => send("setTimes")(times),
       kick: (seatId) => send("kick")({ seatId }),
       start: () => send("start")(),
       backToLobby: () => send("backToLobby")(),
       requestInviteToken: () => send("getInviteToken")(),
       ready: () => send("ready")(),
+      unready: () => send("unready")(),
       mafiaTarget: (targetId) => send("mafiaTarget")({ targetId }),
       doctorProtect: (targetId) => send("doctorProtect")({ targetId }),
       policeInvestigate: (targetId) => send("policeInvestigate")({ targetId }),
       speak: (text) => send("speak")({ text }),
+      suspect: (targetId) => send("suspect")({ targetId }),
       castVote: (targetId) => send("castVote")({ targetId }),
+      finalVote: (approve) => send("finalVote")({ approve }),
       mafiaChat: (text) => send("mafiaChat")({ text }),
       deadChat: (text) => send("deadChat")({ text }),
       leave: () => this.leave(),
@@ -267,7 +327,9 @@ export class RoomSession {
   private onRoomMessage(type: string, p: any) {
     switch (type) {
       case "you":
-        return this.set({ mySeatId: (p as { seatId: string }).seatId });
+        // 관전자는 자리 없이 { spectator: true } 만 받는다
+        if ((p as { spectator?: boolean }).spectator) return this.set({ spectator: true, mySeatId: null });
+        return this.set({ spectator: false, mySeatId: (p as { seatId: string }).seatId });
       case "view":
         return this.onView(p as PlayerView);
       case "error":
@@ -279,9 +341,15 @@ export class RoomSession {
       case "mafiaChat":
         return this.set({ mafiaChat: [...this.state.mafiaChat, p as PrivateLine] });
       case "deadChat":
-        return this.set({ deadChat: [...this.state.deadChat, p as PrivateLine] });
+        return this.set({ deadChat: [...this.state.deadChat, { ...(p as PrivateLine), at: this.state.view?.messages.length ?? 0 }] });
+      case "replay":
+        return typeof p?.id === "number" ? this.set({ replayId: p.id }) : undefined;
       case "privateChats":
-        return this.set({ mafiaChat: p.mafia, deadChat: p.dead });
+        // 다시 들어와 받은 지난 대화는 위치를 모르니 지금까지의 공개 대화 뒤에 둔다
+        return this.set({
+          mafiaChat: p.mafia,
+          deadChat: (p.dead as PrivateLine[]).map((l) => ({ ...l, at: this.state.view?.messages.length ?? 0 })),
+        });
     }
   }
 
@@ -297,16 +365,20 @@ export class RoomSession {
       clockOffset = serverNow - Date.now();
     }
     if (inLobby && this.state.view && this.state.code) clearCharacter(this.state.code);
+    const mode: GameMode = s.mode === "basic" ? "basic" : "classic";
     this.set({
       synced: true,
       name: s.name ?? "",
       visibility: s.visibility ?? "public",
-      mode: s.mode ?? "classic",
+      mode,
+      nightSec: s.nightSec || DEFAULT_TIMES[mode].nightSec,
+      daySec: s.daySec || DEFAULT_TIMES[mode].daySec,
       theme: s.theme ?? "",
       capacity: s.capacity ?? 0,
       status: s.status ?? "waiting",
       hostId: s.hostId ?? "",
       seats: (s.seats ?? []) as Seat[],
+      spectators: (s.spectators ?? []) as Spectator[],
       chat: (s.chat ?? []) as LobbyLine[],
       phase,
       day: s.day ?? 0,
@@ -314,14 +386,17 @@ export class RoomSession {
       clockOffset,
       gameResult: s.gameResult ?? "",
       // 대기실로 돌아오면 지난 판의 개인 정보를 비운다
-      ...(inLobby ? { view: null, mafiaChat: [], deadChat: [], narration: [] } : {}),
+      ...(inLobby ? { view: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),
     });
   }
 
   private onView(v: PlayerView) {
     // 끝나는 순간을 직접 본 판만 센다. 끝난 뒤 다시 들어온 경우(이전 view 없음)는 이미 셌거나 못 본 판이다
     const prev = this.state.view;
-    if (prev && !prev.result && v.result && this.state.code) recordGame(this.state.code, v);
+    if (!this.state.spectator && prev && !prev.result && v.result && this.state.code) {
+      recordGame(this.state.code, v);
+      addGameExp(v);
+    }
     const lines = narrate(this.state.view, v);
     const narration = lines.length
       ? [...this.state.narration, ...lines.map((text) => ({ id: ++this.narrationId, at: v.messages.length, text }))]

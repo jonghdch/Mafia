@@ -15,6 +15,8 @@ export interface RoomListing {
   players: number;
   capacity: number;
   status: RoomStatus;
+  /** 관전 중인 사람 수 */
+  spectators: number;
 }
 
 export interface RoomInfo {
@@ -32,6 +34,9 @@ export interface RoomSettings {
   mode: GameMode;
   theme: string;
   capacity: number;
+  /** 방 설정: 밤·낮 길이(초) */
+  nightSec: number;
+  daySec: number;
 }
 
 export interface NetProfile {
@@ -40,7 +45,7 @@ export interface NetProfile {
   photo: string | null;
 }
 
-export const AUTH_ERRORS = ["room_full", "game_started", "wrong_password", "kicked", "invalid_profile"] as const;
+export const AUTH_ERRORS = ["room_full", "game_started", "wrong_password", "kicked", "invalid_profile", "spectators_full"] as const;
 export type AuthErrorCode = (typeof AUTH_ERRORS)[number];
 /** 입장·생성·조회가 실패하는 이유. 화면은 이 코드로 문구를 고른다. */
 export type NetErrorCode = AuthErrorCode | "room_not_found" | "invalid_options" | "network";
@@ -71,7 +76,7 @@ export function wsEndpoint(): string {
 }
 
 /** HTTP API 기준 주소. 개발 중에는 Vite 프록시를 타도록 비워 둔다. */
-function apiBase(): string {
+export function apiBase(): string {
   if (envUrl) return envUrl.replace(/^ws/, "http").replace(/\/$/, "");
   if (import.meta.env.DEV) return "";
   return `${pageProtocol()}://${pageHost()}:${SERVER_PORT}`;
@@ -143,7 +148,7 @@ export async function createRoom(settings: RoomSettings, profile: NetProfile): P
 export async function joinByCode(
   code: string,
   profile: NetProfile,
-  extra: { password?: string; inviteToken?: string } = {},
+  extra: { password?: string; inviteToken?: string; spectate?: boolean } = {},
 ): Promise<Room> {
   const info = await findRoom(code);
   if (!info) throw new NetError("room_not_found");

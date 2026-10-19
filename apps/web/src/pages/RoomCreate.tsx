@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { PageShell } from "../components/PageShell";
 import { Segmented } from "../components/Segmented";
 import ui from "../components/ui.module.css";
-import { NET_ERROR_TEXT } from "../lib/gameText";
+import { NET_ERROR_TEXT, durationLabel } from "../lib/gameText";
 import { createRoom, toNetError, type NetErrorCode } from "../lib/net";
 import { useProfile } from "../lib/ProfileContext";
 import { useRoom } from "../lib/RoomContext";
@@ -18,7 +18,7 @@ import {
   type Capacity,
   type Visibility,
 } from "../lib/rooms";
-import type { GameMode } from "@mafia/engine";
+import { DAY_SEC_OPTIONS, DEFAULT_TIMES, NIGHT_SEC_OPTIONS, type GameMode } from "@mafia/engine";
 import styles from "./RoomCreate.module.css";
 
 const NAME_MAX = 20;
@@ -47,6 +47,9 @@ export function RoomCreate() {
   const [password, setPassword] = useState("");
   const [capacity, setCapacity] = useState<Capacity>(8);
   const [mode, setMode] = useState<GameMode>("classic");
+  // 밤·낮 길이(초): 모드를 바꾸면 그 모드의 기본값으로 되돌린다
+  const [nightSec, setNightSec] = useState<number>(DEFAULT_TIMES.classic.nightSec);
+  const [daySec, setDaySec] = useState<number>(DEFAULT_TIMES.classic.daySec);
   const [soon, setSoon] = useState(false);
   const [touched, setTouched] = useState(false);
 
@@ -70,6 +73,8 @@ export function RoomCreate() {
           mode,
           theme: THEMES[0].id,
           capacity,
+          nightSec,
+          daySec,
         },
         { id: profile.id, nickname: profile.nickname, photo: profile.photo },
       );
@@ -133,21 +138,37 @@ export function RoomCreate() {
         )}
 
         <div className={styles.modeBlock}>
-          <Segmented<ModeChoice>
-            name="mode"
+          {/* 모드 = 마피아 | 머더 미스터리, 마피아 아래에 방식 서브탭 (사용자 2026-10-20). 머더 미스터리는 아직 잠금 */}
+          <Segmented<"mafia" | "murder">
+            name="kind"
             legend="모드"
-            value={mode}
-            onChange={(m) => {
-              if (m === "story") return;
-              setMode(m);
-              setSoon(false);
-            }}
+            value="mafia"
+            onChange={() => setSoon(false)}
             onLockedClick={() => setSoon(true)}
             options={[
-              ...MODES.map((m) => ({ value: m, label: MODE_LABEL[m] })),
-              { value: "story", label: "스토리", locked: true },
+              { value: "mafia", label: "마피아" },
+              { value: "murder", label: "머더 미스터리", locked: true },
             ]}
           />
+          <div className={styles.subTabs}>
+            <Segmented<ModeChoice>
+              name="mode"
+              legend="마피아 방식"
+              value={mode}
+              onChange={(m) => {
+                if (m === "story") return;
+                setMode(m);
+                setNightSec(DEFAULT_TIMES[m].nightSec);
+                setDaySec(DEFAULT_TIMES[m].daySec);
+                setSoon(false);
+              }}
+              onLockedClick={() => setSoon(true)}
+              options={[
+                ...MODES.map((m) => ({ value: m, label: MODE_LABEL[m] })),
+                { value: "story", label: "스토리", locked: true },
+              ]}
+            />
+          </div>
           <p className={styles.soonNote} role="status" aria-live="polite">{soon ? "곧 열려요" : ""}</p>
         </div>
 
@@ -184,6 +205,25 @@ export function RoomCreate() {
           onChange={(v) => setCapacity(Number(v) as Capacity)}
           options={CAPACITIES.map((c) => ({ value: String(c), label: `${c}명` }))}
         />
+
+        <div className={styles.times}>
+          <div className={ui.field}>
+            <label className={ui.label} htmlFor="room-night">밤 길이</label>
+            <select id="room-night" className={ui.input} value={nightSec} onChange={(e) => setNightSec(Number(e.target.value))}>
+              {NIGHT_SEC_OPTIONS.map((v) => (
+                <option key={v} value={v}>밤 {durationLabel(v)}</option>
+              ))}
+            </select>
+          </div>
+          <div className={ui.field}>
+            <label className={ui.label} htmlFor="room-day">낮 길이</label>
+            <select id="room-day" className={ui.input} value={daySec} onChange={(e) => setDaySec(Number(e.target.value))}>
+              {DAY_SEC_OPTIONS.map((v) => (
+                <option key={v} value={v}>낮 {durationLabel(v)}</option>
+              ))}
+            </select>
+          </div>
+        </div>
 
         <div className={styles.preview} aria-live="polite">
           <p className={styles.previewLabel}>직업 구성 미리보기 ({capacity}인)</p>

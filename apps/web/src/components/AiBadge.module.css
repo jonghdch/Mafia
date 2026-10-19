@@ -1,12 +1,13 @@
 .badge {
   display: inline-block;
   padding: 0 6px;
-  border: 1px solid var(--color-border-strong);
+  /* 밝은 바탕(사건 일지 종이 등)에서는 부모가 --badge-line·--badge-ink 를 바꾼다 */
+  border: 1px solid var(--badge-line, var(--color-border-strong));
   border-radius: 4px;
   font-size: var(--text-micro);
   font-weight: 600;
   line-height: 16px;
   letter-spacing: 0.04em;
-  color: var(--color-text-muted);
+  color: var(--badge-ink, var(--color-text-muted));
   vertical-align: middle;
 }

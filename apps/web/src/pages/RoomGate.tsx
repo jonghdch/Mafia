@@ -73,7 +73,7 @@ export function RoomGate() {
 }
 
 /** 동기화된 진행 단계와 내 view 로 화면을 고른다. */
-function RoomScreen() {
+export function RoomScreen() {
   const { state } = useRoom();
   if (state.phase === "") return <RoomLobby />;
   const view = state.view;

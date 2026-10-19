@@ -7,6 +7,8 @@ interface Props {
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
+  /** 틀 없이 내용(카드 등)만 띄운다. 제목은 화면 읽기 프로그램에만, 바깥을 누르면 닫힌다 */
+  bare?: boolean;
 }
 
 const FOCUSABLE =
@@ -16,7 +18,7 @@ function focusables(root: HTMLElement | null): HTMLElement[] {
   return root ? Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
 }
 
-export function Dialog({ open, onClose, title, children }: Props) {
+export function Dialog({ open, onClose, title, children, bare = false }: Props) {
   const [mounted, setMounted] = useState(open);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -111,17 +113,18 @@ export function Dialog({ open, onClose, title, children }: Props) {
       onKeyDown={onKeyDown}
       onClickCapture={blockWhileClosing}
       onSubmitCapture={blockWhileClosing}
+      onClick={bare ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
       {...(open ? {} : { inert: "" })}
     >
       <div
         ref={panelRef}
-        className={styles.panel}
+        className={bare ? styles.bare : styles.panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
       >
-        <h2 id={titleId} className={styles.title}>
+        <h2 id={titleId} className={bare ? styles.srOnly : styles.title}>
           {title}
         </h2>
         {children}

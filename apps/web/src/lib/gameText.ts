@@ -19,8 +19,11 @@ export const PHASE_LABEL: Record<Phase, string> = {
   role_reveal: "게임 준비",
   night: "밤",
   morning: "아침",
-  discussion: "낮 토론",
+  free_talk: "자유발언",
+  discussion: "토론",
   vote: "투표",
+  last_words: "최후의 발언",
+  final_vote: "찬반 투표",
   ended: "게임 끝",
 };
 
@@ -38,6 +41,7 @@ export const NET_ERROR_TEXT: Record<NetErrorCode, string> = {
   wrong_password: "비밀번호가 맞지 않아요",
   kicked: "방장이 이 방에서 내보냈어요. 이 방에는 다시 들어올 수 없어요.",
   invalid_profile: "프로필 정보를 확인해 주세요. 같은 프로필로 이미 접속 중일 수도 있어요.",
+  spectators_full: "관전 자리가 가득 찼어요. 잠시 뒤에 다시 시도하거나 다른 방을 찾아 주세요.",
   invalid_options: "방 설정이 올바르지 않아요. 입력한 값을 확인해 주세요.",
   network: "서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요.",
 };
@@ -50,6 +54,7 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   rate_limited: "너무 빨리 보냈어요. 잠시 뒤에 다시 보내 주세요.",
   not_host: "방장만 할 수 있어요.",
   invalid_count: "AI 자리 수가 맞지 않아요.",
+  not_ai: "AI 자리만 뺄 수 있어요.",
   invalid_target: "고를 수 없는 대상이에요.",
   not_enough_players: "5명 이상 모여야 시작할 수 있어요.",
   invalid_config: "게임을 시작하지 못했어요. 설정을 확인해 주세요.",
@@ -59,10 +64,13 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   wrong_phase: "지금은 할 수 없는 행동이에요.",
   dead_actor: "쓰러진 사람은 할 수 없어요.",
   wrong_role: "당신의 직업으로는 할 수 없어요.",
-  not_your_turn: "아직 당신 차례가 아니에요.",
+  not_nominee: "지목된 사람만 말할 수 있어요.",
+  is_nominee: "지목된 사람은 투표할 수 없어요.",
+  invalid_times: "시간 설정이 올바르지 않아요.",
   already_sent: "이번 밤에는 이미 보냈어요.",
   not_dead: "쓰러진 사람만 쓸 수 있어요.",
   unknown_player: "알 수 없는 플레이어예요.",
+  spectator: "관전 중에는 할 수 없어요.",
 };
 export function gameErrorText(code: string): string {
   return GAME_ERROR_TEXT[code] ?? "처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
@@ -74,4 +82,12 @@ export const themeLabel = (t: string) => THEME_LABEL[t] ?? t;
 export function formatTime(totalSeconds: number): string {
   const s = Math.max(0, Math.ceil(totalSeconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** 방 설정의 밤·낮 길이(초)를 "30초", "1분", "2분 30초" 로. */
+export function durationLabel(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const r = sec % 60;
+  if (m === 0) return `${r}초`;
+  return r === 0 ? `${m}분` : `${m}분 ${r}초`;
 }

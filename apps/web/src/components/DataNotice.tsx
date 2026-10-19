@@ -13,7 +13,7 @@ export function DataNotice({ checked, onChange }: Props) {
     <div className={styles.box}>
       <p className={styles.notice}>
         <Info size={16} aria-hidden="true" />
-        <span>채팅은 AI 플레이어·사회자를 위해 OpenAI로 전송되고, 지난 사건 일지용으로 기록됩니다.</span>
+        <span>채팅은 AI 플레이어·사회자를 위해 OpenAI로 전송되고, 사건 일지용으로 기록됩니다.</span>
       </p>
       <label className={ui.check}>
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />

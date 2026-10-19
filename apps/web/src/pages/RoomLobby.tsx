@@ -1,4 +1,4 @@
-import { Crown, Minus, Plus } from "lucide-react";
+import { Crown, Link2, RectangleVertical } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { AiBadge } from "../components/AiBadge";
@@ -6,12 +6,14 @@ import { Avatar } from "../components/Avatar";
 import { Dialog } from "../components/Dialog";
 import { ErrorLine } from "../components/ErrorLine";
 import { PageShell } from "../components/PageShell";
+import { PlayerCardDialog } from "../components/PlayerCardDialog";
+import { useToast } from "../components/Toast";
 import ui from "../components/ui.module.css";
-import { themeLabel } from "../lib/gameText";
+import { durationLabel, themeLabel } from "../lib/gameText";
 import { useRoom } from "../lib/RoomContext";
 import type { Seat } from "../lib/roomSession";
 import { MODE_LABEL } from "../lib/rooms";
-import type { GameMode } from "@mafia/engine";
+import { DAY_SEC_OPTIONS, NIGHT_SEC_OPTIONS, type GameMode } from "@mafia/engine";
 import styles from "./RoomLobby.module.css";
 
 const MIN_PLAYERS = 5;
@@ -39,12 +41,28 @@ export function RoomLobby() {
   const empty = Math.max(0, state.capacity - total);
 
   const [target, setTarget] = useState<Seat | null>(null);
-  const [copy, setCopy] = useState<"idle" | "waiting" | "done" | "failed">("idle");
+  const [cardOf, setCardOf] = useState<Seat | null>(null);
+  const [copy, setCopy] = useState<"idle" | "waiting" | "failed">("idle");
   const [copiedUrl, setCopiedUrl] = useState("");
+  const [codeCopy, setCodeCopy] = useState<"idle" | "failed">("idle");
+  const toast = useToast();
 
   const linkFor = (token: string) => `${window.location.origin}/r/${state.code}?invite=${token}`;
 
+  // 헤더의 #코드를 누르면 코드만 복사 (사용자 2026-10-19)
+  const copyCode = async () => {
+    setCopy("idle");
+    try {
+      await navigator.clipboard.writeText(state.code ?? "");
+      setCodeCopy("idle");
+      toast.show("방 코드를 복사했어요");
+    } catch {
+      setCodeCopy("failed");
+    }
+  };
+
   const copyLink = () => {
+    setCodeCopy("idle");
     if (state.inviteToken) {
       void doCopy(linkFor(state.inviteToken));
     } else {
@@ -56,7 +74,8 @@ export function RoomLobby() {
     setCopiedUrl(url);
     try {
       await navigator.clipboard.writeText(url);
-      setCopy("done");
+      setCopy("idle");
+      toast.show("초대 링크를 복사했어요");
     } catch {
       setCopy("failed");
     }
@@ -73,22 +92,43 @@ export function RoomLobby() {
 
   return (
     <PageShell
-      title={`방 ${state.code}`}
+      title={`#${state.code}`}
+      heading={
+        <span className={styles.headCode}>
+          {/* 링크 복사는 #코드 왼쪽 아이콘 (사용자 2026-10-19) */}
+          {/* 관전자는 초대 링크를 받을 수 없다 */}
+          {!state.spectator && (
+            <button type="button" className={styles.linkBtn} onClick={copyLink} aria-label="초대 링크 복사" title="초대 링크 복사">
+              <Link2 size={18} aria-hidden="true" />
+            </button>
+          )}
+          <button type="button" className={styles.code} onClick={() => void copyCode()} aria-label={`방 코드 ${state.code} 복사`} title="코드 복사">
+            #{state.code}
+          </button>
+        </span>
+      }
       width="wide"
       action={
         <div className={styles.headActions}>
-          <button type="button" className={ui.button} onClick={copyLink}>링크 복사</button>
-          <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={leave}>나가기</button>
+          <button type="button" className={ui.button} onClick={leave}>나가기</button>
         </div>
       }
     >
+      <h2 className={styles.roomName}>{state.name}</h2>
       <p className={styles.meta}>
-        {state.name} · {MODE_LABEL[state.mode as GameMode] ?? state.mode} · {themeLabel(state.theme)} · 정원 {state.capacity}
+        {MODE_LABEL[state.mode as GameMode] ?? state.mode} · {themeLabel(state.theme)} · 정원 {state.capacity}
+        {/* 방장은 아래 밤·낮 선택 칸에서 보므로 줄에는 다른 사람에게만 시간을 붙인다 */}
+        {!isHost && ` · 밤 ${durationLabel(state.nightSec)} · 낮 ${durationLabel(state.daySec)}`}
       </p>
-      <p className="sr-only" role="status" aria-live="polite">
-        {copy === "done" ? "초대 링크를 복사했어요" : ""}
-      </p>
-      {copy === "done" && <p className={styles.copied}>초대 링크를 복사했어요.</p>}
+      {state.spectator && (
+        <p className={styles.banner} role="status">관전 중이에요 · 대기실과 게임을 볼 수만 있어요</p>
+      )}
+      {toast.node}
+      {codeCopy === "failed" && (
+        <p className={styles.copied}>
+          복사하지 못했어요. 직접 복사해 주세요: <span className={styles.link}>{state.code}</span>
+        </p>
+      )}
       {copy === "failed" && (
         <p className={styles.copied}>
           복사하지 못했어요. 직접 복사해 주세요: <span className={styles.link}>{copiedUrl}</span>
@@ -97,15 +137,24 @@ export function RoomLobby() {
 
       <section aria-labelledby="seats-title" className={styles.section}>
         <h2 id="seats-title" className={styles.h2}>참가자 {total} / {state.capacity}</h2>
-        <ul className={styles.seats}>
+        <ul className={styles.seats} aria-labelledby="seats-title">
           {state.seats.map((s) => {
             const mine = s.id === state.mySeatId;
             return (
-              <li key={s.id} className={`${styles.seat} ${s.connected ? "" : styles.offline}`}>
+              <li
+                key={s.id}
+                className={`${styles.seat} ${s.connected ? "" : styles.offline}`}
+                data-host={s.id === state.hostId || undefined}
+              >
+                {/* 방장은 AI 카드를 눌러 그 AI를 뺀다 (사용자 2026-10-20). 카드 전체를 덮는 버튼 */}
+                {isHost && s.isAI && (
+                  <button type="button" className={styles.seatHit} aria-label={`${s.nickname} 빼기`} onClick={() => actions.removeAi(s.id)} />
+                )}
                 <Avatar photo={s.photo || null} name={s.nickname} size={36} />
                 <span className={styles.seatName}>
-                  {s.nickname}
-                  {s.isAI && <> <AiBadge /></>}
+                  {/* AI 표시는 지어 준 이름 왼쪽 (사용자 2026-10-20) */}
+                  {s.isAI && <><AiBadge />{" "}</>}
+                  <span>{s.nickname}</span>
                   {mine && <span className={styles.tag}> (나)</span>}
                 </span>
                 {s.id === state.hostId && (
@@ -115,6 +164,11 @@ export function RoomLobby() {
                   </span>
                 )}
                 {!s.connected && <span className={styles.tag}>연결 끊김</span>}
+                {/* 사람·AI 모두 카드 아이콘으로 프로필 카드를 본다 (사용자 2026-10-20). AI 빼기 버튼보다 위에 둔다 */}
+                <button type="button" className={styles.cardBtn} aria-label={`${s.nickname} 프로필 카드`} onClick={() => setCardOf(s)}>
+                  {/* 세로 직사각형만 (사용자 2026-10-20) */}
+                  <RectangleVertical size={18} aria-hidden="true" />
+                </button>
                 {isHost && !s.isAI && !mine && (
                   <button type="button" className={`${ui.button} ${ui.ghost}`} aria-label={`${s.nickname} 메뉴`} onClick={() => setTarget(s)}>
                     ⋯
@@ -123,36 +177,77 @@ export function RoomLobby() {
               </li>
             );
           })}
-          {Array.from({ length: empty }, (_, i) => (
-            <li key={`empty-${i}`} className={`${styles.seat} ${styles.emptySeat}`}>빈자리</li>
-          ))}
+          {/* 빈칸은 칸 위치를 key 로 쓴다. 누른 칸은 그 자리에서 "AI 부르는 중"으로 바뀌고 옆 칸은 움직이지 않는다.
+              (위치가 아닌 순번 key 를 쓰면 누른 버튼이 옆 칸으로 밀려나 호버 상태를 들고 가고,
+              바로 지우면 칸 수가 줄었다 늘어 줄이 깜빡인다 — 사용자 2026-10-20) */}
+          {Array.from({ length: empty }, (_, i) => {
+            const key = `slot-${total + i}`;
+            if (i < aiCount - syncedAi) {
+              return (
+                <li key={key} className={`${styles.seat} ${styles.emptySeat} ${styles.pendingSeat}`}>
+                  AI 부르는 중
+                </li>
+              );
+            }
+            return isHost ? (
+              <li key={key}>
+                {/* 방장은 빈자리를 눌러 AI를 넣는다 */}
+                <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="빈자리에 AI 넣기" onClick={() => setAi(aiCount + 1)}>
+                  <span className={styles.emptyText}>빈자리</span>
+                  <span className={styles.emptyAdd} aria-hidden="true">+ AI</span>
+                </button>
+              </li>
+            ) : (
+              <li key={key} className={`${styles.seat} ${styles.emptySeat}`}>빈자리</li>
+            );
+          })}
         </ul>
 
+        {/* 참가자 아래 관전자 목록 (사용자 2026-10-20) */}
+        <div className={styles.spectators}>
+          <h3 id="spectators-title" className={styles.h2}>관전자 {state.spectators.length}</h3>
+          {state.spectators.length > 0 ? (
+            <ul className={styles.spectatorList} aria-labelledby="spectators-title">
+              {state.spectators.map((x) => (
+                <li key={x.id} className={styles.spectator}>{x.nickname}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.spectatorEmpty}>관전하는 사람이 없어요</p>
+          )}
+        </div>
+
         {isHost && (
-          <div className={styles.ai} role="group" aria-label="AI 자리">
-            <span className={ui.label}>AI 자리</span>
-            <button
-              type="button"
-              className={ui.button}
-              aria-label="AI 자리 빼기"
-              disabled={aiCount === 0}
-              onClick={() => setAi(aiCount - 1)}
-            >
-              <Minus size={16} aria-hidden="true" />
-            </button>
-            <output className={styles.aiCount} aria-live="polite">{aiCount}</output>
-            <button
-              type="button"
-              className={ui.button}
-              aria-label="AI 자리 넣기"
-              disabled={total - syncedAi + aiCount >= state.capacity}
-              onClick={() => setAi(aiCount + 1)}
-            >
-              <Plus size={16} aria-hidden="true" />
-            </button>
-            <span className={ui.hint}>빈자리만큼 넣을 수 있어요</span>
+          <div className={styles.times} role="group" aria-label="시간 설정">
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="lobby-night">밤 길이</label>
+              <select
+                id="lobby-night"
+                className={ui.input}
+                value={state.nightSec}
+                onChange={(e) => actions.setTimes({ nightSec: Number(e.target.value) })}
+              >
+                {NIGHT_SEC_OPTIONS.map((v) => (
+                  <option key={v} value={v}>밤 {durationLabel(v)}</option>
+                ))}
+              </select>
+            </div>
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="lobby-day">낮 길이</label>
+              <select
+                id="lobby-day"
+                className={ui.input}
+                value={state.daySec}
+                onChange={(e) => actions.setTimes({ daySec: Number(e.target.value) })}
+              >
+                {DAY_SEC_OPTIONS.map((v) => (
+                  <option key={v} value={v}>낮 {durationLabel(v)}</option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
+
       </section>
 
       <LobbyChat />
@@ -172,6 +267,10 @@ export function RoomLobby() {
         )}
       </div>
 
+      <PlayerCardDialog
+        target={cardOf && { id: cardOf.id, name: cardOf.nickname, photo: cardOf.photo || null, isAI: cardOf.isAI, mine: cardOf.id === state.mySeatId }}
+        onClose={() => setCardOf(null)}
+      />
       <KickDialog seat={target} onClose={() => setTarget(null)} onKick={(id) => { actions.kick(id); setTarget(null); }} />
     </PageShell>
   );
@@ -205,18 +304,20 @@ function LobbyChat() {
           </li>
         ))}
       </ul>
-      <form className={styles.chatForm} onSubmit={submit}>
-        <input
-          className={ui.input}
-          aria-label="메시지"
-          value={text}
-          maxLength={CHAT_MAX}
-          autoComplete="off"
-          placeholder="메시지를 입력하세요"
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" className={ui.button} disabled={!text.trim()}>보내기</button>
-      </form>
+      {!state.spectator && (
+        <form className={styles.chatForm} onSubmit={submit}>
+          <input
+            className={ui.input}
+            aria-label="메시지"
+            value={text}
+            maxLength={CHAT_MAX}
+            autoComplete="off"
+            placeholder="메시지를 입력하세요"
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="submit" className={ui.button} disabled={!text.trim()}>보내기</button>
+        </form>
+      )}
     </section>
   );
 }

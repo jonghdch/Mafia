@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { IdCard } from "../components/IdCard";
+import { getExp } from "../lib/exp";
 import { PageShell } from "../components/PageShell";
 import ui from "../components/ui.module.css";
 import { useProfile } from "../lib/ProfileContext";
@@ -28,6 +29,7 @@ export function Profile() {
           <IdCard
             agent={valid ? { id: profile.id, name: profile.nickname, photo: profile.photo, title: DEFAULT_TITLE } : null}
             code={userCode(profile)}
+            exp={getExp()}
           />
           {/* 두 버튼을 합친 폭 = 카드 폭. 카드처럼 고정 */}
           <div className={styles.cardButtons}>

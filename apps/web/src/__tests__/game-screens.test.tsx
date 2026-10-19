@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PlayerView, Role } from "@mafia/engine";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadCharacter } from "../lib/characterChoice";
+import { loadCharacter, saveCharacter } from "../lib/characterChoice";
 import * as net from "../lib/net";
 import { NetError, type NetErrorCode } from "../lib/net";
 import { RoomSession, narrate } from "../lib/roomSession";
@@ -58,7 +58,7 @@ describe("/r/:code entry", () => {
     const user = userEvent.setup();
     renderApp("/r/ABCD");
     const enterBtn = await screen.findByRole("button", { name: "마을로 들어가기" });
-    expect(screen.getByText("채팅은 AI 플레이어·사회자를 위해 OpenAI로 전송되고, 지난 사건 일지용으로 기록됩니다.")).toBeInTheDocument();
+    expect(screen.getByText("채팅은 AI 플레이어·사회자를 위해 OpenAI로 전송되고, 사건 일지용으로 기록됩니다.")).toBeInTheDocument();
     expect(enterBtn).toBeDisabled();
     await user.click(screen.getByLabelText("위 내용을 확인했습니다"));
     expect(enterBtn).toBeEnabled();
@@ -66,7 +66,7 @@ describe("/r/:code entry", () => {
 
   it.each<[string, () => void, string]>([
     ["room not found", () => vi.mocked(net.findRoom).mockResolvedValue(null), "없는 방이에요"],
-    ["room full", () => vi.mocked(net.findRoom).mockResolvedValue(info({ status: "full" })), "정원이 찼어요"],
+    // 정원이 찬 방은 관전할 수 있어서 오류 화면이 아니라 입장 화면에 남는다 (spectator.test.tsx)
     ["game started", () => vi.mocked(net.findRoom).mockResolvedValue(info({ status: "playing" })), "이미 게임이 시작됐어요"],
   ])("pre-check: %s -> room error screen", async (_n, arrange, text) => {
     seedProfile();
@@ -149,7 +149,9 @@ describe("/r/:code entry", () => {
 describe("lobby", () => {
   it("host sees AI seats, kick menu and start; non-host sees none of them", async () => {
     const { room } = await enter({ me: "h1" });
-    expect(await screen.findByRole("group", { name: "AI 자리" })).toBeInTheDocument();
+    // AI 자리 칸은 없어지고, 빈자리를 누르면 AI가 들어간다 (사용자 2026-10-20)
+    expect((await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("group", { name: "AI 자리" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "하늘 메뉴" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "게임 시작" })).toBeInTheDocument();
     expect(room.sent).toEqual([]);
@@ -158,28 +160,95 @@ describe("lobby", () => {
   it("non-host: no host controls", async () => {
     await enter({ me: "h2" });
     await screen.findByRole("heading", { name: /참가자/ });
-    expect(screen.queryByRole("group", { name: "AI 자리" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "빈자리에 AI 넣기" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("빈자리").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /메뉴/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "게임 시작" })).not.toBeInTheDocument();
     expect(screen.getByText(/방장이 게임을 시작하길/)).toBeInTheDocument();
   });
 
-  it("shows host marker, AI badge and bounds the AI buttons by capacity", async () => {
+  it("a full room has no empty seats to click; clicking an AI seat removes that AI", async () => {
     const seats = [seat("h1", "민지"), seat("ai1", "안개", { isAI: true }), seat("ai2", "이끼", { isAI: true }), seat("ai3", "등불", { isAI: true }), seat("ai4", "여울", { isAI: true }), seat("ai5", "솔잎", { isAI: true })];
     const { user, room } = await enter({ state: { seats, capacity: 6 } });
     expect(await screen.findByText("방장")).toBeInTheDocument();
     expect(screen.getAllByText("AI").length).toBeGreaterThanOrEqual(5);
-    expect(screen.getByRole("button", { name: "AI 자리 넣기" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "AI 자리 빼기" }));
-    expect(room.sentOf("setAiSeats")[0]!.payload).toEqual({ count: 4 });
+    expect(screen.queryByRole("button", { name: "빈자리에 AI 넣기" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "등불 빼기" }));
+    expect(room.sentOf("removeAi")[0]!.payload).toEqual({ seatId: "ai3" });
   });
 
-  it("pressing [+] repeatedly before the server answers keeps counting up", async () => {
+  it("a clicked empty seat turns into a waiting AI seat in place, so the grid never shrinks (사용자 2026-10-20)", async () => {
     const { user, room } = await enter({ state: { capacity: 8 } });
-    const plus = await screen.findByRole("button", { name: "AI 자리 넣기" });
-    await user.click(plus);
-    await user.click(plus);
-    await user.click(plus);
+    const before = within(await screen.findByRole("list", { name: /참가자/ })).getAllByRole("listitem").length;
+    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
+    const list = screen.getByRole("list", { name: /참가자/ });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(before);
+    expect(within(list).getByText("AI 부르는 중")).toBeInTheDocument();
+    act(() => room.setState({ seats: [...humans, seat("ai1", "안개", { isAI: true })] }));
+    expect(within(list).queryByText("AI 부르는 중")).not.toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem")).toHaveLength(before);
+  });
+
+  it("the clicked empty seat is replaced in place; the next empty seat button doesn't slide under the pointer", async () => {
+    const { user } = await enter({ state: { capacity: 8 } });
+    const [clicked, next] = await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" });
+    const nextSlot = next!.closest("li")!;
+    const at = (li: Element) => Array.from(li.parentElement!.children).indexOf(li);
+    const nextAt = at(nextSlot);
+    await user.click(clicked!);
+    // 누른 버튼이 옆 칸으로 밀려나면 브라우저가 호버 상태를 그대로 들고 간다 (사용자 2026-10-20)
+    expect(clicked!.isConnected).toBe(false);
+    expect(next!.isConnected).toBe(true);
+    expect(next!.closest("li")).toBe(nextSlot);
+    expect(at(nextSlot)).toBe(nextAt);
+  });
+
+  it("every seated player and AI has a card icon that opens their profile card (사용자 2026-10-20)", async () => {
+    const seats = [seat("h1", "민지"), seat("h2", "하늘"), seat("ai1", "안개", { isAI: true })];
+    const { user, room } = await enter({ me: "h2", state: { seats } });
+    await user.click(await screen.findByRole("button", { name: "민지 프로필 카드" }));
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("FIELD AGENT ID")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("민지").length).toBeGreaterThan(0);
+    expect(within(dialog).getByText("신입 주민")).toBeInTheDocument();
+    // 카드만 뜬다: 닫기 버튼 없이 카드 바깥을 누르면 닫힌다 (사용자 2026-10-20)
+    expect(within(dialog).queryByRole("button")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByText("FIELD AGENT ID"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.click(dialog.parentElement!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "안개 프로필 카드" }));
+    dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("AI 플레이어")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(room.sent).toEqual([]);
+  });
+
+  it("for the host, the AI card icon opens the card instead of removing the AI", async () => {
+    const seats = [seat("h1", "민지"), seat("ai1", "안개", { isAI: true })];
+    const { user, room } = await enter({ state: { seats } });
+    await user.click(await screen.findByRole("button", { name: "안개 프로필 카드" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(room.sentOf("removeAi")).toHaveLength(0);
+  });
+
+  it("AI badge comes before the AI name; the host card is marked", async () => {
+    const seats = [seat("h1", "민지"), seat("h2", "하늘"), seat("ai1", "안개", { isAI: true })];
+    await enter({ state: { seats } });
+    const ai = (await screen.findByText("안개")).closest("li")!;
+    const badge = within(ai).getByText("AI");
+    expect(badge.compareDocumentPosition(within(ai).getByText("안개")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(ai).queryByText("빼기")).not.toBeInTheDocument();
+    expect(screen.getByText("민지").closest("li")).toHaveAttribute("data-host", "true");
+    expect(screen.getByText("하늘").closest("li")).not.toHaveAttribute("data-host");
+  });
+
+  it("clicking empty seats quickly keeps counting up before the server answers", async () => {
+    const { user, room } = await enter({ state: { capacity: 8 } });
+    await user.click((await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" }))[0]!);
+    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
     expect(room.sentOf("setAiSeats").map((m) => m.payload)).toEqual([{ count: 1 }, { count: 2 }, { count: 3 }]);
   });
 
@@ -208,10 +277,38 @@ describe("lobby", () => {
     const write = vi.fn().mockResolvedValue(undefined);
     const { user, room } = await enter();
     Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
-    await user.click(await screen.findByRole("button", { name: "링크 복사" }));
+    // 링크 복사는 헤더 #코드 왼쪽의 아이콘 버튼
+    const heading = await screen.findByRole("heading", { level: 1 });
+    const linkBtn = within(heading).getByRole("button", { name: "초대 링크 복사" });
+    expect(linkBtn.compareDocumentPosition(within(heading).getByRole("button", { name: /방 코드/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(linkBtn);
     expect(room.sentOf("getInviteToken")).toHaveLength(1);
     act(() => room.emit("inviteToken", { token: "abc" }));
     await waitFor(() => expect(write).toHaveBeenCalledWith(`${window.location.origin}/r/ABCD?invite=abc`));
+    expect(await screen.findByRole("status", { name: "알림" })).toHaveTextContent("초대 링크를 복사했어요");
+  });
+
+  it("나가기 is a bordered button, not a ghost one", async () => {
+    await enter();
+    expect(await screen.findByRole("button", { name: "나가기" })).not.toHaveClass(/ghost/);
+  });
+
+  it("the header shows only #ABCD (copies the bare code); the room name sits above the settings line", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    const { user } = await enter();
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent(/^#ABCD$/);
+    // 방 제목은 설정 줄 위에, 설정 줄에서는 빠진다
+    expect(screen.getByRole("heading", { level: 2, name: "오늘 밤의 마을" })).toBeInTheDocument();
+    expect(screen.getByText(/클래식 · .+ · 정원 6/)).not.toHaveTextContent("오늘 밤의 마을");
+    await user.click(within(heading).getByRole("button", { name: "방 코드 ABCD 복사" }));
+    expect(write).toHaveBeenCalledWith("ABCD");
+    // 본문 줄이 아니라 아래쪽 짧은 알림으로 떴다가 사라진다
+    const toast = await screen.findByRole("status", { name: "알림" });
+    expect(toast).toHaveTextContent("방 코드를 복사했어요");
+    expect(screen.queryByText("방 코드를 복사했어요.")).not.toBeInTheDocument();
+    await waitFor(() => expect(toast).toBeEmptyDOMElement(), { timeout: 3000 });
   });
 
   it("sends chat and shows the server's error inline", async () => {
@@ -228,7 +325,8 @@ const roleView = (role: Role, extra: Partial<PlayerView> = {}) =>
   makeView({ phase: "role_reveal", you: { role, ...(role === "mafia" ? { teammates: ["ai1"] } : {}) }, ...extra });
 
 describe("GAME_ROLE_01", () => {
-  const inGame = { phase: "role_reveal", day: 0, deadline: Date.now() + 45_000 };
+  // 마감은 쓰는 순간에 계산한다. 파일을 읽을 때 한 번만 정하면 앞 테스트가 길어질수록 남은 시간이 줄어 깨진다
+  const inGame = { phase: "role_reveal", day: 0, get deadline() { return Date.now() + 45_000; } };
 
   it("shows the role card; mafia also see teammate names", async () => {
     await enter({ state: inGame, view: roleView("mafia") });
@@ -246,21 +344,63 @@ describe("GAME_ROLE_01", () => {
   it("ready sends only `ready`, and the chosen character stays local", async () => {
     const characters = [{ id: "c1", name: "한서린", intro: "", personality: "", photo: null }];
     const { user, room } = await enter({ state: inGame, view: roleView("police"), profile: { characters } });
-    await user.click(await screen.findByRole("button", { name: "한서린" }));
+    await user.click(await screen.findByRole("radio", { name: "한서린" }));
+    expect(screen.getByRole("radio", { name: "한서린" })).toHaveAttribute("aria-checked", "true");
     await user.click(screen.getByRole("button", { name: "준비 완료" }));
     expect(room.sent).toEqual([{ type: "ready", payload: undefined }]);
     expect(loadCharacter("ABCD")).toBe("c1");
     expect(JSON.stringify(room.sent)).not.toContain("c1");
-    expect(screen.getByRole("button", { name: "준비 완료됨" })).toBeDisabled();
+    // 다른 사람이 아직이면 준비를 취소할 수 있다
+    const cancel = screen.getByRole("button", { name: "준비 취소" });
+    expect(cancel).toBeEnabled();
+    expect(screen.getByRole("button", { name: "다음 페르소나" })).toBeDisabled();
+    await user.click(cancel);
+    expect(room.sent.at(-1)).toEqual({ type: "unready", payload: undefined });
+    expect(screen.getByRole("button", { name: "준비 완료" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "다음 페르소나" })).toBeEnabled();
   });
 
-  it("defaults to 캐릭터 없이 and can open the new-character dialog", async () => {
+  it("defaults to my profile card in the middle and can open the new-persona dialog", async () => {
     const { user, room } = await enter({ state: inGame, view: roleView("citizen") });
-    expect(await screen.findByRole("button", { name: /캐릭터 없이/ })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: "+ 새 캐릭터" }));
-    expect(screen.getByRole("dialog", { name: "캐릭터 편집" })).toBeInTheDocument();
+    const group = await screen.findByRole("radiogroup", { name: "이번 판 페르소나" });
+    expect(within(group).getByRole("radio", { name: "내 프로필" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByText(/캐릭터 없이/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "+ 새 페르소나" }));
+    expect(screen.getByRole("dialog", { name: "페르소나 편집" })).toBeInTheDocument();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "취소" }));
     expect(room.sent).toEqual([]);
+  });
+
+  it("personas sit on both sides of the profile card; arrows and keys move the pick", async () => {
+    const characters = ["c1", "c2", "c3"].map((id, i) => ({ id, name: `페르${i + 1}`, intro: "", personality: "", photo: null }));
+    const { user } = await enter({ state: inGame, view: roleView("citizen"), profile: { characters } });
+    const group = await screen.findByRole("radiogroup", { name: "이번 판 페르소나" });
+    // 가운데 프로필, 오른쪽에 첫 번째·세 번째, 왼쪽에 두 번째
+    expect(within(group).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(["페르2", "내 프로필", "페르1", "페르3"]);
+    await user.click(screen.getByRole("button", { name: "다음 페르소나" }));
+    expect(within(group).getByRole("radio", { name: "페르1" })).toHaveAttribute("aria-checked", "true");
+    expect(loadCharacter("ABCD")).toBe("c1");
+    within(group).getByRole("radio", { name: "페르1" }).focus();
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(within(group).getByRole("radio", { name: "페르2" })).toHaveFocus();
+    expect(within(group).getByRole("radio", { name: "페르2" })).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByRole("button", { name: "준비 완료" }));
+    expect(screen.getByRole("button", { name: "다음 페르소나" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "준비 취소" })).toBeInTheDocument();
+  });
+
+  it("loops: past the right end comes back from the left end, and the other way", async () => {
+    const characters = ["c1", "c2"].map((id, i) => ({ id, name: `페르${i + 1}`, intro: "", personality: "", photo: null }));
+    const { user } = await enter({ state: inGame, view: roleView("citizen"), profile: { characters } });
+    const group = await screen.findByRole("radiogroup", { name: "이번 판 페르소나" });
+    // 순서: 페르2, 내 프로필, 페르1
+    const next = screen.getByRole("button", { name: "다음 페르소나" });
+    await user.click(next); // 페르1 (오른쪽 끝)
+    expect(next).toBeEnabled();
+    await user.click(next); // 다시 왼쪽 끝 페르2
+    expect(within(group).getByRole("radio", { name: "페르2" })).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByRole("button", { name: "이전 페르소나" })); // 거꾸로 오른쪽 끝 페르1
+    expect(within(group).getByRole("radio", { name: "페르1" })).toHaveAttribute("aria-checked", "true");
   });
 });
 
@@ -311,23 +451,9 @@ describe("GAME_PLAY_01 panels", () => {
     expect(within(screen.getByRole("list", { name: "마피아 채널" })).getByText(/이끼가 수상해/)).toBeInTheDocument();
   });
 
-  it("discussion: input only on my turn, otherwise who is speaking", async () => {
-    const state = { phase: "discussion", day: 1, deadline: Date.now() + 30_000 };
-    const { room } = await enter({ state, view: makeView({ phase: "discussion", currentSpeaker: "ai1" }) });
-    expect(await screen.findByText("안개 님이 말하는 중…")).toBeInTheDocument();
-    expect(screen.queryByLabelText("발언")).not.toBeInTheDocument();
-    act(() => room.emit("view", makeView({ phase: "discussion", currentSpeaker: "h1" })));
-    const input = await screen.findByLabelText("발언");
-    expect(input).toHaveAttribute("maxlength", "500");
-    const user = userEvent.setup();
-    await user.type(input, "저는 시민이에요");
-    await user.click(screen.getByRole("button", { name: "보내기" }));
-    expect(room.sentOf("speak")[0]!.payload).toEqual({ text: "저는 시민이에요" });
-  });
-
   it("vote: pick or abstain, shows 선택함", async () => {
     const state = { phase: "vote", day: 1, deadline: Date.now() + 30_000 };
-    const { user, room } = await enter({ state, view: makeView({ phase: "vote" }) });
+    const { user, room } = await enter({ state, view: makeView({ phase: "vote", mode: "basic" }) });
     const picker = await screen.findByRole("group", { name: "처형할 사람" });
     await user.click(within(picker).getByRole("button", { name: "등불" }));
     expect(room.sentOf("castVote")[0]!.payload).toEqual({ targetId: "ai3" });
@@ -346,24 +472,49 @@ describe("GAME_PLAY_01 panels", () => {
     expect(screen.queryByText("선택함: 안개")).not.toBeInTheDocument();
   });
 
-  it("dead players: no pickers, read-only public chat plus the dead channel", async () => {
+  it("dead players: no pickers; the dead talk shows inside the main chat, not a separate box (사용자 2026-10-20)", async () => {
     const players = makeView().players.map((p) => (p.id === "h1" ? { ...p, alive: false } : p));
-    const { user, room } = await enter({ state: play, view: makeView({ players, you: { role: "citizen" } }) });
+    const { user, room } = await enter({ state: play, view: makeView({ players, messages: [{ day: 1, playerId: "ai1", text: "안녕" }], you: { role: "citizen" } }) });
     expect(await screen.findByText(/쓰러졌어요/)).toBeInTheDocument();
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "사망자 채널" })).not.toBeInTheDocument();
+    act(() => room.emit("deadChat", { seatId: "ai2", nickname: "이끼", text: "억울해", day: 1 }));
+    const feed = screen.getByRole("list", { name: "대화" });
+    const line = await waitFor(() => within(feed).getAllByRole("listitem").find((li) => li.textContent === "이끼: 억울해")!);
+    expect(line).toHaveAttribute("data-dead", "true");
+    // 공개 대화 다음 자리에 들어간다
+    const texts = within(feed).getAllByRole("listitem").map((li) => li.textContent ?? "");
+    expect(texts.findIndex((t) => t.includes("억울해"))).toBeGreaterThan(texts.findIndex((t) => t.includes("안녕")));
     await user.type(screen.getByLabelText("사망자 채널 메시지"), "아쉽다");
     await user.click(screen.getAllByRole("button", { name: "보내기" })[0]!);
     expect(room.sentOf("deadChat")[0]!.payload).toEqual({ text: "아쉽다" });
   });
 
-  it("police see investigation results; AI badges and the current speaker show in the list", async () => {
+  it("clicking a player in the list pops up their card; mine shows my chosen persona (사용자 2026-10-20)", async () => {
+    const characters = [{ id: "c1", name: "한서린", intro: "", personality: "", photo: null }];
+    saveCharacter("ABCD", "c1");
+    const { user, room } = await enter({ state: play, view: makeView(), profile: { characters } });
+    const list = await screen.findByRole("list", { name: "플레이어" });
+    await user.click(within(list).getByRole("button", { name: "안개 프로필 카드" }));
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("AI 플레이어")).toBeInTheDocument();
+    await user.click(dialog.parentElement!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(within(list).getByRole("button", { name: "민지 프로필 카드" }));
+    dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByText("한서린").length).toBeGreaterThan(0);
+    expect(room.sent).toEqual([]);
+  });
+
+  it("police see investigation results; AI badges show in the list", async () => {
     const view = makeView({
       phase: "morning",
-      currentSpeaker: null,
       you: { role: "police", investigations: [{ day: 1, targetId: "ai2", isMafia: true }] },
     });
     await enter({ state: { phase: "morning", day: 1, deadline: 0 }, view });
     expect(await screen.findByText("1일째 조사: 이끼 = 마피아")).toBeInTheDocument();
+    // 아침에도 바로 말할 수 있다 (사용자 2026-10-20)
+    expect(screen.getByPlaceholderText("자유롭게 말해 보세요")).toBeInTheDocument();
     const list = screen.getByRole("list", { name: "플레이어" });
     expect(within(list).getAllByText("AI")).toHaveLength(4);
   });
@@ -378,11 +529,11 @@ describe("GAME_PLAY_01 panels", () => {
     expect(screen.getByTestId("loc")).toHaveTextContent("/");
   });
 
-  it("the role popover shows my role and the chosen character", async () => {
+  it("the role popover shows my role and the chosen persona (my profile by default)", async () => {
     const { user } = await enter({ state: play, view: makeView({ you: { role: "doctor" } }) });
     await user.click(await screen.findByRole("button", { name: /내 직업/ }));
     expect(screen.getByText("의사")).toBeInTheDocument();
-    expect(screen.getByText("캐릭터: 캐릭터 없이")).toBeInTheDocument();
+    expect(screen.getByText("페르소나: 내 프로필")).toBeInTheDocument();
   });
 });
 
@@ -393,8 +544,17 @@ describe("narration", () => {
     expect(narrate(null, night)).toEqual([]);
     expect(narrate(night, morning)).toEqual(["아침, 안개님이 보이지 않습니다"]);
     expect(narrate(night, makeView({ phase: "morning", lastNightResult: { killed: null } }))).toEqual(["조용한 밤이었습니다"]);
-    const out = narrate(makeView({ phase: "vote" }), makeView({ phase: "night", lastVoteResult: { executed: "ai2", tally: { ai2: 3, ai1: 1 } } }));
+    const out = narrate(makeView({ phase: "vote", mode: "basic" }), makeView({ phase: "night", mode: "basic", lastVoteResult: { executed: "ai2", nominee: "ai2", tally: { ai2: 3, ai1: 1 } } }));
     expect(out).toEqual(["투표 결과: 이끼 3표, 안개 1표", "이끼님이 처형되었습니다", "밤이 찾아왔습니다"]);
+  });
+
+  it("basic: the executed role is named in the line", () => {
+    const players = makeView().players.map((p) => (p.id === "ai2" ? { ...p, alive: false, role: "citizen" as const } : p));
+    const out = narrate(
+      makeView({ phase: "vote", mode: "basic" }),
+      makeView({ phase: "night", mode: "basic", players, lastVoteResult: { executed: "ai2", nominee: "ai2", tally: { ai2: 3 } } }),
+    );
+    expect(out).toEqual(["투표 결과: 이끼 3표", "이끼님이 처형되었습니다. 이끼님은 시민이었습니다", "밤이 찾아왔습니다"]);
   });
 
   it("the feed shows 사회자 lines between public messages", async () => {

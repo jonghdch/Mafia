@@ -18,7 +18,7 @@ interface Props {
 
 export function CharacterDialog({ open, character, onSave, onDelete, onClose, error }: Props) {
   return (
-    <Dialog open={open} onClose={onClose} title="캐릭터 편집">
+    <Dialog open={open} onClose={onClose} title="페르소나 편집">
       <CharacterForm character={character} onSave={onSave} onDelete={onDelete} onClose={onClose} error={error} />
     </Dialog>
   );
@@ -114,8 +114,8 @@ function CharacterForm({ character, onSave, onDelete, onClose, error }: Omit<Pro
       </p>
 
       {confirmDelete ? (
-        <div className={styles.confirm} role="alertdialog" aria-label="캐릭터 삭제 확인">
-          <p>이 캐릭터를 삭제할까요? 되돌릴 수 없어요.</p>
+        <div className={styles.confirm} role="alertdialog" aria-label="페르소나 삭제 확인">
+          <p>이 페르소나를 삭제할까요? 되돌릴 수 없어요.</p>
           <div className={styles.footerRight}>
             <button type="button" className={ui.button} onClick={() => setConfirmDelete(false)}>
               취소

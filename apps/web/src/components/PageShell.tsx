@@ -5,6 +5,8 @@ import styles from "./PageShell.module.css";
 
 interface Props {
   title: string;
+  /** 제목 자리에 글자 대신 그릴 내용(버튼 등). 문서 제목은 그대로 title */
+  heading?: ReactNode;
   /** onClick 에서 preventDefault 하면 이동을 막을 수 있다 (저장 안 한 변경 확인 등) */
   back?: { to: string; label: string; onClick?: (e: MouseEvent<HTMLAnchorElement>) => void };
   action?: ReactNode;
@@ -18,7 +20,7 @@ export function useDocTitle(title: string) {
   }, [title]);
 }
 
-export function PageShell({ title, back, action, width = "narrow", children }: Props) {
+export function PageShell({ title, heading, back, action, width = "narrow", children }: Props) {
   useDocTitle(title);
   return (
     <div className={styles.page}>
@@ -32,7 +34,7 @@ export function PageShell({ title, back, action, width = "narrow", children }: P
           ) : (
             <span />
           )}
-          <h1 className={styles.title}>{title}</h1>
+          <h1 className={styles.title}>{heading ?? title}</h1>
           <div className={styles.action}>{action}</div>
         </div>
       </header>

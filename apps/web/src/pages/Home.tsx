@@ -11,7 +11,7 @@ import styles from "./Home.module.css";
 const MENU = [
   { to: "/create", ko: "방 만들기", en: "NEW ROOM" },
   { to: "/rooms", ko: "방 들어가기", en: "JOIN ROOM" },
-  { to: "/replays", ko: "지난 사건 일지", en: "CASE FILES" },
+  { to: "/replays", ko: "사건 일지", en: "CASE FILES" },
   { to: "/profile", ko: "프로필", en: "PROFILE" },
 ] as const;
 

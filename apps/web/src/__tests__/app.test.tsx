@@ -177,10 +177,10 @@ describe("home keyboard navigation", () => {
     expect(screen.getByRole("link", { name: /방 들어가기/ })).toHaveFocus();
   });
 
-  it("지난 사건 일지 does not need a profile", async () => {
+  it("사건 일지 does not need a profile", async () => {
     const user = userEvent.setup();
     renderApp("/");
-    await user.click(screen.getByRole("link", { name: /지난 사건 일지/ }));
+    await user.click(screen.getByRole("link", { name: /사건 일지/ }));
     expect(loc()).toBe("/replays");
   });
 });
@@ -339,6 +339,23 @@ describe("room create", () => {
     expect(screen.getByTestId("composition").textContent).toBe("마피아 1 · 의사 1 · 경찰 1 · 시민 2");
   });
 
+  it("모드 = 마피아 | 머더 미스터리(잠금); 마피아 아래 방식 = 베이직 | 클래식 | 스토리", async () => {
+    const user = userEvent.setup();
+    seedProfile();
+    renderApp("/create");
+    const modes = screen.getByRole("group", { name: "모드" });
+    expect(within(modes).getAllByRole("radio")).toHaveLength(2);
+    expect(within(modes).getByRole("radio", { name: "마피아" })).toBeChecked();
+    const mm = within(modes).getByRole("radio", { name: /머더 미스터리/ });
+    expect(mm).toHaveAttribute("aria-disabled", "true");
+    await user.click(within(modes).getByText("머더 미스터리"));
+    expect(screen.getByText("곧 열려요")).toBeInTheDocument();
+    expect(within(modes).getByRole("radio", { name: "마피아" })).toBeChecked();
+    const sub = screen.getByRole("group", { name: "마피아 방식" });
+    expect(within(sub).getByRole("radio", { name: "클래식" })).toBeChecked();
+    expect(within(sub).getByRole("radio", { name: /스토리/ })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("스토리 is locked: not selectable, shows a note when activated", async () => {
     const user = userEvent.setup();
     seedProfile();
@@ -402,7 +419,7 @@ describe("room create", () => {
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
     await waitFor(() => expect(loc()).toBe("/r/QQQQ"));
     expect(net.createRoom).toHaveBeenCalledWith(
-      { name: "내 방", visibility: "public", mode: "basic", theme: "fog-village", capacity: 5 },
+      { name: "내 방", visibility: "public", mode: "basic", theme: "fog-village", capacity: 5, nightSec: 30, daySec: 180 },
       { id: "test-id", nickname: "민지", photo: null },
     );
   });
@@ -419,7 +436,7 @@ describe("room create", () => {
 });
 
 describe("placeholders", () => {
-  it.each(["/replays", "/replays/1", "/terms", "/privacy", "/nope"])("%s renders with a home link", (p) => {
+  it.each(["/terms", "/privacy", "/nope"])("%s renders with a home link", (p) => {
     renderApp(p);
     expect(screen.getByRole("link", { name: "홈으로" })).toBeInTheDocument();
   });

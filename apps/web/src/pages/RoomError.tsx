@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "../components/PageShell";
 import ui from "../components/ui.module.css";
@@ -9,15 +10,18 @@ interface Props {
   code: NetErrorCode | "lost";
   /** 있으면 [다시 시도] 를 보인다 */
   onRetry?: () => void;
+  /** 문구 아래에 덧붙일 안내 */
+  children?: ReactNode;
 }
 
 /** ROOM_ERROR_01. 없는 방 · 정원 초과 · 이미 시작 · 내보내짐, 그리고 연결이 끊긴 경우. */
-export function RoomError({ code, onRetry }: Props) {
+export function RoomError({ code, onRetry, children }: Props) {
   const text = code === "lost" ? "연결이 끊겼어요. 게임 중이었다면 같은 링크로 다시 들어오세요." : NET_ERROR_TEXT[code];
   return (
     <PageShell title={code === "lost" ? "연결이 끊겼어요" : "이 방에 들어갈 수 없어요"}>
       <div className={styles.body} role="alert">
         <p>{text}</p>
+        {children}
         <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
           {onRetry && (
             <button type="button" className={`${ui.button} ${ui.primary}`} onClick={onRetry}>

@@ -156,3 +156,10 @@ td[data-status="playing"] {
     right: var(--space-3);
   }
 }
+
+/* 관전 인원: 작고 흐리게 (사용자 2026-10-20) */
+.spectators {
+  margin-left: var(--space-2);
+  font-size: var(--text-small);
+  color: var(--color-text-faint);
+}

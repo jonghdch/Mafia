@@ -18,7 +18,7 @@ const GUIDE = [
   "아무도 믿지 마세요. 가장 억울해 보이는 사람이 범인일지도.",
 ];
 
-type Check = { kind: "loading" } | { kind: "ok"; private: boolean } | { kind: "blocked"; code: NetErrorCode };
+type Check = { kind: "loading" } | { kind: "ok"; private: boolean; full: boolean } | { kind: "blocked"; code: NetErrorCode };
 
 /** ROOM_JOIN_01. 들어가기 전에 방이 있는지 · 가득 찼는지 · 시작했는지를 먼저 본다. */
 export function RoomJoin({ code }: { code: string }) {
@@ -40,8 +40,7 @@ export function RoomJoin({ code }: { code: string }) {
       const info = await findRoom(code);
       if (!info) setCheck({ kind: "blocked", code: "room_not_found" });
       else if (info.status === "playing") setCheck({ kind: "blocked", code: "game_started" });
-      else if (info.status === "full") setCheck({ kind: "blocked", code: "room_full" });
-      else setCheck({ kind: "ok", private: info.visibility === "private" });
+      else setCheck({ kind: "ok", private: info.visibility === "private", full: info.status === "full" });
     } catch (e) {
       setCheck({ kind: "blocked", code: toNetError(e).code });
     }
@@ -52,7 +51,17 @@ export function RoomJoin({ code }: { code: string }) {
 
   if (fatal) return <RoomError code={fatal} />;
   if (check.kind === "blocked") {
-    return <RoomError code={check.code} onRetry={check.code === "network" ? () => void load() : undefined} />;
+    return (
+      <RoomError code={check.code} onRetry={check.code === "network" ? () => void load() : undefined}>
+        {/* 게임이 시작된 방은 관전도 못 한다 (사용자 2026-10-20) */}
+        {check.code === "game_started" && (
+          <>
+            <p className={styles.who}>게임 중에는 관전할 수 없어요</p>
+            <button type="button" className={ui.button} disabled>관전하기</button>
+          </>
+        )}
+      </RoomError>
+    );
   }
   if (check.kind === "loading" || !profile) {
     return (
@@ -65,8 +74,13 @@ export function RoomJoin({ code }: { code: string }) {
   const needsPassword = check.private && (!invite || inviteFailed);
   const passwordOk = !needsPassword || /^\d{4}$/.test(password);
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!check.full) void enter(false);
+  };
+
+  /** spectate = 자리 없이 구경만 (대기실에서만, 정원이 차도 가능) */
+  const enter = async (spectate: boolean) => {
     if (busy || !agreed || !passwordOk) return;
     setBusy(true);
     setInlineError(null);
@@ -75,7 +89,7 @@ export function RoomJoin({ code }: { code: string }) {
       const room = await joinByCode(
         code,
         { id: profile.id, nickname: profile.nickname, photo: profile.photo },
-        usingInvite ? { inviteToken: invite } : needsPassword ? { password } : {},
+        { ...(usingInvite ? { inviteToken: invite } : needsPassword ? { password } : {}), ...(spectate ? { spectate: true } : {}) },
       );
       await session.adopt(room); // 이 뒤로는 게이트가 대기실을 보여 준다
     } catch (err) {
@@ -133,11 +147,16 @@ export function RoomJoin({ code }: { code: string }) {
             ? "초대 링크가 맞지 않아요. 비밀번호를 입력해 주세요."
             : inlineError
               ? NET_ERROR_TEXT[inlineError]
-              : ""}
+              : check.full
+                ? NET_ERROR_TEXT.room_full
+                : ""}
         </p>
 
         <div className={styles.submit}>
-          <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={!agreed || !passwordOk || busy}>
+          <button type="button" className={ui.button} disabled={!agreed || !passwordOk || busy} onClick={() => void enter(true)}>
+            관전하기
+          </button>
+          <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={!agreed || !passwordOk || busy || check.full}>
             {busy ? "들어가는 중…" : "마을로 들어가기"}
           </button>
         </div>

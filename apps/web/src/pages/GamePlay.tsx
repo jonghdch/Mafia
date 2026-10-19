@@ -5,6 +5,8 @@ import { AiBadge } from "../components/AiBadge";
 import { Avatar } from "../components/Avatar";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
+import { PlayerCardDialog, type CardTarget } from "../components/PlayerCardDialog";
+import { SpectatorLeave } from "../components/SpectatorLeave";
 import ui from "../components/ui.module.css";
 import { loadCharacter } from "../lib/characterChoice";
 import { PHASE_LABEL, ROLE_DESC, ROLE_LABEL, formatTime } from "../lib/gameText";
@@ -24,14 +26,51 @@ interface Picks {
   doctor?: string;
   police?: string;
   vote?: string | null;
+  /** 클래식 찬반 투표: true = 찬성 */
+  finalVote?: boolean;
   mafiaSent?: boolean;
 }
 
 /** 서버로 보낸 요청의 종류. 오류가 어느 요청 때문인지 가리는 데 쓴다. */
-type Request = "mafia" | "doctor" | "police" | "vote" | "mafiaChat" | "deadChat" | "speak";
+type Request = "mafia" | "doctor" | "police" | "vote" | "finalVote" | "suspect" | "mafiaChat" | "deadChat" | "speak";
 
 /** GAME_PLAY_01 게임 진행. 서버가 내게 준 view 와 동기화 상태만 그린다. */
 export function GamePlay() {
+  const { state } = useRoom();
+  if (state.spectator) return <SpectatorPlay />;
+  return <PlayerPlay />;
+}
+
+/** 관전자: 공개 view 만 읽는다. 입력·행동 패널·내 직업 없음 (사용자 2026-10-20) */
+function SpectatorPlay() {
+  const { state } = useRoom();
+  const view = state.view!;
+  const remaining = useCountdown(state.deadline, state.clockOffset);
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>
+          {view.day}일째 · {PHASE_LABEL[view.phase]}
+        </h1>
+        <span className={styles.tag}>관전 중</span>
+        <span className={styles.timer} aria-label="남은 시간">
+          {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
+        </span>
+        <div className={styles.headRight}>
+          <SpectatorLeave />
+        </div>
+      </header>
+      <div className={styles.body}>
+        <PlayerList view={view} />
+        <div className={styles.main}>
+          <Feed view={view} narration={state.narration} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlayerPlay() {
   const { state } = useRoom();
   const view = state.view!;
   const me = view.players.find((p) => p.id === view.viewerId);
@@ -55,15 +94,13 @@ export function GamePlay() {
       lastErrN.current = state.lastError.n;
       const failed = lastRequest.current;
       lastRequest.current = null;
-      if (failed === "mafia" || failed === "doctor" || failed === "police" || failed === "vote") {
+      if (failed === "mafia" || failed === "doctor" || failed === "police" || failed === "vote" || failed === "finalVote") {
         setPicks((p) => (p.key === stepKey ? { ...p, [failed]: undefined } : p));
       } else if (failed === "mafiaChat") {
         setPicks((p) => (p.key === stepKey ? { ...p, mafiaSent: false } : p));
       }
     }
   }, [state.lastError, stepKey]);
-
-  const speakerName = nameOf(view.currentSpeaker);
 
   return (
     <div className={styles.page}>
@@ -83,14 +120,13 @@ export function GamePlay() {
       <div className={styles.body}>
         <PlayerList view={view} />
         <div className={styles.main}>
-          <Feed view={view} narration={state.narration} />
+          <Feed view={view} narration={state.narration} dead={state.deadChat} />
           <section className={styles.panel} aria-label="행동">
             {me && !me.alive ? (
-              <DeadPanel view={view} lines={state.deadChat} track={track} />
+              <DeadPanel view={view} track={track} />
             ) : (
               <ActionPanel
                 view={view}
-                speakerName={speakerName}
                 picks={cur}
                 track={track}
                 update={update}
@@ -106,36 +142,60 @@ export function GamePlay() {
   );
 }
 
+/** 베이직에서 처형된 사람은 직업이 함께 온다. 밤에 죽은 사람은 직업이 없다. */
+function statusOf(view: PlayerView, p: PlayerView["players"][number]): string {
+  if (!p.alive) return p.role ? `✕ 사망 · ${ROLE_LABEL[p.role]}` : "✕ 사망";
+  if (p.id === view.nominee) return view.phase === "last_words" ? "최후의 발언 중" : "지목됨";
+  return "생존";
+}
+
 function PlayerList({ view }: { view: PlayerView }) {
   const { state } = useRoom();
   const photoOf = (id: string) => state.seats.find((s) => s.id === id)?.photo || null;
+  const [card, setCard] = useState<CardTarget | null>(null);
   return (
-    <ul className={styles.players} aria-label="플레이어">
-      {view.players.map((p) => (
-        <li key={p.id} className={`${styles.player} ${p.alive ? "" : styles.dead}`}>
-          <Avatar photo={photoOf(p.id)} name={p.name} size={28} />
-          <span className={styles.pname}>
-            {p.name}
-            {p.isAI && <> <AiBadge /></>}
-            {p.id === view.viewerId && <span className={styles.tag}> (나)</span>}
-          </span>
-          <span className={styles.status}>
-            {!p.alive ? "✕ 사망" : p.id === view.currentSpeaker ? "말하는 중" : "생존"}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className={styles.players} aria-label="플레이어">
+        {view.players.map((p) => (
+          <li key={p.id} className={`${styles.player} ${p.alive ? "" : styles.dead}`}>
+            {/* 참가자를 누르면 프로필/페르소나 카드가 뜬다 (사용자 2026-10-20) */}
+            <button
+              type="button"
+              className={styles.playerBtn}
+              aria-label={`${p.name} 프로필 카드`}
+              onClick={() => setCard({ id: p.id, name: p.name, photo: photoOf(p.id), isAI: p.isAI, mine: p.id === view.viewerId })}
+            >
+              <Avatar photo={photoOf(p.id)} name={p.name} size={28} />
+              <span className={styles.pname}>
+                {p.isAI && <><AiBadge />{" "}</>}
+                {p.name}
+                {p.id === view.viewerId && <span className={styles.tag}> (나)</span>}
+              </span>
+            </button>
+            {(view.suspicion[p.id] ?? 0) > 0 && <span className={styles.suspect}>의심 {view.suspicion[p.id]}</span>}
+            <span className={styles.status}>{statusOf(view, p)}</span>
+          </li>
+        ))}
+      </ul>
+      <PlayerCardDialog target={card} roomCode={state.code ?? undefined} onClose={() => setCard(null)} />
+    </>
   );
 }
 
-function Feed({ view, narration }: { view: PlayerView; narration: { id: number; at: number; text: string }[] }) {
+function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { id: number; at: number; text: string }[]; dead?: PrivateLine[] }) {
   const items = useMemo(() => {
-    const out: { key: string; narr: boolean; who?: string; text: string }[] = [];
+    const out: { key: string; narr: boolean; dead?: boolean; who?: string; text: string }[] = [];
     const lines = [...narration];
+    // 사망자 대화는 따로 상자 없이 공개 대화 사이에 넣는다 (사용자 2026-10-20). 서버는 사망자에게만 보낸다
+    const deadLines = dead.map((l, i) => ({ ...l, i }));
     const flush = (upTo: number) => {
       while (lines.length && lines[0]!.at <= upTo) {
         const l = lines.shift()!;
         out.push({ key: `n${l.id}`, narr: true, text: l.text });
+      }
+      while (deadLines.length && (deadLines[0]!.at ?? 0) <= upTo) {
+        const l = deadLines.shift()!;
+        out.push({ key: `d${l.i}`, narr: false, dead: true, who: l.nickname, text: l.text });
       }
     };
     view.messages.forEach((m, i) => {
@@ -149,7 +209,7 @@ function Feed({ view, narration }: { view: PlayerView; narration: { id: number; 
     });
     flush(Infinity);
     return out;
-  }, [view.messages, view.players, narration]);
+  }, [view.messages, view.players, narration, dead]);
 
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -166,7 +226,7 @@ function Feed({ view, narration }: { view: PlayerView; narration: { id: number; 
             <span className={styles.narrTag}>사회자</span> {it.text}
           </li>
         ) : (
-          <li key={it.key}>
+          <li key={it.key} className={it.dead ? styles.deadLine : undefined} data-dead={it.dead || undefined}>
             <strong>{it.who}</strong>: {it.text}
           </li>
         ),
@@ -202,7 +262,7 @@ function RoleMenu({ view, code }: { view: PlayerView; code: string }) {
               ))}
             </ul>
           )}
-          <p className={styles.popChar}>캐릭터: {character ? character.name : "캐릭터 없이"}</p>
+          <p className={styles.popChar}>페르소나: {character ? character.name : "내 프로필"}</p>
         </div>
       )}
     </div>
@@ -214,7 +274,6 @@ const investigationText = (name: string, isMafia: boolean, day: number) =>
 
 interface PanelProps {
   view: PlayerView;
-  speakerName: string;
   picks: Picks;
   update: (p: Partial<Picks>) => void;
   track: (r: Request) => void;
@@ -223,7 +282,7 @@ interface PanelProps {
 }
 
 /** 단계와 내 직업에 맞는 컨트롤만 그린다. 다른 직업의 컨트롤은 아예 만들지 않는다. */
-function ActionPanel({ view, speakerName, picks, update, track, mafiaLines, nameOf }: PanelProps) {
+function ActionPanel({ view, picks, update, track, mafiaLines, nameOf }: PanelProps) {
   const { actions } = useRoom();
   const me = view.players.find((p) => p.id === view.viewerId);
   const role = view.you?.role;
@@ -277,17 +336,32 @@ function ActionPanel({ view, speakerName, picks, update, track, mafiaLines, name
   if (view.phase === "morning") {
     return (
       <>
-        <p className={styles.note}>아침입니다. 곧 토론이 시작됩니다.</p>
+        <p className={styles.note}>아침입니다. 곧 낮이 시작됩니다.</p>
+        {/* 아침에도 바로 말할 수 있다 (사용자 2026-10-20) */}
+        {me?.alive && <SpeakForm placeholder="자유롭게 말해 보세요" onSend={(t) => { actions.speak(t); track("speak"); }} />}
         {role === "police" && <Investigations view={view} />}
       </>
     );
   }
 
-  if (view.phase === "discussion") {
-    if (view.currentSpeaker === me?.id) return <SpeakForm onSend={(t) => { actions.speak(t); track("speak"); }} />;
+  if (view.phase === "free_talk" || view.phase === "discussion") {
+    const marking = view.mode === "classic" && view.phase === "discussion";
     return (
       <>
-        <p className={styles.note}>{speakerName ? `${speakerName} 님이 말하는 중…` : "곧 투표가 시작됩니다."}</p>
+        {marking && (
+          <Picker
+            label="의심 표시"
+            options={alive.filter((p) => p.id !== me?.id)}
+            selected={view.mySuspect ?? undefined}
+            selectedName={view.mySuspect ? nameOf(view.mySuspect) : ""}
+            extra={{ id: "clear", label: "표시 지우기" }}
+            onPick={(id) => {
+              actions.suspect(id === "clear" ? null : id);
+              track("suspect");
+            }}
+          />
+        )}
+        <SpeakForm placeholder="자유롭게 말해 보세요" onSend={(t) => { actions.speak(t); track("speak"); }} />
         {role === "police" && <Investigations view={view} />}
       </>
     );
@@ -297,7 +371,7 @@ function ActionPanel({ view, speakerName, picks, update, track, mafiaLines, name
     const selectedName = picks.vote === undefined ? "" : picks.vote === null ? "기권" : nameOf(picks.vote);
     return (
       <Picker
-        label="처형할 사람"
+        label={view.mode === "classic" ? "지목 투표" : "처형할 사람"}
         options={alive.filter((p) => p.id !== me?.id)}
         selected={picks.vote === null ? "abstain" : picks.vote}
         selectedName={selectedName}
@@ -309,6 +383,34 @@ function ActionPanel({ view, speakerName, picks, update, track, mafiaLines, name
           update({ vote: target });
         }}
       />
+    );
+  }
+
+  if (view.phase === "last_words") {
+    if (view.nominee === me?.id) {
+      return <SpeakForm placeholder="최후의 발언을 남겨 주세요" onSend={(t) => { actions.speak(t); track("speak"); }} />;
+    }
+    return <p className={styles.note}>{nameOf(view.nominee)}님의 최후의 발언 중이에요</p>;
+  }
+
+  if (view.phase === "final_vote") {
+    if (view.nominee === me?.id) return <p className={styles.note}>투표를 기다리는 중</p>;
+    const choose = (approve: boolean) => {
+      actions.finalVote(approve);
+      track("finalVote");
+      update({ finalVote: approve });
+    };
+    return (
+      <div className={styles.picker} role="group" aria-label="찬반 투표">
+        <p className={styles.pickLabel}>{nameOf(view.nominee)}님을 처형할까요?</p>
+        <div className={styles.chips}>
+          <button type="button" className={styles.chip} aria-pressed={picks.finalVote === true} onClick={() => choose(true)}>찬성</button>
+          <button type="button" className={styles.chip} aria-pressed={picks.finalVote === false} onClick={() => choose(false)}>반대</button>
+        </div>
+        <p className={styles.chosen} role="status">
+          {picks.finalVote === undefined ? "" : `선택함: ${picks.finalVote ? "찬성" : "반대"}`}
+        </p>
+      </div>
     );
   }
 
@@ -358,7 +460,7 @@ function Picker({ label, options, selected, selectedName, extra, onPick }: Picke
   );
 }
 
-function SpeakForm({ onSend }: { onSend: (t: string) => void }) {
+function SpeakForm({ onSend, placeholder }: { onSend: (t: string) => void; placeholder: string }) {
   const [text, setText] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -375,7 +477,7 @@ function SpeakForm({ onSend }: { onSend: (t: string) => void }) {
         value={text}
         maxLength={SPEAK_MAX}
         autoComplete="off"
-        placeholder="내 차례예요. 발언을 입력하세요"
+        placeholder={placeholder}
         onChange={(e) => setText(e.target.value)}
       />
       <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={!text.trim()}>보내기</button>
@@ -426,7 +528,7 @@ function MafiaChannel({ lines, sent, onSend }: { lines: PrivateLine[]; sent: boo
   );
 }
 
-function DeadPanel({ view, lines, track }: { view: PlayerView; lines: PrivateLine[]; track: (r: Request) => void }) {
+function DeadPanel({ view, track }: { view: PlayerView; track: (r: Request) => void }) {
   const { actions } = useRoom();
   const [text, setText] = useState("");
   const submit = (e: FormEvent) => {
@@ -439,11 +541,9 @@ function DeadPanel({ view, lines, track }: { view: PlayerView; lines: PrivateLin
   };
   return (
     <div className={styles.channelBox}>
-      <p className={styles.note}>당신은 쓰러졌어요. 공개 대화는 읽기만 할 수 있어요.</p>
+      <p className={styles.note}>당신은 쓰러졌어요. 공개 대화에는 쓸 수 없고, 여기서 쓴 말은 사망자끼리만 보여요.</p>
       {view.phase !== "ended" && (
         <>
-          <p className={styles.pickLabel}>사망자 채널 (사망자끼리만 보임)</p>
-          <ChannelLines lines={lines} label="사망자 채널" />
           <form className={styles.form} onSubmit={submit}>
             <input
               className={ui.input}

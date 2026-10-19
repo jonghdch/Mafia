@@ -199,7 +199,10 @@ export function RoomList() {
                   </th>
                   <td>{MODE_LABEL[r.mode]}</td>
                   <td>{themeLabel(r.theme)}</td>
-                  <td className={styles.num}>{r.players} / {r.capacity}</td>
+                  <td className={styles.num}>
+                    {r.players} / {r.capacity}
+                    {(r.spectators ?? 0) > 0 && <span className={styles.spectators}>관전 {r.spectators}</span>}
+                  </td>
                   <td data-status={r.status}>{STATUS_LABEL[r.status]}</td>
                   <td className={styles.actionCell}>
                     <button

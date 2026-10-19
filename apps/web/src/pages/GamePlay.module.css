@@ -74,6 +74,26 @@
 .dead {
   opacity: 0.5;
 }
+/* 참가자 이름 영역: 누르면 카드 */
+.playerBtn {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-input);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.playerBtn:hover .pname {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .pname {
   flex: 1;
   min-width: 0;
@@ -83,6 +103,12 @@
 .status {
   font-size: var(--text-small);
   color: var(--color-text-faint);
+  white-space: nowrap;
+}
+.suspect {
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-accent-hover);
   white-space: nowrap;
 }
 .main {
@@ -101,9 +127,19 @@
   padding: var(--space-4);
   overflow-wrap: anywhere;
 }
+/* 사회자 줄: 어두운 회색 배경으로 눈에 띄게 (사용자 2026-10-20) */
 .narr {
-  color: var(--color-text-muted);
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-input);
+  background: oklch(0.27 0.004 60);
+  color: var(--color-text);
   font-style: italic;
+}
+/* 사망자 대화: 이름·내용 모두 푸른 기가 도는 밝은 회색 (사용자 2026-10-20) */
+.deadLine,
+.deadLine strong {
+  color: oklch(0.78 0.035 240);
 }
 .narrTag {
   display: inline-block;

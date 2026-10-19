@@ -16,24 +16,28 @@ interface Props {
   userCode: string | null;
   /** 이 페르소나로 한 판수·이긴 횟수. 앞면 칭호 아래 (사용자 2026-10-19) */
   record: PersonaRecord;
+  /** false 면 앞면만 (뒤집기 없음). 게임 준비의 페르소나 고르기처럼 카드를 누르는 동작이 따로 있을 때 */
+  flippable?: boolean;
 }
 
 /**
  * 페르소나 요원증. 앞면 = 카드 전체가 사진(종이 질감은 그대로) + 이름·칭호,
  * 뒷면 = 프로필 요원증에서 사진을 빼고 경험치 대신 스탯 (사용자 결정 2026-10-19).
  */
-export function PersonaCard({ id, name, photo, title, intro, userCode, record }: Props) {
+export function PersonaCard({ id, name, photo, title, intro, userCode, record, flippable = true }: Props) {
   const [back, setBack] = useState(false);
   return (
     <div className={styles.wrap}>
       {/* 카드 어디를 눌러도 뒤집힌다: 돌아가는 카드 밖에서 카드 전체를 덮는 투명 버튼 */}
-      <button
-        type="button"
-        className={styles.flipHit}
-        aria-label="카드 뒤집기"
-        aria-pressed={back}
-        onClick={() => setBack((b) => !b)}
-      />
+      {flippable && (
+        <button
+          type="button"
+          className={styles.flipHit}
+          aria-label="카드 뒤집기"
+          aria-pressed={back}
+          onClick={() => setBack((b) => !b)}
+        />
+      )}
       <div className={styles.flipper} data-back={back}>
         <div className={styles.face} role="group" aria-label="카드 앞면" aria-hidden={back || undefined}>
           <div className={styles.front}>
@@ -56,9 +60,11 @@ export function PersonaCard({ id, name, photo, title, intro, userCode, record }:
             </div>
           </div>
         </div>
-        <div className={`${styles.face} ${styles.backFace}`} role="group" aria-label="카드 뒷면" aria-hidden={!back || undefined}>
-          <IdCard agent={{ id, name, photo: null, title: intro }} stats={personaStats(id)} code={userCode} />
-        </div>
+        {flippable && (
+          <div className={`${styles.face} ${styles.backFace}`} role="group" aria-label="카드 뒷면" aria-hidden={!back || undefined}>
+            <IdCard agent={{ id, name, photo: null, title: intro }} stats={personaStats(id)} code={userCode} />
+          </div>
+        )}
       </div>
     </div>
   );

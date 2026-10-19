@@ -47,40 +47,36 @@
   font-size: var(--text-body);
   font-weight: 650;
 }
-.chars {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--space-2);
+.charSection {
+  min-width: 0;
 }
-.char {
+.pickRow {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-}
-.charPick {
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 96px;
-  padding: var(--space-3);
-  background: var(--card-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  cursor: pointer;
+  min-height: var(--target-size);
 }
-.charPick[aria-pressed="true"] {
-  border-color: var(--color-accent);
+.pickName {
+  font-weight: 650;
 }
-.charPick:disabled {
-  cursor: not-allowed;
-  opacity: 0.7;
+.pickDivider {
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--color-accent);
+  /* [수정] 버튼 안쪽 여백만큼 이름 쪽을 넓혀 양옆 간격을 맞춘다 */
+  margin-inline: var(--space-2) calc(-1 * var(--space-1));
 }
+/* 준비 완료: 가운데, 카드 폭(280px) 그대로 (사용자 2026-10-19) */
 .readyRow {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2);
+  text-align: center;
+}
+.readyBtn {
+  width: 280px;
+  max-width: 100%;
 }

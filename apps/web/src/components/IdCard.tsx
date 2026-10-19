@@ -32,10 +32,16 @@ interface Props {
   stats?: { label: string; value: number }[];
   /** 코드번호에 찍을 유저 코드. null 이면 대시(로그인 전). 바코드는 꾸밈이라 그대로 그린다 */
   code: string | null;
+  /** 경험치 합계. 내 카드만 안다(다른 사람 것은 서버가 아직 모른다) */
+  exp?: number;
 }
 
+/** 막대는 다음 1000 까지 얼마나 찼는지 (레벨 기능이 생기기 전 임시) */
+const EXP_STEP = 1000;
+
 /** 요원증 모양 카드. 화면 폭과 상관없이 크기·배치가 고정이다 (반응형 금지, 사용자 결정 2026-10-19). */
-export function IdCard({ agent, stats, code }: Props) {
+export function IdCard({ agent, stats, code, exp = 0 }: Props) {
+  const fill = Math.round(((exp % EXP_STEP) / EXP_STEP) * 100);
   return (
     <div className={styles.card}>
       <span className={styles.lanyard} aria-hidden="true" />
@@ -79,11 +85,11 @@ export function IdCard({ agent, stats, code }: Props) {
                 aria-label="경험치"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={0}
+                aria-valuenow={fill}
               >
-                <span className={styles.expFill} style={{ width: "0%" }} />
+                <span className={styles.expFill} style={{ width: `${fill}%` }} />
               </div>
-              <span className={styles.expValue}>0</span>
+              <span className={styles.expValue}>{exp}</span>
             </div>
           )}
           <p className={styles.cardCode}>{code ?? NO_CODE}</p>
