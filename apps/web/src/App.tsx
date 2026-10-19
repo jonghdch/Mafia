@@ -5,7 +5,10 @@ import { Home } from "./pages/Home";
 import { Placeholder } from "./pages/Placeholder";
 import { PersonaEdit } from "./pages/PersonaEdit";
 import { Profile } from "./pages/Profile";
+import { MysteryCreate } from "./pages/MysteryCreate";
+import { MysteryStories } from "./pages/MysteryStories";
 import { RoomCreate } from "./pages/RoomCreate";
+import { RoomCreateKind } from "./pages/RoomCreateKind";
 import { RoomGate } from "./pages/RoomGate";
 import { ReplayList } from "./pages/ReplayList";
 import { ReplayView } from "./pages/ReplayView";
@@ -22,7 +25,11 @@ export function AppRoutes() {
       <Route path="/profile/edit" element={<PersonaEdit mode="profile" />} />
       <Route path="/persona/new" element={<PersonaEdit mode="persona" />} />
       <Route path="/persona/:id" element={<PersonaEdit mode="persona" />} />
-      <Route path="/create" element={<RequireProfile><RoomCreate /></RequireProfile>} />
+      {/* 방 만들기는 단계로: 모드 카드 → 마피아 설정 / 머더 미스터리 이야기 → 설정 (사용자 2026-10-20) */}
+      <Route path="/create" element={<RequireProfile><RoomCreateKind /></RequireProfile>} />
+      <Route path="/create/mafia" element={<RequireProfile><RoomCreate /></RequireProfile>} />
+      <Route path="/create/mystery" element={<RequireProfile><MysteryStories /></RequireProfile>} />
+      <Route path="/create/mystery/:id" element={<RequireProfile><MysteryCreate /></RequireProfile>} />
       <Route path="/rooms" element={<RequireProfile><RoomList /></RequireProfile>} />
       <Route path="/r/:code" element={<RequireProfile><RoomGate /></RequireProfile>} />
       <Route path="/replays" element={<ReplayList />} />

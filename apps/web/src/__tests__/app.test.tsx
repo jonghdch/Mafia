@@ -317,7 +317,7 @@ describe("room create", () => {
   it("role preview follows capacity", async () => {
     const user = userEvent.setup();
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     const comp = () => screen.getByTestId("composition").textContent;
     expect(comp()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 4");
     await user.click(screen.getByLabelText("5명"));
@@ -329,7 +329,7 @@ describe("room create", () => {
   it("mode switch changes the role preview", async () => {
     const user = userEvent.setup();
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     expect(screen.getByRole("radio", { name: "클래식" })).toBeChecked();
     await user.click(screen.getByLabelText("베이직"));
     expect(screen.getByTestId("composition").textContent).toBe("마피아 2 · 시민 6");
@@ -339,27 +339,20 @@ describe("room create", () => {
     expect(screen.getByTestId("composition").textContent).toBe("마피아 1 · 의사 1 · 경찰 1 · 시민 2");
   });
 
-  it("모드 = 마피아 | 머더 미스터리(잠금); 마피아 아래 방식 = 베이직 | 클래식 | 스토리", async () => {
-    const user = userEvent.setup();
+  it("the mafia form has no mode picker any more (chosen on the previous step); 방식 = 베이직 | 클래식 | 스토리", async () => {
     seedProfile();
-    renderApp("/create");
-    const modes = screen.getByRole("group", { name: "모드" });
-    expect(within(modes).getAllByRole("radio")).toHaveLength(2);
-    expect(within(modes).getByRole("radio", { name: "마피아" })).toBeChecked();
-    const mm = within(modes).getByRole("radio", { name: /머더 미스터리/ });
-    expect(mm).toHaveAttribute("aria-disabled", "true");
-    await user.click(within(modes).getByText("머더 미스터리"));
-    expect(screen.getByText("곧 열려요")).toBeInTheDocument();
-    expect(within(modes).getByRole("radio", { name: "마피아" })).toBeChecked();
+    renderApp("/create/mafia");
+    expect(screen.queryByRole("group", { name: "모드" })).not.toBeInTheDocument();
     const sub = screen.getByRole("group", { name: "마피아 방식" });
     expect(within(sub).getByRole("radio", { name: "클래식" })).toBeChecked();
     expect(within(sub).getByRole("radio", { name: /스토리/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("link", { name: /뒤로|모드 고르기/ })).toHaveAttribute("href", "/create");
   });
 
   it("스토리 is locked: not selectable, shows a note when activated", async () => {
     const user = userEvent.setup();
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     const story = screen.getByRole("radio", { name: /스토리/ });
     expect(story).not.toBeDisabled();
     expect(story).toHaveAttribute("aria-disabled", "true");
@@ -374,7 +367,7 @@ describe("room create", () => {
   it("map row is locked in classic and hidden in basic; 특수 규칙 stays locked", async () => {
     const user = userEvent.setup();
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     expect(screen.getByRole("switch", { name: "맵 사용" })).toBeDisabled();
     expect(screen.getByText("특수 규칙")).toBeInTheDocument();
     expect(screen.getByText("암전 · 침묵 · 랜덤 버프/디버프")).toBeInTheDocument();
@@ -386,7 +379,7 @@ describe("room create", () => {
 
   it("single-option 테마 is plain text, not a radio", () => {
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     expect(screen.getByText("안개 마을")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "안개 마을" })).not.toBeInTheDocument();
   });
@@ -394,13 +387,13 @@ describe("room create", () => {
   it("password field only for private, needs 4 digits", async () => {
     const user = userEvent.setup();
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     expect(screen.queryByLabelText("비밀번호")).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("비공개"));
     await user.type(screen.getByLabelText("비밀번호"), "12a3");
     expect(screen.getByLabelText("비밀번호")).toHaveValue("123");
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
-    expect(loc()).toBe("/create");
+    expect(loc()).toBe("/create/mafia");
     await user.type(screen.getByLabelText("비밀번호"), "4");
     vi.mocked(net.createRoom).mockResolvedValue(new FakeRoom({ code: "WXYA", seats: [seat("h1", "민지")] }) as never);
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
@@ -411,7 +404,7 @@ describe("room create", () => {
     const user = userEvent.setup();
     seedProfile();
     vi.mocked(net.createRoom).mockResolvedValue(new FakeRoom({ code: "QQQQ", seats: [seat("h1", "민지")] }) as never);
-    renderApp("/create");
+    renderApp("/create/mafia");
     await user.clear(screen.getByLabelText("방 이름"));
     await user.type(screen.getByLabelText("방 이름"), "내 방");
     await user.click(screen.getByLabelText("베이직"));
@@ -428,10 +421,10 @@ describe("room create", () => {
     const user = userEvent.setup();
     seedProfile();
     vi.mocked(net.createRoom).mockRejectedValue(new NetError("network"));
-    renderApp("/create");
+    renderApp("/create/mafia");
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
     expect(await screen.findByText(/서버에 연결하지 못했어요/)).toBeInTheDocument();
-    expect(loc()).toBe("/create");
+    expect(loc()).toBe("/create/mafia");
   });
 });
 

@@ -24,7 +24,7 @@ const optionTexts = (select: HTMLElement) => within(select).getAllByRole("option
 describe("room create: night and day", () => {
   it("offers the allowed steps and starts from the classic defaults", async () => {
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     const night = screen.getByLabelText("밤 길이");
     const day = screen.getByLabelText("낮 길이");
     expect(optionTexts(night)).toEqual(["밤 30초", "밤 1분", "밤 1분 30초", "밤 2분", "밤 2분 30초", "밤 3분"]);
@@ -36,7 +36,7 @@ describe("room create: night and day", () => {
   it("resets to the mode's defaults whenever the mode changes, discarding edits", async () => {
     const user = userEvent.setup();
     seedProfile();
-    renderApp("/create");
+    renderApp("/create/mafia");
     await user.selectOptions(screen.getByLabelText("밤 길이"), "150");
     await user.selectOptions(screen.getByLabelText("낮 길이"), "540");
     await user.click(screen.getByLabelText("베이직"));
@@ -52,7 +52,7 @@ describe("room create: night and day", () => {
     const user = userEvent.setup();
     seedProfile();
     vi.mocked(net.createRoom).mockResolvedValue(new FakeRoom({ code: "WXYA", seats: [seat("h1", "민지")] }) as never);
-    renderApp("/create");
+    renderApp("/create/mafia");
     await user.selectOptions(screen.getByLabelText("밤 길이"), "90");
     await user.selectOptions(screen.getByLabelText("낮 길이"), "480");
     await user.click(screen.getByRole("button", { name: "방 만들기" }));

@@ -87,7 +87,7 @@ export function RoomCreate() {
   };
 
   return (
-    <PageShell title="방 만들기" back={{ to: "/", label: "홈" }}>
+    <PageShell title="방 만들기" back={{ to: "/create", label: "모드 고르기" }}>
       <form onSubmit={submit} className={styles.form} noValidate>
         <div className={ui.field}>
           <label className={ui.label} htmlFor="room-name">방 이름</label>
@@ -138,20 +138,8 @@ export function RoomCreate() {
         )}
 
         <div className={styles.modeBlock}>
-          {/* 모드 = 마피아 | 머더 미스터리, 마피아 아래에 방식 서브탭 (사용자 2026-10-20). 머더 미스터리는 아직 잠금 */}
-          <Segmented<"mafia" | "murder">
-            name="kind"
-            legend="모드"
-            value="mafia"
-            onChange={() => setSoon(false)}
-            onLockedClick={() => setSoon(true)}
-            options={[
-              { value: "mafia", label: "마피아" },
-              { value: "murder", label: "머더 미스터리", locked: true },
-            ]}
-          />
-          <div className={styles.subTabs}>
-            <Segmented<ModeChoice>
+          {/* 마피아 / 머더 미스터리는 앞 단계 카드에서 고른다 (사용자 2026-10-20) */}
+          <Segmented<ModeChoice>
               name="mode"
               legend="마피아 방식"
               value={mode}
@@ -168,7 +156,6 @@ export function RoomCreate() {
                 { value: "story", label: "스토리", locked: true },
               ]}
             />
-          </div>
           <p className={styles.soonNote} role="status" aria-live="polite">{soon ? "곧 열려요" : ""}</p>
         </div>
 

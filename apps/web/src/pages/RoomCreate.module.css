@@ -86,9 +86,3 @@
   }
 }
 
-/* 마피아 방식: 모드 아래 한 단계 들여 쓴 서브탭 */
-.subTabs {
-  margin-top: var(--space-2);
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--color-border);
-}

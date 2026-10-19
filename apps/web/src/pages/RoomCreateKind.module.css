@@ -1,0 +1,61 @@
+/* 5:4 그림 카드 두 장을 가로로. 아래에서 올라오는 검은 그라데이션 위에 글자 (사용자 2026-10-20) */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  /* 머리줄 아래 남은 화면 높이에서 세로 가운데 (사용자 2026-10-20) */
+  align-content: center;
+  min-height: calc(100dvh - 160px);
+}
+.card {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  aspect-ratio: 5 / 4;
+  overflow: hidden;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  color: oklch(0.97 0 0);
+  text-decoration: none;
+  /* 그림이 정해지기 전 임시 바탕. 그림은 --card-image 로 넣는다 */
+  background: var(--card-image, none) center / cover, var(--card-tint);
+  transition: transform var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
+}
+.card[data-tone="mafia"] {
+  --card-tint: radial-gradient(120% 90% at 30% 20%, oklch(0.42 0.12 25), oklch(0.16 0.02 25));
+}
+.card[data-tone="mystery"] {
+  --card-tint: radial-gradient(120% 90% at 70% 20%, oklch(0.4 0.06 250), oklch(0.15 0.02 250));
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, oklch(0 0 0 / 0.85), oklch(0 0 0 / 0.35) 45%, transparent 75%);
+  pointer-events: none;
+}
+.label {
+  position: relative;
+  z-index: 1;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.card:hover {
+  border-color: var(--color-text-muted);
+  transform: translateY(-2px);
+}
+.card:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+  .card:hover {
+    transform: none;
+  }
+}
