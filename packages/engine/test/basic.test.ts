@@ -82,8 +82,8 @@ describe('basic mode play', () => {
       s = go(s, { type: 'resolveNight' });
       expect(s.lastNightResult).toEqual({ killed: victim, saved: false });
       if (s.phase === 'ended') break;
-      s = go(s, { type: 'startDiscussion' });
-      while (s.phase === 'discussion') s = go(s, { type: 'skipTurn' });
+      s = go(s, { type: 'startDay' });
+      while (s.phase === 'discussion') s = go(s, { type: 'endChat' });
       s = go(s, { type: 'resolveVote' });
     }
     expect(s.result).toBe('mafia');
@@ -94,8 +94,8 @@ describe('basic mode play', () => {
     const mafia = ids(s, 'mafia')[0]!;
     s = go(s, { type: 'resolveNight' });
     expect(s.lastNightResult).toEqual({ killed: null, saved: false });
-    s = go(s, { type: 'startDiscussion' });
-    while (s.phase === 'discussion') s = go(s, { type: 'skipTurn' });
+    s = go(s, { type: 'startDay' });
+    while (s.phase === 'discussion') s = go(s, { type: 'endChat' });
     for (const p of s.players) {
       if (p.id !== mafia) s = go(s, { type: 'castVote', voterId: p.id, targetId: mafia });
     }

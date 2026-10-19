@@ -8,11 +8,13 @@ function build(state: GameState, viewerId: string | null): PlayerView {
     name: p.name,
     isAI: p.isAI,
     alive: p.alive,
-    ...(ended ? { role: p.role } : {}),
+    // 베이직은 처형된 사람의 직업을 바로 공개한다. 밤에 죽은 사람과 클래식 처형자는 끝날 때까지 비공개
+    ...(ended || (state.mode === 'basic' && p.death === 'executed') ? { role: p.role } : {}),
   }));
-  const d = state.discussion;
-  const currentSpeaker =
-    state.phase === 'discussion' && d ? (d.order[d.turn % d.order.length] ?? null) : null;
+  const suspicion: Record<string, number> = {};
+  if (state.phase === 'discussion') {
+    for (const target of Object.values(state.suspicion)) suspicion[target] = (suspicion[target] ?? 0) + 1;
+  }
   return {
     viewerId,
     you: me
@@ -25,14 +27,22 @@ function build(state: GameState, viewerId: string | null): PlayerView {
         }
       : null,
     players,
+    mode: state.mode,
     phase: state.phase,
     day: state.day,
-    currentSpeaker,
     messages: state.messages.map((m) => ({ ...m })),
+    suspicion,
+    mySuspect: viewerId !== null && state.phase === 'discussion' ? (state.suspicion[viewerId] ?? null) : null,
+    nominee: state.nominee,
     lastNightResult: state.lastNightResult ? { killed: state.lastNightResult.killed } : null,
     lastVoteResult: state.lastVoteResult
-      ? { executed: state.lastVoteResult.executed, tally: { ...state.lastVoteResult.tally } }
+      ? {
+          executed: state.lastVoteResult.executed,
+          nominee: state.lastVoteResult.nominee,
+          tally: { ...state.lastVoteResult.tally },
+        }
       : null,
+    lastFinalVote: state.lastFinalVote ? { ...state.lastFinalVote } : null,
     result: state.result,
   };
 }

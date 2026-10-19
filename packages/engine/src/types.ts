@@ -1,6 +1,20 @@
 export type Role = 'mafia' | 'doctor' | 'police' | 'citizen';
 export type Team = 'mafia' | 'citizens';
-export type Phase = 'role_reveal' | 'night' | 'morning' | 'discussion' | 'vote' | 'ended';
+export type Phase =
+  | 'role_reveal'
+  | 'night'
+  | 'morning'
+  /** 클래식 낮의 첫 단계: 자유 채팅 */
+  | 'free_talk'
+  /** 자유 채팅 (클래식은 의심 표시도 가능) */
+  | 'discussion'
+  /** 베이직: 처형 투표 / 클래식: 지목 투표 */
+  | 'vote'
+  /** 클래식: 지목된 사람만 말한다 */
+  | 'last_words'
+  /** 클래식: 지목된 사람을 뺀 생존자의 찬반 투표 */
+  | 'final_vote'
+  | 'ended';
 export type GameMode = 'classic' | 'basic';
 export type GameResult = 'mafia' | 'citizens' | 'draw';
 
@@ -22,6 +36,8 @@ export interface GameConfig {
 export interface PlayerState extends PlayerSeat {
   role: Role;
   alive: boolean;
+  /** 죽은 이유. 처형된 직업은 베이직에서만 바로 공개한다 */
+  death: 'killed' | 'executed' | null;
 }
 
 export interface ChatMessage {
@@ -37,8 +53,19 @@ export interface NightResult {
 }
 
 export interface VoteResult {
+  /** 베이직은 최다 득표자가 바로 처형된다. 클래식은 여기서 항상 null (찬반 투표 뒤에 결정) */
   executed: string | null;
+  /** 최다 득표자. 동점이거나 표가 없으면 null */
+  nominee: string | null;
   tally: Record<string, number>;
+}
+
+/** 클래식 찬반 투표 결과 */
+export interface FinalVoteResult {
+  nominee: string;
+  approve: number;
+  reject: number;
+  executed: string | null;
 }
 
 export interface Investigation {
@@ -52,13 +79,6 @@ export interface NightActions {
   mafiaPicks: Record<string, string>;
   doctorTarget: string | null;
   policeTarget: string | null;
-}
-
-export interface DiscussionState {
-  /** speaking order for the day */
-  order: string[];
-  /** 0 .. 2*order.length; equals 2*order.length when finished */
-  turn: number;
 }
 
 /**
@@ -80,27 +100,41 @@ export interface GameState {
   night: NightActions;
   investigations: Investigation[];
   lastNightResult: NightResult | null;
-  discussion: DiscussionState | null;
   messages: ChatMessage[];
+  /** 의심 표시 (클래식 토론, 표가 아님): markerId -> targetId. 매일 비운다 */
+  suspicion: Record<string, string>;
   /** voterId -> targetId | null (abstain) */
   votes: Record<string, string | null>;
+  /** 클래식: 지목된 사람 (last_words, final_vote 동안) */
+  nominee: string | null;
+  /** voterId -> approve (안 누르면 키 없음 = 기권) */
+  finalVotes: Record<string, boolean>;
   lastVoteResult: VoteResult | null;
+  lastFinalVote: FinalVoteResult | null;
   result: GameResult | null;
   effects: TurnEffect[];
 }
 
 export type Action =
   | { type: 'ready'; playerId: string }
+  /** take a ready back while role_reveal is still waiting for others */
+  | { type: 'unready'; playerId: string }
   | { type: 'timeout' }
   | { type: 'mafiaTarget'; actorId: string; targetId: string }
   | { type: 'doctorProtect'; actorId: string; targetId: string }
   | { type: 'policeInvestigate'; actorId: string; targetId: string }
   | { type: 'resolveNight' }
-  | { type: 'startDiscussion' }
+  /** morning -> 낮 (클래식 free_talk, 베이직 discussion) */
+  | { type: 'startDay' }
+  /** free_talk / discussion / last_words 시간 종료 -> 다음 단계 */
+  | { type: 'endChat' }
   | { type: 'speak'; playerId: string; text: string }
-  | { type: 'skipTurn' }
+  /** 클래식 토론에서만. targetId null = 표시 지우기 */
+  | { type: 'suspect'; playerId: string; targetId: string | null }
   | { type: 'castVote'; voterId: string; targetId: string | null }
-  | { type: 'resolveVote' };
+  | { type: 'resolveVote' }
+  | { type: 'finalVote'; voterId: string; approve: boolean }
+  | { type: 'resolveFinalVote' };
 
 export type ActionType = Action['type'];
 
@@ -110,7 +144,8 @@ export type ActionError =
   | 'dead_actor'
   | 'wrong_role'
   | 'invalid_target'
-  | 'not_your_turn'
+  | 'not_nominee'
+  | 'is_nominee'
   | 'invalid_text';
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: ActionError };
@@ -131,7 +166,7 @@ export interface PublicPlayer {
   name: string;
   isAI: boolean;
   alive: boolean;
-  /** only present once the game has ended */
+  /** present once the game has ended, or right after a basic-mode execution */
   role?: Role;
 }
 
@@ -146,11 +181,18 @@ export interface PlayerView {
     investigations?: Investigation[];
   } | null;
   players: PublicPlayer[];
+  mode: GameMode;
   phase: Phase;
   day: number;
-  currentSpeaker: string | null;
   messages: ChatMessage[];
+  /** 클래식 토론 중 의심 표시 집계 (targetId -> count). 토론 밖에서는 {} */
+  suspicion: Record<string, number>;
+  /** 내 의심 표시 */
+  mySuspect: string | null;
+  /** 지목된 사람 (last_words, final_vote 동안) */
+  nominee: string | null;
   lastNightResult: { killed: string | null } | null;
   lastVoteResult: VoteResult | null;
+  lastFinalVote: FinalVoteResult | null;
   result: GameResult | null;
 }

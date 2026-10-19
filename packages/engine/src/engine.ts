@@ -13,7 +13,6 @@ import { nextInt, shuffle } from './rng.js';
 import { DEFAULT_MAX_DAYS, MAX_PLAYERS, MIN_PLAYERS, DEFAULT_MODE, ROLE_TABLES, expandRoles } from './roles.js';
 
 const MAX_TEXT = 500;
-const DISCUSSION_ROUNDS = 2;
 
 function emptyNight(): NightActions {
   return { mafiaPicks: {}, doctorTarget: null, policeTarget: null };
@@ -43,6 +42,7 @@ export function createGame(config: GameConfig): GameState {
     isAI: p.isAI,
     role: roles[i]!,
     alive: true,
+    death: null,
   }));
   return {
     mode,
@@ -56,10 +56,13 @@ export function createGame(config: GameConfig): GameState {
     night: emptyNight(),
     investigations: [],
     lastNightResult: null,
-    discussion: null,
     messages: [],
+    suspicion: {},
     votes: {},
+    nominee: null,
+    finalVotes: {},
     lastVoteResult: null,
+    lastFinalVote: null,
     result: null,
     effects: [],
   };
@@ -111,6 +114,12 @@ export function applyAction(state: GameState, action: Action): ActionResult {
       const all = state.players.every((p) => !p.alive || ready.includes(p.id));
       return ok(all ? { ...state, ready, phase: 'night' } : { ...state, ready });
     }
+    case 'unready': {
+      if (state.phase !== 'role_reveal') return fail('wrong_phase');
+      const a = actor(state, action.playerId);
+      if (typeof a === 'string') return fail(a);
+      return ok({ ...state, ready: state.ready.filter((id) => id !== a.id) });
+    }
     case 'timeout': {
       if (state.phase !== 'role_reveal') return fail('wrong_phase');
       return ok({ ...state, phase: 'night' });
@@ -144,26 +153,49 @@ export function applyAction(state: GameState, action: Action): ActionResult {
     }
     case 'resolveNight':
       return state.phase === 'night' ? ok(resolveNight(state)) : fail('wrong_phase');
-    case 'startDiscussion': {
+    case 'startDay': {
       if (state.phase !== 'morning') return fail('wrong_phase');
-      const order = state.players.filter((p) => p.alive).map((p) => p.id);
-      const [offset, rng] = nextInt(state.rng, order.length);
-      const rotated = [...order.slice(offset), ...order.slice(0, offset)];
-      return ok({ ...state, rng, phase: 'discussion', discussion: { order: rotated, turn: 0 } });
+      return ok({
+        ...state,
+        phase: state.mode === 'classic' ? 'free_talk' : 'discussion',
+        suspicion: {},
+        votes: {},
+        nominee: null,
+        finalVotes: {},
+      });
+    }
+    case 'endChat': {
+      switch (state.phase) {
+        case 'free_talk': return ok({ ...state, phase: 'discussion' });
+        case 'discussion': return ok({ ...state, phase: 'vote', votes: {} });
+        case 'last_words': return ok({ ...state, phase: 'final_vote', finalVotes: {} });
+        default: return fail('wrong_phase');
+      }
     }
     case 'speak': {
-      if (state.phase !== 'discussion' || !state.discussion) return fail('wrong_phase');
+      // 아침에도 말할 수 있다: 밤 결과를 보고 바로 대화한다 (사용자 2026-10-20)
+      if (state.phase !== 'morning' && state.phase !== 'free_talk' && state.phase !== 'discussion' && state.phase !== 'last_words') {
+        return fail('wrong_phase');
+      }
       const a = actor(state, action.playerId);
       if (typeof a === 'string') return fail(a);
-      const d = state.discussion;
-      if (d.order[d.turn % d.order.length] !== a.id) return fail('not_your_turn');
+      if (state.phase === 'last_words' && a.id !== state.nominee) return fail('not_nominee');
       const text = typeof action.text === 'string' ? action.text.trim() : '';
       if (text.length < 1 || text.length > MAX_TEXT) return fail('invalid_text');
-      return ok(advanceTurn({ ...state, messages: [...state.messages, { day: state.day, playerId: a.id, text }] }));
+      return ok({ ...state, messages: [...state.messages, { day: state.day, playerId: a.id, text }] });
     }
-    case 'skipTurn': {
-      if (state.phase !== 'discussion' || !state.discussion) return fail('wrong_phase');
-      return ok(advanceTurn(state));
+    case 'suspect': {
+      // 의심 표시는 클래식 토론에서만. 표가 아니라 집계만 보여 준다
+      if (state.phase !== 'discussion' || state.mode !== 'classic') return fail('wrong_phase');
+      const a = actor(state, action.playerId);
+      if (typeof a === 'string') return fail(a);
+      if (action.targetId === null) {
+        const { [a.id]: _removed, ...rest } = state.suspicion;
+        return ok({ ...state, suspicion: rest });
+      }
+      const t = aliveTarget(state, action.targetId);
+      if (!t || t.id === a.id) return fail('invalid_target');
+      return ok({ ...state, suspicion: { ...state.suspicion, [a.id]: t.id } });
     }
     case 'castVote': {
       if (state.phase !== 'vote') return fail('wrong_phase');
@@ -177,21 +209,18 @@ export function applyAction(state: GameState, action: Action): ActionResult {
     }
     case 'resolveVote':
       return state.phase === 'vote' ? ok(resolveVote(state)) : fail('wrong_phase');
+    case 'finalVote': {
+      if (state.phase !== 'final_vote') return fail('wrong_phase');
+      const a = actor(state, action.voterId);
+      if (typeof a === 'string') return fail(a);
+      if (a.id === state.nominee) return fail('is_nominee');
+      return ok({ ...state, finalVotes: { ...state.finalVotes, [a.id]: action.approve === true } });
+    }
+    case 'resolveFinalVote':
+      return state.phase === 'final_vote' ? ok(resolveFinalVote(state)) : fail('wrong_phase');
     default:
       return fail('wrong_phase');
   }
-}
-
-function advanceTurn(state: GameState): GameState {
-  const d = state.discussion!;
-  const turn = d.turn + 1;
-  const done = turn >= d.order.length * DISCUSSION_ROUNDS;
-  return {
-    ...state,
-    phase: done ? 'vote' : 'discussion',
-    discussion: { ...d, turn },
-    votes: done ? {} : state.votes,
-  };
 }
 
 function resolveNight(state: GameState): GameState {
@@ -218,7 +247,7 @@ function resolveNight(state: GameState): GameState {
   const pt = state.night.policeTarget && police ? find(state, state.night.policeTarget) : undefined;
   if (pt) investigations.push({ day: state.day, targetId: pt.id, isMafia: pt.role === 'mafia' });
 
-  const players = state.players.map((p) => (p.id === killed ? { ...p, alive: false } : p));
+  const players = state.players.map((p) => (p.id === killed ? { ...p, alive: false, death: 'killed' as const } : p));
   return enterNextPhaseAfterEndCheck(
     { ...state, rng, players, investigations, night: emptyNight(), lastNightResult: { killed, saved } },
     'morning',
@@ -234,15 +263,60 @@ function resolveVote(state: GameState): GameState {
   const entries = Object.entries(tally);
   const max = entries.length ? Math.max(...entries.map(([, c]) => c)) : 0;
   const top = entries.filter(([, c]) => c === max);
-  const executed = top.length === 1 ? top[0]![0] : null;
-  const players = state.players.map((p) => (p.id === executed ? { ...p, alive: false } : p));
-  const base: GameState = {
-    ...state,
-    players,
-    votes: {},
-    discussion: null,
-    lastVoteResult: { executed, tally },
-  };
+  const nominee = top.length === 1 ? top[0]![0] : null;
+  if (state.mode === 'classic' && nominee) {
+    // 지목만 한다. 처형은 최후의 발언과 찬반 투표 뒤에 정해진다
+    return {
+      ...state,
+      phase: 'last_words',
+      votes: {},
+      nominee,
+      finalVotes: {},
+      lastVoteResult: { executed: null, nominee, tally },
+      lastFinalVote: null,
+    };
+  }
+  const executed = state.mode === 'basic' ? nominee : null;
+  return endDay(
+    {
+      ...state,
+      votes: {},
+      nominee: null,
+      lastVoteResult: { executed, nominee, tally },
+      lastFinalVote: null,
+    },
+    executed,
+  );
+}
+
+function resolveFinalVote(state: GameState): GameState {
+  const nominee = state.nominee!;
+  let approve = 0;
+  let reject = 0;
+  for (const p of state.players) {
+    if (!p.alive || p.id === nominee) continue;
+    const v = state.finalVotes[p.id];
+    if (v === true) approve++;
+    else if (v === false) reject++;
+  }
+  const eligible = state.players.filter((p) => p.alive && p.id !== nominee).length;
+  // 찬성이 대상자를 뺀 생존자의 과반일 때만 처형. 기권은 찬성이 아니다
+  const executed = approve * 2 > eligible ? nominee : null;
+  return endDay(
+    {
+      ...state,
+      finalVotes: {},
+      nominee: null,
+      lastFinalVote: { nominee, approve, reject, executed },
+    },
+    executed,
+  );
+}
+
+/** 낮의 끝: 처형 반영 -> 승리 판정 -> 마지막 날이면 무승부 -> 다음 밤 */
+function endDay(state: GameState, executed: string | null): GameState {
+  const players = state.players.map((p) => (p.id === executed ? { ...p, alive: false, death: 'executed' as const } : p));
+  const base: GameState = { ...state, players, suspicion: {} };
   const winner = winCheck(players);
   if (winner) return { ...base, phase: 'ended', result: winner };
   if (state.day >= state.maxDays) return { ...base, phase: 'ended', result: 'draw' };
