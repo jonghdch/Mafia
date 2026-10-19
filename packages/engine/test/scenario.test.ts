@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { setupMystery, validateScenario, type Scenario } from '../src/mystery/scenario.js';
+import { sampleScenario } from './fixtures/sampleScenario.js';
+
+const clone = (): Scenario => JSON.parse(JSON.stringify(sampleScenario));
+const players = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
+
+describe('validateScenario', () => {
+  it('accepts the sample', () => {
+    expect(validateScenario(sampleScenario)).toEqual([]);
+  });
+
+  it('reports missing ids, bad rounds and unknown references', () => {
+    const s = clone();
+    s.rounds = 4;
+    s.clues[0]!.locations = ['nowhere'];
+    s.clues[1]!.pointsTo = 'ghost';
+    s.culprits[0]!.roleId = 'cook';
+    const errs = validateScenario(s);
+    expect(errs).toContain('rounds: 2~3');
+    expect(errs).toContain('clues.mud.locations: 없는 장소 nowhere');
+    expect(errs).toContain('clues.shears.pointsTo: 없는 배역 ghost');
+    expect(errs).toContain('culprits.cook: 범인 후보(side=candidate) 배역이 아니에요');
+  });
+
+  it('needs 2~3 culprit cases and at least two clues pointing to each culprit', () => {
+    const s = clone();
+    s.clues = s.clues.filter((c) => c.id !== 'cup');
+    expect(validateScenario(s)).toContain('culprits.butler: 범인을 가리키는 단서가 2개 이상 필요해요 (지금 1개)');
+    const one = clone();
+    one.culprits = one.culprits.slice(0, 1);
+    expect(validateScenario(one)).toContain('culprits: 범인 후보는 2~3명');
+  });
+
+  it('player range must fit the roles: required roles ≤ min, all roles ≥ max', () => {
+    const s = clone();
+    s.players = { min: 3, max: 6 };
+    const errs = validateScenario(s);
+    expect(errs).toContain('players.min: 꼭 필요한 배역 4개보다 적어요');
+    expect(errs).toContain('players.max: 배역 5개보다 많아요');
+  });
+
+  it('hard mode answers must be among the options', () => {
+    const s = clone();
+    s.culprits[0]!.hard!.method.answer = '독살';
+    expect(validateScenario(s)).toContain('culprits.gardener.hard.method: 정답이 보기에 없어요');
+  });
+
+  it('a goal must point to an existing clue', () => {
+    const s = clone();
+    s.roles[2]!.goals![0]!.clueId = 'nope';
+    expect(validateScenario(s)).toContain('roles.niece.goals.g1: 없는 단서 nope');
+  });
+});
+
+describe('setupMystery', () => {
+  it('gives every player one role, always includes the culprit candidates, drops optional roles first', () => {
+    const g = setupMystery(sampleScenario, players(4), 7);
+    const roles = Object.values(g.assignment);
+    expect(roles).toHaveLength(4);
+    expect(new Set(roles).size).toBe(4);
+    expect(roles).toEqual(expect.arrayContaining(['gardener', 'butler', 'niece', 'cook']));
+    expect(roles).not.toContain('guest');
+    expect(Object.values(setupMystery(sampleScenario, players(5), 7).assignment)).toContain('guest');
+  });
+
+  it('picks one culprit case and places only that case\'s clues (plus shared ones) at allowed locations', () => {
+    const g = setupMystery(sampleScenario, players(5), 3);
+    const caseClues = sampleScenario.clues.filter((c) => !c.cases || c.cases.includes(g.culprit));
+    expect(Object.keys(g.placements).sort()).toEqual(caseClues.map((c) => c.id).sort());
+    for (const c of caseClues) expect(c.locations).toContain(g.placements[c.id]);
+    expect(['gardener', 'butler']).toContain(g.culprit);
+  });
+
+  it('is deterministic for a seed and varies across seeds', () => {
+    expect(setupMystery(sampleScenario, players(5), 11)).toEqual(setupMystery(sampleScenario, players(5), 11));
+    const culprits = new Set(Array.from({ length: 30 }, (_, i) => setupMystery(sampleScenario, players(5), i).culprit));
+    expect(culprits.size).toBe(2);
+    const seats = new Set(Array.from({ length: 30 }, (_, i) => setupMystery(sampleScenario, players(5), i).assignment.p1));
+    expect(seats.size).toBeGreaterThan(1);
+  });
+
+  it('refuses a player count outside the story range or an invalid story', () => {
+    expect(() => setupMystery(sampleScenario, players(3), 1)).toThrow(/players/);
+    const bad = clone();
+    bad.rounds = 9;
+    expect(() => setupMystery(bad, players(4), 1)).toThrow(/rounds/);
+  });
+});
