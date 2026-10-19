@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import { PageShell } from "../components/PageShell";
+import { loadToken, reconnect } from "../lib/net";
+import { useRoom } from "../lib/RoomContext";
+import { GamePlay } from "./GamePlay";
+import { GameResult } from "./GameResult";
+import { GameRole } from "./GameRole";
+import { RoomError } from "./RoomError";
+import { RoomJoin } from "./RoomJoin";
+import { RoomLobby } from "./RoomLobby";
+import styles from "./RoomGate.module.css";
+
+/** `/r/:code`. 이 방에 이미 붙어 있으면 지금 단계의 화면, 아니면 재접속을 먼저 해 보고 안 되면 입장 화면. */
+export function RoomGate() {
+  const { code: raw } = useParams();
+  const code = (raw ?? "").toUpperCase();
+  const { state, session } = useRoom();
+  const attached = state.code === code;
+  const tried = useRef<string | null>(null);
+  const [resuming, setResuming] = useState(() => !attached && !!loadToken(code));
+
+  useEffect(() => {
+    if (attached || tried.current === code) return;
+    tried.current = code;
+    if (!loadToken(code)) {
+      setResuming(false);
+      return;
+    }
+    setResuming(true);
+    session.markConnecting(code);
+    void reconnect(code)
+      .then(async (room) => {
+        if (room) await session.adopt(room);
+        else session.reset();
+      })
+      .finally(() => setResuming(false));
+  }, [attached, code, session]);
+
+  if (resuming || (attached && state.connection === "connecting")) {
+    return (
+      <PageShell title={`방 ${code}`}>
+        <p role="status">다시 접속하는 중이에요…</p>
+      </PageShell>
+    );
+  }
+
+  if (!attached) return <RoomJoin code={code} />;
+
+  if (state.connection === "closed") {
+    return state.closeReason === "kicked" ? (
+      <RoomError code="kicked" />
+    ) : (
+      <RoomError code="lost" onRetry={() => session.reset()} />
+    );
+  }
+  if (!state.synced) {
+    return (
+      <PageShell title={`방 ${code}`}>
+        <p role="status">방 정보를 불러오는 중이에요…</p>
+      </PageShell>
+    );
+  }
+
+  return (
+    <>
+      {state.connection === "reconnecting" && (
+        <p className={styles.banner} role="status">연결이 끊겼어요. 다시 연결하는 중…</p>
+      )}
+      <RoomScreen />
+    </>
+  );
+}
+
+/** 동기화된 진행 단계와 내 view 로 화면을 고른다. */
+function RoomScreen() {
+  const { state } = useRoom();
+  if (state.phase === "") return <RoomLobby />;
+  const view = state.view;
+  if (!view) {
+    return (
+      <PageShell title="게임">
+        <p role="status">게임 정보를 받는 중이에요…</p>
+      </PageShell>
+    );
+  }
+  if (view.phase === "role_reveal") return <GameRole />;
+  if (view.phase === "ended") return <GameResult />;
+  return <GamePlay />;
+}

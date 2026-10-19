@@ -1,0 +1,16 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.notice svg {
+  flex: none;
+  margin-top: 2px;
+}

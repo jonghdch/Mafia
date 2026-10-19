@@ -73,7 +73,6 @@ describe("character changes persist immediately", () => {
     const user = userEvent.setup();
     seedProfile({ characters: [{ id: "c1", name: "한서린", intro: "", personality: "", photo: null }] });
     renderApp("/profile");
-    await user.type(screen.getByLabelText("닉네임"), "바뀐이름");
     await user.click(screen.getByRole("button", { name: "한서린 편집" }));
     const dialog = screen.getByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "삭제" }));
@@ -101,9 +100,11 @@ describe("storage failure", () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/profile?next=/rooms");
+    await user.click(screen.getByRole("button", { name: "수정" }));
     failStorage();
-    await user.click(screen.getByRole("button", { name: "저장" }));
-    expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "프로필 수정" });
+    await user.click(within(dialog).getByRole("button", { name: "저장" }));
+    expect(within(dialog).getByText(SAVE_FAILED)).toBeInTheDocument();
     expect(loc()).toBe("/profile?next=/rooms");
   });
 

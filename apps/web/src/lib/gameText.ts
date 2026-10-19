@@ -1,0 +1,77 @@
+import type { GameResult, Phase, Role } from "@mafia/engine";
+import type { NetErrorCode } from "./net";
+
+export const ROLE_LABEL: Record<Role, string> = {
+  mafia: "마피아",
+  doctor: "의사",
+  police: "경찰",
+  citizen: "시민",
+};
+
+export const ROLE_DESC: Record<Role, string> = {
+  mafia: "매 밤 동료와 함께 한 명을 골라 제거합니다. 끝까지 정체를 숨기세요.",
+  doctor: "매 밤 한 명을 지켜 냅니다. 마피아의 대상과 같으면 아무도 죽지 않습니다.",
+  police: "매 밤 한 명을 조사해 마피아인지 알아냅니다. 결과는 다음 아침에 당신만 봅니다.",
+  citizen: "특별한 능력은 없습니다. 토론과 투표로 마피아를 찾아내세요.",
+};
+
+export const PHASE_LABEL: Record<Phase, string> = {
+  role_reveal: "게임 준비",
+  night: "밤",
+  morning: "아침",
+  discussion: "낮 토론",
+  vote: "투표",
+  ended: "게임 끝",
+};
+
+export const RESULT_LABEL: Record<GameResult, string> = {
+  mafia: "마피아 승리",
+  citizens: "시민 승리",
+  draw: "무승부",
+};
+
+/** 입장·생성 실패 문구. 무엇이 · 왜 · 다음 행동. */
+export const NET_ERROR_TEXT: Record<NetErrorCode, string> = {
+  room_not_found: "없는 방이에요. 코드를 다시 확인하거나 다른 방을 찾아 주세요.",
+  room_full: "정원이 찼어요. 자리가 나는 다른 방을 찾아 주세요.",
+  game_started: "이미 게임이 시작됐어요. 끝난 뒤에 다시 들어오거나 다른 방을 찾아 주세요.",
+  wrong_password: "비밀번호가 맞지 않아요",
+  kicked: "방장이 이 방에서 내보냈어요. 이 방에는 다시 들어올 수 없어요.",
+  invalid_profile: "프로필 정보를 확인해 주세요. 같은 프로필로 이미 접속 중일 수도 있어요.",
+  invalid_options: "방 설정이 올바르지 않아요. 입력한 값을 확인해 주세요.",
+  network: "서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요.",
+};
+
+/** 방이 보낸 `error` 메시지 코드를 짧은 한국어로. 모르는 코드는 일반 문구. */
+const GAME_ERROR_TEXT: Record<string, string> = {
+  not_member: "이 방의 참가자가 아니에요.",
+  game_started: "이미 게임이 시작됐어요.",
+  invalid_text: "내용을 확인해 주세요. 1자 이상 입력해야 해요.",
+  rate_limited: "너무 빨리 보냈어요. 잠시 뒤에 다시 보내 주세요.",
+  not_host: "방장만 할 수 있어요.",
+  invalid_count: "AI 자리 수가 맞지 않아요.",
+  invalid_target: "고를 수 없는 대상이에요.",
+  not_enough_players: "5명 이상 모여야 시작할 수 있어요.",
+  invalid_config: "게임을 시작하지 못했어요. 설정을 확인해 주세요.",
+  game_not_ended: "게임이 아직 끝나지 않았어요.",
+  not_in_game: "지금은 게임 중이 아니에요.",
+  invalid_payload: "요청이 올바르지 않아요.",
+  wrong_phase: "지금은 할 수 없는 행동이에요.",
+  dead_actor: "쓰러진 사람은 할 수 없어요.",
+  wrong_role: "당신의 직업으로는 할 수 없어요.",
+  not_your_turn: "아직 당신 차례가 아니에요.",
+  already_sent: "이번 밤에는 이미 보냈어요.",
+  not_dead: "쓰러진 사람만 쓸 수 있어요.",
+  unknown_player: "알 수 없는 플레이어예요.",
+};
+export function gameErrorText(code: string): string {
+  return GAME_ERROR_TEXT[code] ?? "처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
+}
+
+export const THEME_LABEL: Record<string, string> = { "fog-village": "안개 마을" };
+export const themeLabel = (t: string) => THEME_LABEL[t] ?? t;
+
+export function formatTime(totalSeconds: number): string {
+  const s = Math.max(0, Math.ceil(totalSeconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

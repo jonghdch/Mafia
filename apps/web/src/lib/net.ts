@@ -1,0 +1,197 @@
+import { Client, type Room } from "@colyseus/sdk";
+import type { GameMode } from "@mafia/engine";
+import { bufferMessages } from "./earlyMessages";
+
+/** 서버와 주고받는 값의 모양. 서버의 protocol.ts 와 맞춘다. */
+export type Visibility = "public" | "private";
+export type RoomStatus = "waiting" | "full" | "playing";
+
+export interface RoomListing {
+  code: string;
+  name: string;
+  visibility: Visibility;
+  mode: GameMode;
+  theme: string;
+  players: number;
+  capacity: number;
+  status: RoomStatus;
+}
+
+export interface RoomInfo {
+  roomId: string;
+  visibility: Visibility;
+  status: RoomStatus;
+  players: number;
+  capacity: number;
+}
+
+export interface RoomSettings {
+  name: string;
+  visibility: Visibility;
+  password?: string;
+  mode: GameMode;
+  theme: string;
+  capacity: number;
+}
+
+export interface NetProfile {
+  id: string;
+  nickname: string;
+  photo: string | null;
+}
+
+export const AUTH_ERRORS = ["room_full", "game_started", "wrong_password", "kicked", "invalid_profile"] as const;
+export type AuthErrorCode = (typeof AUTH_ERRORS)[number];
+/** 입장·생성·조회가 실패하는 이유. 화면은 이 코드로 문구를 고른다. */
+export type NetErrorCode = AuthErrorCode | "room_not_found" | "invalid_options" | "network";
+
+export class NetError extends Error {
+  readonly code: NetErrorCode;
+  constructor(code: NetErrorCode) {
+    super(code);
+    this.name = "NetError";
+    this.code = code;
+  }
+}
+
+const SERVER_PORT = 2567;
+const envUrl: string | undefined = import.meta.env.VITE_SERVER_URL || undefined;
+
+function pageProtocol(): "http" | "https" {
+  return typeof window !== "undefined" && window.location.protocol === "https:" ? "https" : "http";
+}
+function pageHost(): string {
+  return typeof window !== "undefined" && window.location.hostname ? window.location.hostname : "localhost";
+}
+
+/** WebSocket 서버 주소. 기본은 페이지와 같은 호스트의 2567 포트. */
+export function wsEndpoint(): string {
+  if (envUrl) return envUrl.replace(/^http/, "ws");
+  return `${pageProtocol() === "https" ? "wss" : "ws"}://${pageHost()}:${SERVER_PORT}`;
+}
+
+/** HTTP API 기준 주소. 개발 중에는 Vite 프록시를 타도록 비워 둔다. */
+function apiBase(): string {
+  if (envUrl) return envUrl.replace(/^ws/, "http").replace(/\/$/, "");
+  if (import.meta.env.DEV) return "";
+  return `${pageProtocol()}://${pageHost()}:${SERVER_PORT}`;
+}
+
+let client: Client | null = null;
+function sdk(): Client {
+  client ??= new Client(wsEndpoint());
+  return client;
+}
+
+export async function listRooms(signal?: AbortSignal): Promise<RoomListing[]> {
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase()}/api/rooms`, { signal });
+  } catch (e) {
+    if ((e as { name?: string }).name === "AbortError") throw e;
+    throw new NetError("network");
+  }
+  if (!res.ok) throw new NetError("network");
+  return (await res.json()) as RoomListing[];
+}
+
+/** 없는 방이면 null. */
+export async function findRoom(code: string): Promise<RoomInfo | null> {
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase()}/api/rooms/${encodeURIComponent(code.toUpperCase())}`);
+  } catch {
+    throw new NetError("network");
+  }
+  if (res.status === 404) return null;
+  if (!res.ok) throw new NetError("network");
+  return (await res.json()) as RoomInfo;
+}
+
+/** SDK 가 던지는 오류에서 서버가 보낸 안정적인 코드(메시지)를 꺼낸다. */
+export function toNetError(e: unknown): NetError {
+  if (e instanceof NetError) return e;
+  const msg = String((e as { message?: unknown } | null)?.message ?? "");
+  if ((AUTH_ERRORS as readonly string[]).includes(msg)) return new NetError(msg as AuthErrorCode);
+  if (msg === "invalid_options") return new NetError("invalid_options");
+  if (/not found|invalid roomId|room_not_found/i.test(msg)) return new NetError("room_not_found");
+  return new NetError("network");
+}
+
+function profileOptions(p: NetProfile) {
+  return { profileId: p.id, nickname: p.nickname, photo: p.photo };
+}
+
+/** 첫 상태가 오기 전에는 방 코드가 비어 있다. */
+export function waitForState(room: Room): Promise<void> {
+  const s = room.state as { code?: string } | undefined;
+  if (s?.code) return Promise.resolve();
+  return new Promise((resolve) => room.onStateChange.once(() => resolve()));
+}
+
+export async function createRoom(settings: RoomSettings, profile: NetProfile): Promise<Room> {
+  try {
+    const room = await sdk().create("mafia", { ...settings, ...profileOptions(profile) });
+    bufferMessages(room); // 첫 상태를 기다리는 동안 오는 메시지를 놓치지 않는다
+    await waitForState(room);
+    return room;
+  } catch (e) {
+    throw toNetError(e);
+  }
+}
+
+export async function joinByCode(
+  code: string,
+  profile: NetProfile,
+  extra: { password?: string; inviteToken?: string } = {},
+): Promise<Room> {
+  const info = await findRoom(code);
+  if (!info) throw new NetError("room_not_found");
+  try {
+    const room = await sdk().joinById(info.roomId, { ...profileOptions(profile), ...extra });
+    bufferMessages(room); // 첫 상태를 기다리는 동안 오는 메시지를 놓치지 않는다
+    await waitForState(room);
+    return room;
+  } catch (e) {
+    throw toNetError(e);
+  }
+}
+
+const tokenKey = (code: string) => `mafia.reconnect.${code.toUpperCase()}`;
+
+export function saveToken(code: string, token: string) {
+  try {
+    window.sessionStorage.setItem(tokenKey(code), token);
+  } catch {
+    /* 저장소를 못 쓰면 새로고침 뒤 자동 재접속만 못 한다 */
+  }
+}
+export function loadToken(code: string): string | null {
+  try {
+    return window.sessionStorage.getItem(tokenKey(code));
+  } catch {
+    return null;
+  }
+}
+export function clearToken(code: string) {
+  try {
+    window.sessionStorage.removeItem(tokenKey(code));
+  } catch {
+    /* 무시 */
+  }
+}
+
+/** 저장해 둔 토큰으로 같은 자리에 다시 들어간다. 토큰이 없거나 만료됐으면 null. */
+export async function reconnect(code: string): Promise<Room | null> {
+  const token = loadToken(code);
+  if (!token) return null;
+  try {
+    const room = await sdk().reconnect(token);
+    bufferMessages(room); // 첫 상태를 기다리는 동안 오는 메시지를 놓치지 않는다
+    await waitForState(room);
+    return room;
+  } catch {
+    clearToken(code);
+    return null;
+  }
+}

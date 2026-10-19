@@ -2,6 +2,8 @@ import { render } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { AppRoutes } from "../App";
 import { ProfileProvider } from "../lib/ProfileContext";
+import { RoomProvider } from "../lib/RoomContext";
+import type { RoomSession } from "../lib/roomSession";
 import { PROFILE_KEY, type Profile } from "../lib/profile";
 
 export function Loc() {
@@ -15,13 +17,15 @@ export function seedProfile(over: Partial<Profile> = {}) {
   return p;
 }
 
-export function renderApp(path: string) {
+export function renderApp(path: string, session?: RoomSession) {
   return render(
     <ProfileProvider>
-      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <AppRoutes />
-        <Loc />
-      </MemoryRouter>
+      <RoomProvider session={session}>
+        <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <AppRoutes />
+          <Loc />
+        </MemoryRouter>
+      </RoomProvider>
     </ProfileProvider>,
   );
 }

@@ -1,15 +1,11 @@
-import { Route, Routes, useParams } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { RequireProfile } from "./components/RequireProfile";
 import { Home } from "./pages/Home";
 import { Placeholder } from "./pages/Placeholder";
 import { Profile } from "./pages/Profile";
 import { RoomCreate } from "./pages/RoomCreate";
+import { RoomGate } from "./pages/RoomGate";
 import { RoomList } from "./pages/RoomList";
-
-function RoomPlaceholder() {
-  const { code } = useParams();
-  return <Placeholder title={`방 ${code ?? ""}`} />;
-}
 
 export function AppRoutes() {
   return (
@@ -18,7 +14,7 @@ export function AppRoutes() {
       <Route path="/profile" element={<Profile />} />
       <Route path="/create" element={<RequireProfile><RoomCreate /></RequireProfile>} />
       <Route path="/rooms" element={<RequireProfile><RoomList /></RequireProfile>} />
-      <Route path="/r/:code" element={<RoomPlaceholder />} />
+      <Route path="/r/:code" element={<RequireProfile><RoomGate /></RequireProfile>} />
       <Route path="/replays" element={<Placeholder title="지난 사건 일지" />} />
       <Route path="/replays/:id" element={<Placeholder title="사건 일지 보기" />} />
       <Route path="/terms" element={<Placeholder title="이용약관" />} />

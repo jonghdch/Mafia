@@ -4,6 +4,10 @@ import { useNavigate } from "react-router-dom";
 import { PageShell } from "../components/PageShell";
 import { Segmented } from "../components/Segmented";
 import ui from "../components/ui.module.css";
+import { NET_ERROR_TEXT } from "../lib/gameText";
+import { createRoom, toNetError, type NetErrorCode } from "../lib/net";
+import { useProfile } from "../lib/ProfileContext";
+import { useRoom } from "../lib/RoomContext";
 import {
   CAPACITIES,
   DEFAULT_ROOM_NAMES,
@@ -11,7 +15,6 @@ import {
   MODE_LABEL,
   THEMES,
   compositionFor,
-  randomRoomCode,
   type Capacity,
   type Visibility,
 } from "../lib/rooms";
@@ -33,6 +36,10 @@ function LockedTag() {
 
 export function RoomCreate() {
   const navigate = useNavigate();
+  const { profile } = useProfile();
+  const { session } = useRoom();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<NetErrorCode | null>(null);
   const [name, setName] = useState(
     () => DEFAULT_ROOM_NAMES[Math.floor(Math.random() * DEFAULT_ROOM_NAMES.length)] ?? "오늘 밤의 마을",
   );
@@ -48,11 +55,30 @@ export function RoomCreate() {
   const pwError = visibility === "private" && !/^\d{4}$/.test(password) ? "비밀번호는 숫자 4자리예요." : null;
   const comp = compositionFor(mode, capacity);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    if (nameError || pwError) return;
-    navigate(`/r/${randomRoomCode()}`);
+    if (nameError || pwError || busy || !profile) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const room = await createRoom(
+        {
+          name: name.trim(),
+          visibility,
+          ...(visibility === "private" ? { password } : {}),
+          mode,
+          theme: THEMES[0].id,
+          capacity,
+        },
+        { id: profile.id, nickname: profile.nickname, photo: profile.photo },
+      );
+      await session.adopt(room);
+      navigate(`/r/${session.getState().code}`);
+    } catch (err) {
+      setFailure(toNetError(err).code);
+      setBusy(false);
+    }
   };
 
   return (
@@ -147,9 +173,9 @@ export function RoomCreate() {
         <Segmented<string>
           name="theme"
           legend="테마"
-          value={THEMES[0]}
+          value={THEMES[0].id}
           onChange={() => undefined}
-          options={THEMES.map((t) => ({ value: t, label: t }))}
+          options={THEMES.map((t) => ({ value: t.id, label: t.label }))}
         />
         <Segmented<string>
           name="capacity"
@@ -168,8 +194,9 @@ export function RoomCreate() {
         </div>
 
         <div className={styles.submit}>
-          <button type="submit" className={`${ui.button} ${ui.primary}`}>
-            방 만들기
+          <p className={ui.error} role="alert">{failure ? NET_ERROR_TEXT[failure] : ""}</p>
+          <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={busy}>
+            {busy ? "만드는 중…" : "방 만들기"}
           </button>
         </div>
       </form>
