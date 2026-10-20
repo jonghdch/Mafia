@@ -7,7 +7,8 @@ import type { NetErrorCode } from "../lib/net";
 import styles from "./Placeholder.module.css";
 
 interface Props {
-  code: NetErrorCode | "lost";
+  /** host_left = 방장이 나가 방이 닫힘 */
+  code: NetErrorCode | "lost" | "host_left";
   /** 있으면 [다시 시도] 를 보인다 */
   onRetry?: () => void;
   /** 문구 아래에 덧붙일 안내 */
@@ -16,9 +17,15 @@ interface Props {
 
 /** ROOM_ERROR_01. 없는 방 · 정원 초과 · 이미 시작 · 내보내짐, 그리고 연결이 끊긴 경우. */
 export function RoomError({ code, onRetry, children }: Props) {
-  const text = code === "lost" ? "연결이 끊겼어요. 게임 중이었다면 같은 링크로 다시 들어오세요." : NET_ERROR_TEXT[code];
+  const text =
+    code === "lost"
+      ? "연결이 끊겼어요. 게임 중이었다면 같은 링크로 다시 들어오세요."
+      : code === "host_left"
+        ? "방장이 나가서 방이 닫혔어요. 다른 방을 찾거나 새 방을 만들어 주세요."
+        : NET_ERROR_TEXT[code];
+  const title = code === "lost" ? "연결이 끊겼어요" : code === "host_left" ? "방이 닫혔어요" : "이 방에 들어갈 수 없어요";
   return (
-    <PageShell title={code === "lost" ? "연결이 끊겼어요" : "이 방에 들어갈 수 없어요"}>
+    <PageShell title={title}>
       <div className={styles.body} role="alert">
         <p>{text}</p>
         {children}

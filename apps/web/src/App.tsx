@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { RequireProfile } from "./components/RequireProfile";
+import { RoomExitGuard } from "./components/RoomExitGuard";
 import { Home } from "./pages/Home";
 import { Placeholder } from "./pages/Placeholder";
 import { PersonaEdit } from "./pages/PersonaEdit";
@@ -19,28 +20,31 @@ const GamePreview = import.meta.env.DEV ? lazy(() => import("./pages/dev/GamePre
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/profile" element={<Profile />} />
-      <Route path="/profile/edit" element={<PersonaEdit mode="profile" />} />
-      <Route path="/persona/new" element={<PersonaEdit mode="persona" />} />
-      <Route path="/persona/:id" element={<PersonaEdit mode="persona" />} />
-      {/* 방 만들기는 단계로: 모드 카드 → 마피아 설정 / 머더 미스터리 이야기 → 설정 (사용자 2026-10-20) */}
-      <Route path="/create" element={<RequireProfile><RoomCreateKind /></RequireProfile>} />
-      <Route path="/create/mafia" element={<RequireProfile><RoomCreate /></RequireProfile>} />
-      <Route path="/create/mystery" element={<RequireProfile><MysteryStories /></RequireProfile>} />
-      <Route path="/create/mystery/:id" element={<RequireProfile><MysteryCreate /></RequireProfile>} />
-      <Route path="/rooms" element={<RequireProfile><RoomList /></RequireProfile>} />
-      <Route path="/r/:code" element={<RequireProfile><RoomGate /></RequireProfile>} />
-      <Route path="/replays" element={<ReplayList />} />
-      <Route path="/replays/:id" element={<ReplayView />} />
-      {GamePreview && (
-        <Route path="/dev/game" element={<Suspense fallback={null}><GamePreview /></Suspense>} />
-      )}
-      <Route path="/terms" element={<Placeholder title="이용약관" />} />
-      <Route path="/privacy" element={<Placeholder title="개인정보처리방침" />} />
-      <Route path="*" element={<Placeholder title="페이지를 찾을 수 없어요" missing />} />
-    </Routes>
+    <>
+      <RoomExitGuard />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/profile/edit" element={<PersonaEdit mode="profile" />} />
+        <Route path="/persona/new" element={<PersonaEdit mode="persona" />} />
+        <Route path="/persona/:id" element={<PersonaEdit mode="persona" />} />
+        {/* 방 만들기는 단계로: 모드 카드 → 마피아 설정 / 머더 미스터리 이야기 → 설정 (사용자 2026-10-20) */}
+        <Route path="/create" element={<RequireProfile><RoomCreateKind /></RequireProfile>} />
+        <Route path="/create/mafia" element={<RequireProfile><RoomCreate /></RequireProfile>} />
+        <Route path="/create/mystery" element={<RequireProfile><MysteryStories /></RequireProfile>} />
+        <Route path="/create/mystery/:id" element={<RequireProfile><MysteryCreate /></RequireProfile>} />
+        <Route path="/rooms" element={<RequireProfile><RoomList /></RequireProfile>} />
+        <Route path="/r/:code" element={<RequireProfile><RoomGate /></RequireProfile>} />
+        <Route path="/replays" element={<ReplayList />} />
+        <Route path="/replays/:id" element={<ReplayView />} />
+        {GamePreview && (
+          <Route path="/dev/game" element={<Suspense fallback={null}><GamePreview /></Suspense>} />
+        )}
+        <Route path="/terms" element={<Placeholder title="이용약관" />} />
+        <Route path="/privacy" element={<Placeholder title="개인정보처리방침" />} />
+        <Route path="*" element={<Placeholder title="페이지를 찾을 수 없어요" missing />} />
+      </Routes>
+    </>
   );
 }
 

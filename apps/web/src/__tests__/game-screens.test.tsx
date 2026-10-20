@@ -739,8 +739,16 @@ describe("GAME_PLAY_01 panels", () => {
     expect(within(list).getAllByText("AI")).toHaveLength(4);
   });
 
+  // 방장이 나가면 방이 닫힌다 (사용자 2026-10-21) — 확인 창도 그렇게 말한다
+  it("the host's leave confirmation says the room will close", async () => {
+    const { user } = await enter({ state: play, view: makeView(), me: "h1" });
+    await user.click(await screen.findByRole("button", { name: "나가기" }));
+    expect(screen.getByText("방장이 나가면 방이 닫히고 모두 게임에서 나가게 돼요.")).toBeInTheDocument();
+    expect(screen.queryByText(/자리는 유지/)).not.toBeInTheDocument();
+  });
+
   it("leaving asks for confirmation first", async () => {
-    const { user, room } = await enter({ state: play, view: makeView() });
+    const { user, room } = await enter({ state: play, view: makeView(), me: "h2" });
     await user.click(await screen.findByRole("button", { name: "나가기" }));
     expect(screen.getByText("나가도 자리는 유지되고, 차례는 시간 초과로 처리됩니다.")).toBeInTheDocument();
     expect(room.leave).not.toHaveBeenCalled();

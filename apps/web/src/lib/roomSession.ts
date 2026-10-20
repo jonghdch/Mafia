@@ -76,7 +76,8 @@ export interface Narration {
 
 export type Connection = "idle" | "connecting" | "connected" | "reconnecting" | "closed";
 /** 연결이 끝난 이유. 내보내졌는지만 따로 안다. */
-export type CloseReason = "kicked" | "lost" | null;
+/** host_left = 방장이 나가 방이 닫힘 (사용자 2026-10-21) */
+export type CloseReason = "kicked" | "host_left" | "lost" | null;
 
 export interface RoomState {
   connection: Connection;
@@ -407,6 +408,8 @@ export class RoomSession {
         return this.set({ lastError: { code: (p as { code: string }).code, n: ++this.errorN } });
       case "kicked":
         return this.set({ closeReason: "kicked" });
+      case "closed":
+        return this.set({ closeReason: "host_left" });
       case "inviteToken":
         return this.set({ inviteToken: (p as { token: string }).token });
       case "mafiaChat":

@@ -49,8 +49,8 @@ export function RoomGate() {
   if (!attached) return <RoomJoin code={code} />;
 
   if (state.connection === "closed") {
-    return state.closeReason === "kicked" ? (
-      <RoomError code="kicked" />
+    return state.closeReason === "kicked" || state.closeReason === "host_left" ? (
+      <RoomError code={state.closeReason} />
     ) : (
       <RoomError code="lost" onRetry={() => session.reset()} />
     );
