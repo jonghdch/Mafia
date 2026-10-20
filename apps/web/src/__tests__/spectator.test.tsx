@@ -132,12 +132,13 @@ describe("RoomList: 관전 N", () => {
 });
 
 describe("lobby as a spectator", () => {
-  it("shows the banner, a read-only chat log, no host or ready controls, and a leave button", async () => {
-    await watch({ state: { chat: [{ seatId: "h1", nickname: "민지", text: "어서 와", at: 1 }], hostId: "h1" } });
-    expect(await screen.findByText("관전 중이에요 · 대기실과 게임을 볼 수만 있어요")).toBeInTheDocument();
-    expect(screen.getByText(/어서 와/)).toBeInTheDocument(); // 채팅 기록은 읽는다
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "보내기" })).not.toBeInTheDocument();
+  it("shows no banner, lets the spectator chat (사용자 2026-10-21), no host or ready controls, and a leave button", async () => {
+    const { room, user } = await watch({ state: { chat: [{ seatId: "h1", nickname: "민지", text: "어서 와", at: 1 }], hostId: "h1" } });
+    expect(await screen.findByText(/어서 와/)).toBeInTheDocument();
+    expect(screen.queryByText(/관전 중이에요/)).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "메시지" }), "구경 왔어요");
+    await user.click(screen.getByRole("button", { name: "보내기" }));
+    expect(room.sentOf("chat")).toEqual([{ type: "chat", payload: { text: "구경 왔어요" } }]);
     expect(screen.queryByRole("button", { name: "게임 시작" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "빈자리에 AI 넣기" })).not.toBeInTheDocument();
@@ -153,14 +154,19 @@ describe("lobby as a spectator", () => {
     await session.adopt(room);
     room.emit("you", { seatId: "h1" });
     renderApp("/r/ABCD", session);
-    expect(await screen.findByRole("heading", { name: "관전자 2" })).toBeInTheDocument();
-    const list = screen.getByRole("list", { name: "관전자 2" });
-    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["구경꾼", "나그네"]);
+    expect(await screen.findByRole("heading", { name: "관전자 2 / 2" })).toBeInTheDocument();
+    // 참가자 칸과 같은 카드, 관전 자리 2개 고정 (사용자 2026-10-21): 둘 다 차면 빈 칸 없음
+    const list = screen.getByRole("list", { name: "관전자 2 / 2" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).getByText("구경꾼")).toBeInTheDocument();
+    expect(within(list).getByText("나그네")).toBeInTheDocument();
     expect(screen.queryByText(/관전 중이에요/)).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "메시지" })).toBeInTheDocument();
     act(() => room.setState({ spectators: [] }));
-    expect(await screen.findByRole("heading", { name: "관전자 0" })).toBeInTheDocument();
-    expect(screen.getByText("관전하는 사람이 없어요")).toBeInTheDocument();
+    // 아무도 없으면 빈 관전 칸 2개 (방장 h1 에게는 눌리지 않는 칸)
+    const empty = await screen.findByRole("list", { name: "관전자 0 / 2" });
+    expect(within(empty).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["빈자리", "빈자리"]);
+    expect(within(empty).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("leaving sends the user home and drops the room", async () => {
@@ -278,5 +284,45 @@ describe("RoomSession", () => {
     room2.emit("view", publicView());
     expect(other.getState()).toMatchObject({ spectator: true, mySeatId: null });
     expect(other.getState().view?.viewerId).toBeNull();
+  });
+});
+
+// 참가자는 관전으로 옮길 수 있고, 방장에게는 버튼이 없다 (사용자 2026-10-21)
+describe("RoomLobby: 관전으로 옮기기", () => {
+  async function seated(me: string) {
+    seedProfile();
+    const room = new FakeRoom({ seats: humans, spectators: [watchers[0]!], hostId: "h1" });
+    const session = new RoomSession();
+    await session.adopt(room);
+    room.emit("you", { seatId: me });
+    renderApp("/r/ABCD", session);
+    return { room, user: userEvent.setup() };
+  }
+
+  it("a participant sends spectate and the lobby turns into the spectator view", async () => {
+    const { room, user } = await seated("h2");
+    await user.click(await screen.findByRole("button", { name: "관전으로 옮기기" }));
+    expect(room.sent.map((m) => m.type)).toContain("spectate");
+    act(() => room.emit("you", { spectator: true }));
+    // 관전자가 되면 참가자 빈자리는 "참가하기" 칸이 된다. 대기실 채팅 입력칸은 그대로
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "빈자리로 참가하기" }).length).toBeGreaterThan(0));
+    expect(screen.getByRole("textbox", { name: "메시지" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "관전으로 옮기기" })).not.toBeInTheDocument();
+  });
+
+  it("the host has no such button", async () => {
+    await seated("h1");
+    await screen.findByText("관전자 1 / 2");
+    expect(screen.queryByRole("button", { name: "관전으로 옮기기" })).not.toBeInTheDocument();
+  });
+});
+
+describe("RoomLobby: 관전자가 빈자리로 참가하기", () => {
+  it("a spectator presses an empty seat to take it; spectators show as cards", async () => {
+    const { room, user } = await watch();
+    const list = screen.getByRole("list", { name: /관전자/ });
+    expect(within(list).getByText("구경꾼")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "빈자리로 참가하기" })[0]!);
+    expect(room.sent.map((m) => m.type)).toContain("takeSeat");
   });
 });

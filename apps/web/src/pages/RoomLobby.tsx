@@ -18,6 +18,8 @@ import { modeLabel } from "../lib/rooms";
 import styles from "./RoomLobby.module.css";
 
 const CHAT_MAX = 200;
+/** 서버 limits.spectatorMax 와 같다 */
+const SPECTATOR_MAX = 2;
 
 /** ROOM_LOBBY_01 대기실. */
 export function RoomLobby() {
@@ -146,9 +148,7 @@ export function RoomLobby() {
         <RoomEditPanel onDone={closeEditing} />
       ) : (
         <>
-        {state.spectator && (
-          <p className={styles.banner} role="status">관전 중이에요 · 대기실과 게임을 볼 수만 있어요</p>
-        )}
+        {/* "관전 중이에요 …" 안내는 없앴다 (사용자 2026-10-21 "그 문구 삭제해") */}
         {toast.node}
         {codeCopy === "failed" && (
           <p className={styles.copied}>
@@ -226,6 +226,17 @@ export function RoomLobby() {
                   </li>
                 );
               }
+              // 관전자는 빈자리를 눌러 참가자로 들어간다 (사용자 2026-10-21)
+              if (state.spectator) {
+                return (
+                  <li key={key}>
+                    <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="빈자리로 참가하기" onClick={() => actions.takeSeat()}>
+                      <span className={styles.emptyText}>빈자리</span>
+                      <span className={styles.emptyAdd} aria-hidden="true">참가하기</span>
+                    </button>
+                  </li>
+                );
+              }
               return isHost ? (
                 <li key={key}>
                   {/* 방장은 빈자리를 눌러 AI를 넣는다 */}
@@ -242,16 +253,28 @@ export function RoomLobby() {
 
           {/* 참가자 아래 관전자 목록 (사용자 2026-10-20) */}
           <div className={styles.spectators}>
-            <h3 id="spectators-title" className={styles.h2}>관전자 {state.spectators.length}</h3>
-            {state.spectators.length > 0 ? (
-              <ul className={styles.spectatorList} aria-labelledby="spectators-title">
-                {state.spectators.map((x) => (
-                  <li key={x.id} className={styles.spectator}>{x.nickname}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className={styles.spectatorEmpty}>관전하는 사람이 없어요</p>
-            )}
+            <h3 id="spectators-title" className={styles.h2}>관전자 {state.spectators.length} / {SPECTATOR_MAX}</h3>
+            {/* 참가자 칸과 같은 카드, 관전 자리는 2개 고정. 빈 관전 칸을 참가자가 누르면 관전으로 옮긴다. 방장은 관전할 수 없다 (사용자 2026-10-21) */}
+            <ul className={styles.seats} aria-labelledby="spectators-title">
+              {state.spectators.map((x) => (
+                <li key={x.id} className={styles.seat}>
+                  <Avatar photo={null} name={x.nickname} size={36} />
+                  <span className={styles.seatName}>{x.nickname}</span>
+                </li>
+              ))}
+              {Array.from({ length: Math.max(0, SPECTATOR_MAX - state.spectators.length) }, (_, i) =>
+                state.mySeatId !== null && !isHost ? (
+                  <li key={`spectate-slot-${state.spectators.length + i}`}>
+                    <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="관전으로 옮기기" onClick={() => actions.spectate()}>
+                      <span className={styles.emptyText}>빈자리</span>
+                      <span className={styles.emptyAdd} aria-hidden="true">관전하기</span>
+                    </button>
+                  </li>
+                ) : (
+                  <li key={`spectate-slot-${state.spectators.length + i}`} className={`${styles.seat} ${styles.emptySeat}`}>빈자리</li>
+                ),
+              )}
+            </ul>
           </div>
 
           {/* 시간 설정 칸이 방 설정 창으로 옮겨 간 자리 (사용자 2026-10-21 "없어진 자리에 구분선 넣어줘") */}
@@ -331,20 +354,19 @@ function LobbyChat() {
           </li>
         ))}
       </ul>
-      {!state.spectator && (
-        <form className={styles.chatForm} onSubmit={submit}>
-          <input
-            className={ui.input}
-            aria-label="메시지"
-            value={text}
-            maxLength={CHAT_MAX}
-            autoComplete="off"
-            placeholder="메시지를 입력하세요"
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button type="submit" className={ui.button} disabled={!text.trim()}>보내기</button>
-        </form>
-      )}
+      {/* 관전자도 대기실에서는 채팅한다 (사용자 2026-10-21) */}
+      <form className={styles.chatForm} onSubmit={submit}>
+        <input
+          className={ui.input}
+          aria-label="메시지"
+          value={text}
+          maxLength={CHAT_MAX}
+          autoComplete="off"
+          placeholder="메시지를 입력하세요"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="submit" className={ui.button} disabled={!text.trim()}>보내기</button>
+      </form>
     </section>
   );
 }

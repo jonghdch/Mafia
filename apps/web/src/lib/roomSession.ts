@@ -190,6 +190,10 @@ export interface RoomActions {
   /** 방장이 대기실에서 밤·낮 길이(초)를 바꾼다. 보낸 쪽만 바뀐다 */
   setTimes(times: { nightSec?: number; daySec?: number }): void;
   kick(seatId: string): void;
+  /** 대기실에서 내 자리를 내놓고 관전자로 옮긴다 (방장은 안 됨) */
+  spectate(): void;
+  /** 대기실에서 관전자가 빈자리로 들어간다 */
+  takeSeat(): void;
   start(): void;
   backToLobby(): void;
   requestInviteToken(): void;
@@ -310,6 +314,8 @@ export class RoomSession {
       setRoom: (settings) => send("setRoom")(settings),
       setTimes: (times) => send("setTimes")(times),
       kick: (seatId) => send("kick")({ seatId }),
+      spectate: () => send("spectate")(),
+      takeSeat: () => send("takeSeat")(),
       start: () => send("start")(),
       backToLobby: () => send("backToLobby")(),
       requestInviteToken: () => send("getInviteToken")(),
