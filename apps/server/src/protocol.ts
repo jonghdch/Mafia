@@ -24,6 +24,8 @@ export interface RoomListing {
   status: RoomStatus;
   /** 관전 중인 사람 수 */
   spectators: number;
+  /** 방장 닉네임 (방 목록에 보인다) */
+  host: string;
 }
 
 /** Client -> server messages that are valid only in a running game. */

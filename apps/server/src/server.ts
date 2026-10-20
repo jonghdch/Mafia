@@ -78,6 +78,7 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
         capacity: m.capacity,
         status: m.status,
         spectators: m.spectators ?? 0,
+        host: m.host ?? '',
       };
     });
     res.json(out);

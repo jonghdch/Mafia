@@ -784,6 +784,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const byJoin = [...this.humans.values()].sort((a, b) => a.joinSeq - b.joinSeq);
     const next = byJoin.find((h) => this.clientBySeat.has(h.seatId)) ?? byJoin.find((h) => this.reconnecting.has(h.seatId));
     this.state.hostId = next ? next.seatId : '';
+    // 방 목록의 방장 이름도 바꾼다
+    this.syncMeta();
   }
 
   private publishViews() {
@@ -817,6 +819,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       capacity: s.capacity,
       status: s.status as RoomStatus,
       spectators: s.spectators.length,
+      host: s.seats.find((x) => x.id === s.hostId)?.nickname ?? '',
     };
     this.setMetadata(meta).catch(() => {});
   }

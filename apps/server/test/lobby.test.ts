@@ -43,6 +43,8 @@ describe('room creation and HTTP', () => {
       capacity: 6,
       status: 'waiting',
       spectators: 0,
+      // 방 목록 상태 오른쪽에 방장 이름 (사용자 2026-10-21)
+      host: '방장',
     });
     const raw = JSON.stringify(list) + JSON.stringify(room.metadata);
     expect(raw).not.toMatch(/1234|password|hash|salt/i);
