@@ -31,6 +31,15 @@ export interface GameConfig {
   mode?: GameMode;
   /** default 10 */
   maxDays?: number;
+  /** 방장이 정한 마피아·의사·경찰 수. 시민은 실제 인원에서 나머지. 없으면 인원표 (사용자 2026-10-21) */
+  roles?: SpecialRoles;
+}
+
+/** 직업 구성에서 방장이 정하는 몫 */
+export interface SpecialRoles {
+  mafia: number;
+  doctor: number;
+  police: number;
 }
 
 export interface PlayerState extends PlayerSeat {
@@ -150,7 +159,7 @@ export type ActionError =
 
 export type ActionResult = { ok: true; state: GameState } | { ok: false; error: ActionError };
 
-export type ConfigErrorCode = 'invalid_player_count' | 'duplicate_player_id' | 'invalid_config';
+export type ConfigErrorCode = 'invalid_player_count' | 'duplicate_player_id' | 'invalid_config' | 'invalid_roles';
 
 export class ConfigError extends Error {
   readonly code: ConfigErrorCode;

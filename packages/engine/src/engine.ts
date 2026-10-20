@@ -10,7 +10,7 @@ import {
   type PlayerState,
 } from './types.js';
 import { nextInt, shuffle } from './rng.js';
-import { DEFAULT_MAX_DAYS, MAX_PLAYERS, MIN_PLAYERS, DEFAULT_MODE, ROLE_TABLES, expandRoles } from './roles.js';
+import { DEFAULT_MAX_DAYS, MAX_PLAYERS, MIN_PLAYERS, DEFAULT_MODE, ROLE_TABLES, countsFor, expandRoles, rolesFit } from './roles.js';
 
 const MAX_TEXT = 500;
 
@@ -23,10 +23,13 @@ export function createGame(config: GameConfig): GameState {
   const mode = config.mode ?? DEFAULT_MODE;
   const table = ROLE_TABLES[mode];
   if (!table) throw new ConfigError('invalid_config', `Unknown mode: ${String(mode)}`);
-  const counts = table[n];
-  if (n < MIN_PLAYERS || n > MAX_PLAYERS || !counts) {
+  if (n < MIN_PLAYERS || n > MAX_PLAYERS || !table[n]) {
     throw new ConfigError('invalid_player_count', `Player count must be ${MIN_PLAYERS}-${MAX_PLAYERS}, got ${n}`);
   }
+  if (config.roles && !rolesFit(mode, config.roles, n)) {
+    throw new ConfigError('invalid_roles', `Roles do not fit ${n} players`);
+  }
+  const counts = config.roles ? countsFor(config.roles, n) : table[n]!;
   if (new Set(config.players.map((p) => p.id)).size !== n) {
     throw new ConfigError('duplicate_player_id', 'Player ids must be unique');
   }
