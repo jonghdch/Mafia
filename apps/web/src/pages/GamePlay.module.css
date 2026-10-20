@@ -136,10 +136,10 @@
   color: var(--color-text);
   font-style: italic;
 }
-/* 사망자 대화: 이름·내용 모두 푸른 기가 도는 밝은 회색 (사용자 2026-10-20) */
+/* 사망자 대화: 이름·내용 모두 배경에 가까운 어두운 푸른 회색 (사용자 2026-10-20 "배경색과 비슷한 색") */
 .deadLine,
 .deadLine strong {
-  color: oklch(0.78 0.035 240);
+  color: oklch(0.48 0.03 240);
 }
 .narrTag {
   display: inline-block;
