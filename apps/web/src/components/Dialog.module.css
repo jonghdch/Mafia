@@ -9,6 +9,9 @@
   background: var(--color-overlay);
   animation: fade-in var(--duration-in) ease-out;
 }
+.panel.wide {
+  max-width: 800px;
+}
 .overlay[data-state="closing"] {
   pointer-events: none;
   animation: fade-out var(--duration-out) ease-in forwards;

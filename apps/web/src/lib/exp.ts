@@ -15,15 +15,20 @@ export function getExp(): number {
   }
 }
 
+/** 받은 EXP 를 합계에 더한다 */
+export function addExp(n: number) {
+  if (!Number.isInteger(n) || n <= 0) return;
+  try {
+    window.localStorage.setItem(EXP_KEY, String(getExp() + n));
+  } catch {
+    /* 저장소를 못 쓰면 이번 판 경험치는 남지 않는다 */
+  }
+}
+
 /** 끝난 판의 내 보상을 더한다. 내 직업은 `you` 에서 가져온다 */
 export function addGameExp(ended: PlayerView) {
   if (!ended.you || ended.viewerId === null) return;
   const players = ended.players.map((p) => (p.id === ended.viewerId ? { ...p, role: ended.you!.role } : p));
   const r = expReward({ result: ended.result, players, messages: ended.messages }, ended.viewerId);
-  if (!r) return;
-  try {
-    window.localStorage.setItem(EXP_KEY, String(getExp() + r.total));
-  } catch {
-    /* 저장소를 못 쓰면 이번 판 경험치는 남지 않는다 */
-  }
+  if (r) addExp(r.total);
 }

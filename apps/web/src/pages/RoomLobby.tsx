@@ -12,11 +12,10 @@ import ui from "../components/ui.module.css";
 import { durationLabel, themeLabel } from "../lib/gameText";
 import { useRoom } from "../lib/RoomContext";
 import type { Seat } from "../lib/roomSession";
-import { MODE_LABEL } from "../lib/rooms";
-import { DAY_SEC_OPTIONS, NIGHT_SEC_OPTIONS, type GameMode } from "@mafia/engine";
+import { modeLabel } from "../lib/rooms";
+import { DAY_SEC_OPTIONS, NIGHT_SEC_OPTIONS } from "@mafia/engine";
 import styles from "./RoomLobby.module.css";
 
-const MIN_PLAYERS = 5;
 const CHAT_MAX = 200;
 
 /** ROOM_LOBBY_01 대기실. */
@@ -37,7 +36,9 @@ export function RoomLobby() {
     setWantAi(n);
     actions.setAiSeats(n);
   };
-  const canStart = isHost && total >= MIN_PLAYERS && total <= state.capacity;
+  const mystery = state.kind === "mystery";
+  // 시작 최소 인원은 서버가 알려 준다 (마피아 5, 머더 미스터리 = 이야기 최소 인원)
+  const canStart = isHost && total >= state.minPlayers && total <= state.capacity;
   const empty = Math.max(0, state.capacity - total);
 
   const [target, setTarget] = useState<Seat | null>(null);
@@ -116,9 +117,16 @@ export function RoomLobby() {
     >
       <h2 className={styles.roomName}>{state.name}</h2>
       <p className={styles.meta}>
-        {MODE_LABEL[state.mode as GameMode] ?? state.mode} · {themeLabel(state.theme)} · 정원 {state.capacity}
-        {/* 방장은 아래 밤·낮 선택 칸에서 보므로 줄에는 다른 사람에게만 시간을 붙인다 */}
-        {!isHost && ` · 밤 ${durationLabel(state.nightSec)} · 낮 ${durationLabel(state.daySec)}`}
+        {mystery ? (
+          // 머더 미스터리: 이야기 · 대결 방식 · 난이도 (시간은 이야기 단계별로 정해져 있다)
+          <>머더 미스터리 · {state.story} · {state.match === "solo" ? "개인전" : "팀전"} · {state.difficulty === "hard" ? "어려움" : "보통"}{state.murder ? " · 머피아" : ""} · 정원 {state.capacity}</>
+        ) : (
+          <>
+            {modeLabel(state.mode)} · {themeLabel(state.theme)} · 정원 {state.capacity}
+            {/* 방장은 아래 밤·낮 선택 칸에서 보므로 줄에는 다른 사람에게만 시간을 붙인다 */}
+            {!isHost && ` · 밤 ${durationLabel(state.nightSec)} · 낮 ${durationLabel(state.daySec)}`}
+          </>
+        )}
       </p>
       {state.spectator && (
         <p className={styles.banner} role="status">관전 중이에요 · 대기실과 게임을 볼 수만 있어요</p>
@@ -222,7 +230,7 @@ export function RoomLobby() {
           )}
         </div>
 
-        {isHost && (
+        {isHost && !mystery && (
           <div className={styles.times} role="group" aria-label="시간 설정">
             <div className={ui.field}>
               <label className={ui.label} htmlFor="lobby-night">밤 길이</label>
@@ -262,7 +270,7 @@ export function RoomLobby() {
       <div className={styles.startRow}>
         {isHost ? (
           <>
-            {!canStart && <span className={ui.hint}>{`5명 이상 모여야 시작할 수 있어요 (지금 ${total}명)`}</span>}
+            {!canStart && <span className={ui.hint}>{`${state.minPlayers}명 이상 모여야 시작할 수 있어요 (지금 ${total}명)`}</span>}
             <button type="button" className={`${ui.button} ${ui.primary}`} disabled={!canStart} onClick={actions.start}>
               게임 시작
             </button>

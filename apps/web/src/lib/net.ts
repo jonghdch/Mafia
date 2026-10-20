@@ -10,7 +10,11 @@ export interface RoomListing {
   code: string;
   name: string;
   visibility: Visibility;
-  mode: GameMode;
+  mode: GameMode | "mystery";
+  /** 방 종류. 예전 서버는 안 줄 수 있다 */
+  kind?: "mafia" | "mystery";
+  /** 머더 미스터리 이야기 제목 */
+  story?: string;
   theme: string;
   players: number;
   capacity: number;
@@ -27,7 +31,22 @@ export interface RoomInfo {
   capacity: number;
 }
 
+/** 머더 미스터리 방 (사용자 2026-10-20: 방장이 대결 방식·난이도를 고른다) */
+export interface MysterySettings {
+  kind: "mystery";
+  name: string;
+  visibility: Visibility;
+  password?: string;
+  scenarioId: string;
+  match: "team" | "solo";
+  difficulty: "normal" | "hard";
+  capacity: number;
+  /** 머피아: 범인 쪽이 단서 숨기기 대신 살인을 고를 수 있다. 켜면 6명부터 */
+  murder: boolean;
+}
+
 export interface RoomSettings {
+  kind?: "mafia";
   name: string;
   visibility: Visibility;
   password?: string;
@@ -134,7 +153,7 @@ export function waitForState(room: Room): Promise<void> {
   return new Promise((resolve) => room.onStateChange.once(() => resolve()));
 }
 
-export async function createRoom(settings: RoomSettings, profile: NetProfile): Promise<Room> {
+export async function createRoom(settings: RoomSettings | MysterySettings, profile: NetProfile): Promise<Room> {
   try {
     const room = await sdk().create("mafia", { ...settings, ...profileOptions(profile) });
     bufferMessages(room); // 첫 상태를 기다리는 동안 오는 메시지를 놓치지 않는다

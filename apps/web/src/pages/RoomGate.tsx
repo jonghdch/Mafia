@@ -6,6 +6,7 @@ import { useRoom } from "../lib/RoomContext";
 import { GamePlay } from "./GamePlay";
 import { GameResult } from "./GameResult";
 import { GameRole } from "./GameRole";
+import { MysteryPlay } from "./MysteryPlay";
 import { RoomError } from "./RoomError";
 import { RoomJoin } from "./RoomJoin";
 import { RoomLobby } from "./RoomLobby";
@@ -76,6 +77,8 @@ export function RoomGate() {
 export function RoomScreen() {
   const { state } = useRoom();
   if (state.phase === "") return <RoomLobby />;
+  // 머더 미스터리는 한 화면이 단계를 바꿔 그린다 (MM_PLAY_01)
+  if (state.kind === "mystery") return <MysteryPlay />;
   const view = state.view;
   if (!view) {
     return (

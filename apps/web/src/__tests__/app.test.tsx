@@ -368,6 +368,7 @@ describe("room create", () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/create/mafia");
+    await user.click(screen.getByRole("tab", { name: "상세" }));
     expect(screen.getByRole("switch", { name: "맵 사용" })).toBeDisabled();
     expect(screen.getByText("특수 규칙")).toBeInTheDocument();
     expect(screen.getByText("암전 · 침묵 · 랜덤 버프/디버프")).toBeInTheDocument();
@@ -377,9 +378,11 @@ describe("room create", () => {
     expect(screen.getByText("특수 규칙")).toBeInTheDocument();
   });
 
-  it("single-option 테마 is plain text, not a radio", () => {
+  it("single-option 테마 is plain text, not a radio", async () => {
+    const user = userEvent.setup();
     seedProfile();
     renderApp("/create/mafia");
+    await user.click(screen.getByRole("tab", { name: "상세" }));
     expect(screen.getByText("안개 마을")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "안개 마을" })).not.toBeInTheDocument();
   });

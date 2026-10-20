@@ -1,0 +1,465 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.loading {
+  padding: var(--space-6);
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.title {
+  font-size: 17px;
+  font-weight: 650;
+}
+.tag {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.timer {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+.headRight {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 참가자 줄: 이름 + 배역(모두 공개) + 이번 단계 완료 표시 */
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.player {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: var(--text-small);
+}
+.player {
+  font: inherit;
+  font-size: var(--text-small);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: border-color var(--duration-hover) ease-out;
+}
+.player:hover {
+  border-color: var(--color-text-muted);
+}
+.player:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.mapSheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.player[data-me] {
+  border-color: var(--color-accent);
+}
+.pName {
+  font-weight: 600;
+}
+.pName::before {
+  content: "· ";
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+/* 배역도 이름처럼 굵게 (사용자 2026-10-20 "볼더 효과도 직업에 줘야지") */
+.pRole {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.pNick {
+  color: var(--color-text-faint);
+}
+.done {
+  display: inline-flex;
+  color: oklch(0.75 0.12 150);
+}
+
+.body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+@media (max-width: 879px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+.h2 {
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+.intro,
+.lead {
+  line-height: var(--leading-body);
+}
+.lead {
+  color: var(--color-text-muted);
+}
+.readyRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* 대화 */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.feed {
+  height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+/* 사회자 줄: 마피아 게임 화면과 같은 어두운 회색 바탕 */
+.narr {
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-input);
+  background: oklch(0.27 0.004 60);
+  font-style: italic;
+}
+.narrTag {
+  display: inline-block;
+  padding: 0 6px;
+  margin-right: var(--space-1);
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+  font-style: normal;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--color-accent-hover);
+}
+.chatForm {
+  display: flex;
+  gap: var(--space-2);
+}
+.chatForm input {
+  flex: 1;
+}
+.introCount {
+  align-self: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 흔적 지우기 (범인 쪽) */
+.hide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: oklch(0.2 0.03 25);
+}
+.hideList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.hideList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 지목 */
+.fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.suspects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-2);
+}
+.suspect {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-size);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-input);
+  cursor: pointer;
+}
+.suspect:has(input:checked) {
+  border-color: var(--color-accent);
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+@media (max-width: 479px) {
+  .answers {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 오른쪽 칸 */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+.panelTitle {
+  font-size: var(--text-small);
+  font-weight: 650;
+  color: var(--color-text-muted);
+}
+.roleName {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+}
+.small,
+.keywords {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.label {
+  margin-top: var(--space-2);
+  font-size: var(--text-micro);
+  color: var(--color-text-faint);
+}
+.secret {
+  font-size: var(--text-small);
+}
+.goals {
+  font-size: var(--text-small);
+  padding-left: var(--space-4);
+  list-style: disc;
+}
+.goals li[data-done] {
+  color: oklch(0.75 0.12 150);
+}
+.culprit {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-input);
+}
+.culpritTitle {
+  font-weight: 700;
+  color: var(--color-accent-hover);
+}
+.timeline {
+  font-size: var(--text-small);
+  padding-left: var(--space-4);
+  list-style: decimal;
+  color: var(--color-text-muted);
+}
+.clues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.clues li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-small);
+}
+.meta {
+  display: block;
+  font-size: var(--text-micro);
+  color: var(--color-text-faint);
+}
+.seen {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+/* 엔딩 */
+.ending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.headline {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: var(--tracking-display);
+}
+.headline[data-side="culprit"] {
+  color: var(--color-accent-hover);
+}
+.headline[data-side="detective"] {
+  color: oklch(0.72 0.12 245);
+}
+.endingText {
+  line-height: var(--leading-body);
+}
+.truth {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-small);
+}
+.truth dt {
+  color: var(--color-text-faint);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+.table th {
+  color: var(--color-text-faint);
+  font-weight: 500;
+}
+.table tr[data-me] td {
+  color: var(--color-text);
+  font-weight: 600;
+}
+.hiddenTag {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-input);
+  color: var(--color-accent-hover);
+}
+
+/* 조사 결과: 카드가 뒤집히듯 한 장씩 (사용자 2026-10-20 "단서 발견 연출") */
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.clueCard {
+  padding: var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: linear-gradient(160deg, oklch(0.26 0.02 60), oklch(0.2 0.012 60));
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.4), 0 8px 24px oklch(0 0 0 / 0.35);
+  animation: card-flip 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-origin: center;
+}
+.clueLabel {
+  font-size: var(--text-micro);
+  color: var(--color-text-faint);
+  margin-bottom: var(--space-2);
+}
+.clueText {
+  font-size: 17px;
+  line-height: var(--leading-body);
+}
+@keyframes card-flip {
+  from { transform: perspective(800px) rotateY(90deg); opacity: 0.2; }
+  to { transform: perspective(800px) rotateY(0); opacity: 1; }
+}
+
+/* 엔딩: 한 단계씩 아래로 펼쳐진다 */
+.reveal {
+  animation: reveal-in 320ms ease-out;
+}
+@keyframes reveal-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.culpritLine {
+  font-size: 18px;
+  font-weight: 650;
+}
+.clues li[data-hidden] p:first-child {
+  color: var(--color-accent-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .clueCard,
+  .reveal {
+    animation: none;
+  }
+}
+
+/* 머피아: 쓰러진 사람 칩 (사용자 2026-10-20) */
+.player[data-dead] {
+  opacity: 0.5;
+}
+.deadTag {
+  font-size: var(--text-micro);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-input);
+  padding: 0 var(--space-1);
+}
+.killRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

@@ -43,7 +43,8 @@
   pointer-events: none;
 }
 .title,
-.meta {
+.meta,
+.testTag {
   position: relative;
   z-index: 1;
 }
@@ -51,6 +52,16 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
+}
+/* 혼자 돌려 보는 테스트 이야기 표시: 카드 왼쪽 위 */
+.testTag {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  padding: 2px var(--space-2);
+  border: 1px solid oklch(0.97 0 0 / 0.5);
+  border-radius: var(--radius-input);
+  font-size: var(--text-small);
 }
 .meta {
   font-size: var(--text-small);

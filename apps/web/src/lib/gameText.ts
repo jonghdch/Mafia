@@ -56,13 +56,14 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   invalid_count: "AI 자리 수가 맞지 않아요.",
   not_ai: "AI 자리만 뺄 수 있어요.",
   invalid_target: "고를 수 없는 대상이에요.",
-  not_enough_players: "5명 이상 모여야 시작할 수 있어요.",
+  not_enough_players: "인원이 모자라 시작할 수 없어요.",
   invalid_config: "게임을 시작하지 못했어요. 설정을 확인해 주세요.",
   game_not_ended: "게임이 아직 끝나지 않았어요.",
   not_in_game: "지금은 게임 중이 아니에요.",
   invalid_payload: "요청이 올바르지 않아요.",
   wrong_phase: "지금은 할 수 없는 행동이에요.",
   dead_actor: "쓰러진 사람은 할 수 없어요.",
+  chat_limit: "소개는 두 줄까지 쓸 수 있어요.",
   wrong_role: "당신의 직업으로는 할 수 없어요.",
   not_nominee: "지목된 사람만 말할 수 있어요.",
   is_nominee: "지목된 사람은 투표할 수 없어요.",
@@ -71,6 +72,13 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   not_dead: "쓰러진 사람만 쓸 수 있어요.",
   unknown_player: "알 수 없는 플레이어예요.",
   spectator: "관전 중에는 할 수 없어요.",
+  // 머더 미스터리
+  ai_not_allowed: "이 이야기는 사람만 참여할 수 있어요.",
+  wrong_mode: "이 방에서는 할 수 없는 행동이에요.",
+  already_moved: "이번 라운드에는 이미 이동했어요.",
+  not_moved: "먼저 조사할 장소로 이동해 주세요.",
+  already_decided: "이번 라운드에는 이미 정했어요.",
+  invalid_answer: "결정적 증거와 수법을 골라 주세요.",
 };
 export function gameErrorText(code: string): string {
   return GAME_ERROR_TEXT[code] ?? "처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";

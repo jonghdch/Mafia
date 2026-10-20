@@ -9,7 +9,7 @@ import ui from "../components/ui.module.css";
 import { NET_ERROR_TEXT, themeLabel } from "../lib/gameText";
 import { joinByCode, listRooms, toNetError, type NetErrorCode } from "../lib/net";
 import { useProfile } from "../lib/ProfileContext";
-import { CODE_PATTERN, MODES, MODE_LABEL, STATUS_LABEL, THEMES, type RoomListing } from "../lib/rooms";
+import { CODE_PATTERN, MODES, MODE_LABEL, STATUS_LABEL, THEMES, modeLabel, type RoomListing } from "../lib/rooms";
 import { useRoom } from "../lib/RoomContext";
 import styles from "./RoomList.module.css";
 
@@ -124,6 +124,7 @@ export function RoomList() {
           <select id="f-mode" className={`${ui.input} ${styles.select}`} value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value={ALL}>전체</option>
             {MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
+            <option value="mystery">머더 미스터리</option>
           </select>
         </div>
         <div className={styles.inline}>
@@ -197,8 +198,9 @@ export function RoomList() {
                     )}
                     {r.name}
                   </th>
-                  <td>{MODE_LABEL[r.mode]}</td>
-                  <td>{themeLabel(r.theme)}</td>
+                  <td>{modeLabel(r.mode)}</td>
+                  {/* 머더 미스터리는 테마 대신 이야기 제목 */}
+                  <td>{r.kind === "mystery" && r.story ? r.story : themeLabel(r.theme)}</td>
                   <td className={styles.num}>
                     {r.players} / {r.capacity}
                     {(r.spectators ?? 0) > 0 && <span className={styles.spectators}>관전 {r.spectators}</span>}

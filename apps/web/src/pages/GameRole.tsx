@@ -1,31 +1,16 @@
 import { useState } from "react";
-import { CardCarousel, type CarouselItem } from "../components/CardCarousel";
-import { IdCard } from "../components/IdCard";
-import { getExp } from "../lib/exp";
-import { PersonaCard } from "../components/PersonaCard";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
 import { PageShell } from "../components/PageShell";
 import { SpectatorLeave } from "../components/SpectatorLeave";
 import ui from "../components/ui.module.css";
-import { userCode } from "../lib/auth";
 import { loadCharacter, saveCharacter, type Choice } from "../lib/characterChoice";
-import { getRecord } from "../lib/personaRecord";
 import { ROLE_DESC, ROLE_LABEL, formatTime } from "../lib/gameText";
-import { DEFAULT_TITLE, SAVE_FAILED_MESSAGE, type Character } from "../lib/profile";
 import { useProfile } from "../lib/ProfileContext";
 import { useRoom } from "../lib/RoomContext";
 import { useCountdown } from "../lib/useCountdown";
-import { CharacterDialog } from "./CharacterDialog";
+import { NONE, PersonaPicker } from "../components/PersonaPicker";
 import styles from "./GameRole.module.css";
-
-/** "none" = 페르소나 없이 내 프로필 그대로 (사용자 2026-10-19) */
-const NONE = "none";
-
-/** 가운데 프로필 기준으로 페르소나를 양옆에 번갈아 놓는다: 오른쪽 1·3·5번째, 왼쪽 2·4번째 */
-function sideBySide<T>(list: T[]): { left: T[]; right: T[] } {
-  return { left: list.filter((_, i) => i % 2 === 1).reverse(), right: list.filter((_, i) => i % 2 === 0) };
-}
 
 /** GAME_ROLE_01 직업 확인·페르소나 선택. 고른 페르소나는 이 브라우저에만 남고 서버로 가지 않는다. */
 export function GameRole() {
@@ -56,7 +41,7 @@ function SpectatorRole() {
 
 function PlayerRole() {
   const { state, actions } = useRoom();
-  const { profile, save } = useProfile();
+  const { profile } = useProfile();
   const view = state.view!;
   const code = state.code ?? "";
   const remaining = useCountdown(state.deadline, state.clockOffset);
@@ -67,31 +52,6 @@ function PlayerRole() {
     return saved && (saved === NONE || characters.some((c) => c.id === saved)) ? saved : NONE;
   });
   const [ready, setReady] = useState(false);
-  const [dialog, setDialog] = useState<{ open: boolean; character: Character | null }>({ open: false, character: null });
-  const [dialogFailed, setDialogFailed] = useState(false);
-
-  const code14 = userCode(profile);
-  const personaItem = (c: Character): CarouselItem => ({
-    key: c.id,
-    label: c.name,
-    card: (
-      <PersonaCard id={c.id} name={c.name} photo={c.photo} title={DEFAULT_TITLE} intro={c.intro} userCode={code14} record={getRecord(c.id)} flippable={false} />
-    ),
-  });
-  const profileItem: CarouselItem = {
-    key: NONE,
-    label: "내 프로필",
-    card: (
-      <IdCard
-        agent={profile ? { id: profile.id, name: profile.nickname, photo: profile.photo, title: DEFAULT_TITLE } : null}
-        code={code14}
-        exp={getExp()}
-      />
-    ),
-  };
-  const { left, right } = sideBySide(characters);
-  const items = [...left.map(personaItem), profileItem, ...right.map(personaItem)];
-  const picked = characters.find((c) => c.id === choice) ?? null;
 
   const role = view.you?.role;
   const teammates = (view.you?.teammates ?? []).map((id) => view.players.find((p) => p.id === id)?.name ?? id);
@@ -114,20 +74,6 @@ function PlayerRole() {
     setReady(false);
     actions.unready();
   };
-
-  const commit = (list: Character[]) => {
-    if (!profile) return;
-    if (!save({ nickname: profile.nickname, photo: profile.photo, characters: list })) {
-      setDialogFailed(true);
-      return;
-    }
-    setDialogFailed(false);
-    setDialog((d) => ({ ...d, open: false }));
-    if (choice !== NONE && !list.some((c) => c.id === choice)) pick(NONE);
-  };
-  const upsert = (c: Character) =>
-    commit(characters.some((x) => x.id === c.id) ? characters.map((x) => (x.id === c.id ? c : x)) : [...characters, c]);
-  const remove = (id: string) => commit(characters.filter((x) => x.id !== id));
 
   return (
     <PageShell
@@ -153,43 +99,7 @@ function PlayerRole() {
           )}
         </section>
 
-        <section aria-labelledby="char-title" className={styles.charSection}>
-          <div className={styles.charHead}>
-            <h2 id="char-title" className={styles.h2}>이번 판 페르소나 <span className={ui.hint}>(나만 보임)</span></h2>
-            <button
-              type="button"
-              className={ui.button}
-              disabled={ready}
-              onClick={() => {
-                setDialogFailed(false);
-                setDialog({ open: true, character: null });
-              }}
-            >
-              + 새 페르소나
-            </button>
-          </div>
-          {/* 가운데 = 내 프로필(기본), 양옆 = 페르소나 앞면. 넘겨서 가운데 온 카드로 정한다 (사용자 2026-10-19) */}
-          <CardCarousel label="페르소나" items={items} value={choice} onChange={(k) => pick(k)} disabled={ready} />
-          <div className={styles.pickRow}>
-            <span className={styles.pickName}>{picked ? picked.name : "내 프로필"}</span>
-            {/* 이름과 [수정] 사이 빨간 세로선 (사용자 2026-10-20) */}
-            {picked && <span className={styles.pickDivider} aria-hidden="true" />}
-            {picked && (
-              <button
-                type="button"
-                className={`${ui.button} ${ui.ghost}`}
-                aria-label={`${picked.name} 수정`}
-                disabled={ready}
-                onClick={() => {
-                  setDialogFailed(false);
-                  setDialog({ open: true, character: picked });
-                }}
-              >
-                수정
-              </button>
-            )}
-          </div>
-        </section>
+        <PersonaPicker note="(나만 보임)" choice={choice} onPick={pick} disabled={ready} />
 
         <div className={styles.readyRow}>
           <ErrorLine error={state.lastError} />
@@ -209,14 +119,6 @@ function PlayerRole() {
         </div>
       </div>
 
-      <CharacterDialog
-        open={dialog.open}
-        character={dialog.character}
-        onSave={upsert}
-        onDelete={remove}
-        onClose={() => setDialog((d) => ({ ...d, open: false }))}
-        error={dialogFailed ? SAVE_FAILED_MESSAGE : null}
-      />
     </PageShell>
   );
 }

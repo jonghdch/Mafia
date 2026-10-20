@@ -1,7 +1,8 @@
+import { apiBase } from "./net";
+
 /**
- * 머더 미스터리 이야기 목록 — 방 만들기 화면에 보이는 공개 정보만.
+ * 머더 미스터리 이야기 목록 — 방 만들기 화면에 보이는 공개 정보만. 서버 `/api/scenarios` 에서 받는다.
  * 진실(범인·비밀·단서)은 서버에만 둔다 (docs/features/murder-mystery/design.md).
- * 이야기는 사용자가 직접 쓴다. 아직 등록된 이야기가 없다.
  */
 export interface ScenarioCard {
   id: string;
@@ -14,12 +15,14 @@ export interface ScenarioCard {
   hard: boolean;
   /** 카드 그림. 없으면 기본 바탕 */
   image?: string;
+  /** 혼자 돌려 보는 테스트 이야기 (AI 자리 허용) */
+  test?: boolean;
 }
 
-const SCENARIOS: readonly ScenarioCard[] = [];
-
-export function listScenarios(): readonly ScenarioCard[] {
-  return SCENARIOS;
+export async function fetchScenarios(signal?: AbortSignal): Promise<ScenarioCard[]> {
+  const res = await fetch(`${apiBase()}/api/scenarios`, { signal });
+  if (!res.ok) throw new Error("scenarios");
+  return (await res.json()) as ScenarioCard[];
 }
 
 /** 테마별로 묶는다. 처음 나온 테마 순서를 지킨다 */

@@ -1,0 +1,146 @@
+import type { MapLocation } from "@mafia/engine";
+import styles from "./MansionMap.module.css";
+
+interface Props {
+  /** 이야기 파일의 지도 그림 id. 아는 그림이 없으면 무늬 없는 바탕에 단추만 */
+  image?: string;
+  locations: MapLocation[];
+  /** 이번 라운드에 내가 간 곳 */
+  selected: string | null;
+  /** 이동을 못 하는 때(이미 이동했거나 조사 단계가 아님) */
+  locked: boolean;
+  onPick?(locationId: string): void;
+}
+
+/**
+ * 머더 미스터리 지도. 그림은 장식이고, 장소는 이야기 파일의 x·y(%) 위치에 놓인 실제 버튼이다.
+ * 그림 안에는 글자를 넣지 않는다 — 장소 이름은 버튼이 단다 (MM_PLAY_01).
+ */
+export function MansionMap({ image, locations, selected, locked, onPick }: Props) {
+  return (
+    <div className={styles.map} role="group" aria-label="저택 지도">
+      {image === "test-mansion" ? <TestMansionPlan /> : <div className={styles.plain} aria-hidden="true" />}
+      {locations.map((l) => {
+        const mine = selected === l.id;
+        return (
+          <button
+            key={l.id}
+            type="button"
+            className={styles.pin}
+            style={{ left: `${l.x}%`, top: `${l.y}%` }}
+            aria-pressed={mine}
+            disabled={locked && !mine}
+            onClick={() => {
+              if (!locked) onPick?.(l.id);
+            }}
+          >
+            {l.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * 테스트 저택 평면도 (Claude 가 임의로 그림, 사용자 2026-10-20 "지도도 임의로 디자인해서").
+ * 1000×700 기준: 위층 없는 단층 — 서재·응접실·침실 / 주방·현관·창고 / 아래 정원.
+ */
+function TestMansionPlan() {
+  return (
+    <svg className={styles.plan} viewBox="0 0 1000 700" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="mm-floor" width="24" height="24" patternUnits="userSpaceOnUse">
+          <rect width="24" height="24" className={styles.floor} />
+          <path d="M0 12h24" className={styles.board} />
+        </pattern>
+        <pattern id="mm-tile" width="40" height="40" patternUnits="userSpaceOnUse">
+          <rect width="40" height="40" className={styles.tileA} />
+          <rect width="20" height="20" className={styles.tileB} />
+          <rect x="20" y="20" width="20" height="20" className={styles.tileB} />
+        </pattern>
+      </defs>
+
+      {/* 정원 */}
+      <rect x="0" y="0" width="1000" height="700" className={styles.grounds} />
+      <rect x="40" y="500" width="920" height="170" rx="18" className={styles.lawn} />
+      <path d="M500 460 V560 M500 640 V670" className={styles.path} />
+      <rect x="60" y="515" width="300" height="22" rx="11" className={styles.hedge} />
+      <rect x="640" y="515" width="300" height="22" rx="11" className={styles.hedge} />
+      <rect x="60" y="635" width="300" height="22" rx="11" className={styles.hedge} />
+      <rect x="640" y="635" width="300" height="22" rx="11" className={styles.hedge} />
+      {[150, 190, 230, 270].map((x) => (
+        <circle key={x} cx={x} cy="586" r="13" className={styles.rose} />
+      ))}
+      {[730, 770, 810, 850].map((x) => (
+        <circle key={x} cx={x} cy="586" r="13" className={styles.rose} />
+      ))}
+      <circle cx="500" cy="600" r="46" className={styles.fountain} />
+      <circle cx="500" cy="600" r="30" className={styles.water} />
+      <circle cx="500" cy="600" r="8" className={styles.fountain} />
+
+      {/* 바닥 */}
+      <rect x="40" y="40" width="920" height="420" fill="url(#mm-floor)" />
+      <rect x="340" y="300" width="320" height="160" fill="url(#mm-tile)" />
+      <rect x="40" y="240" width="300" height="220" fill="url(#mm-tile)" />
+
+      {/* 서재: 책장, 책상, 의자, 벽난로 */}
+      <rect x="60" y="56" width="250" height="18" className={styles.furniture} />
+      {[80, 110, 140, 170, 200, 230, 260, 290].map((x) => (
+        <path key={x} d={`M${x} 56 V74`} className={styles.detail} />
+      ))}
+      <rect x="120" y="120" width="120" height="56" rx="4" className={styles.furniture} />
+      <circle cx="180" cy="196" r="14" className={styles.furniture} />
+      <rect x="300" y="110" width="28" height="70" className={styles.hearth} />
+      <path d="M44 100 V170 M50 100 V170" className={styles.window} />
+
+      {/* 응접실: 벽난로, 깔개, 소파, 안락의자 */}
+      <rect x="455" y="44" width="90" height="22" className={styles.hearth} />
+      <ellipse cx="500" cy="170" rx="120" ry="66" className={styles.rug} />
+      <rect x="425" y="200" width="150" height="34" rx="10" className={styles.furniture} />
+      <rect x="380" y="120" width="40" height="40" rx="8" className={styles.furniture} />
+      <rect x="580" y="120" width="40" height="40" rx="8" className={styles.furniture} />
+      <circle cx="500" cy="150" r="20" className={styles.furniture} />
+
+      {/* 침실: 침대, 베개, 옷장, 협탁 */}
+      <rect x="770" y="66" width="130" height="100" rx="6" className={styles.furniture} />
+      <rect x="782" y="74" width="48" height="22" rx="6" className={styles.detailFill} />
+      <rect x="840" y="74" width="48" height="22" rx="6" className={styles.detailFill} />
+      <rect x="682" y="60" width="30" height="110" className={styles.furniture} />
+      <rect x="912" y="70" width="28" height="28" className={styles.furniture} />
+
+      {/* 주방: ㄱ자 조리대, 화구, 식탁 */}
+      <rect x="56" y="256" width="26" height="188" className={styles.furniture} />
+      <rect x="56" y="418" width="268" height="26" className={styles.furniture} />
+      <circle cx="69" cy="290" r="8" className={styles.detail} />
+      <circle cx="69" cy="320" r="8" className={styles.detail} />
+      <rect x="160" y="310" width="100" height="62" rx="4" className={styles.furniture} />
+
+      {/* 현관: 계단 */}
+      <rect x="580" y="320" width="64" height="120" className={styles.furniture} />
+      {[340, 360, 380, 400, 420].map((y) => (
+        <path key={y} d={`M580 ${y} H644`} className={styles.detail} />
+      ))}
+
+      {/* 창고: 상자, 술통 */}
+      <rect x="690" y="272" width="56" height="56" className={styles.crate} />
+      <rect x="752" y="272" width="56" height="56" className={styles.crate} />
+      <rect x="690" y="334" width="56" height="56" className={styles.crate} />
+      <circle cx="900" cy="300" r="24" className={styles.crate} />
+      <circle cx="900" cy="410" r="24" className={styles.crate} />
+
+      {/* 벽: 바깥벽 + 칸막이, 문틈은 바닥색으로 덮는다 */}
+      <rect x="40" y="40" width="920" height="420" className={styles.wall} />
+      <path d="M340 40 V460 M660 40 V460 M40 240 H340 M660 240 H960 M340 300 H660" className={styles.inner} />
+      <g className={styles.door}>
+        <rect x="334" y="150" width="12" height="44" />
+        <rect x="654" y="150" width="12" height="44" />
+        <rect x="334" y="368" width="12" height="44" />
+        <rect x="654" y="368" width="12" height="44" />
+        <rect x="474" y="294" width="52" height="12" />
+        <rect x="168" y="234" width="44" height="12" />
+        <rect x="474" y="454" width="52" height="12" />
+      </g>
+    </svg>
+  );
+}

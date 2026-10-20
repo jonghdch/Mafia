@@ -1,0 +1,27 @@
+.help {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  text-align: left;
+}
+.label {
+  margin-top: var(--space-2);
+  font-size: var(--text-micro);
+  color: var(--color-text-faint);
+}
+.cover {
+  color: var(--color-accent-hover);
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-small);
+}
+/* 대사는 말풍선처럼 따옴표 대신 왼쪽 선 */
+.lines li {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border-strong);
+}

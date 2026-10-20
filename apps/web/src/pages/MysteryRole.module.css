@@ -1,0 +1,107 @@
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  line-height: var(--leading-body);
+  color: var(--color-text-muted);
+}
+/* 배역 카드: 위는 가운데(GAME_ROLE_01 과 같은 틀), 비밀·목표·사건은 읽기 쉽게 왼쪽 정렬 */
+.roleCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.keywords {
+  font-size: var(--text-small);
+  color: var(--color-text-faint);
+}
+.facts {
+  width: 100%;
+  max-width: 520px;
+  margin-top: var(--space-3);
+  text-align: left;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-small);
+}
+.facts dt {
+  color: var(--color-text-faint);
+}
+.facts ul {
+  list-style: disc;
+  padding-left: var(--space-4);
+}
+.facts ol {
+  list-style: decimal;
+  padding-left: var(--space-4);
+}
+.culprit {
+  width: 100%;
+  max-width: 520px;
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-input);
+  text-align: left;
+}
+.culpritTitle {
+  font-weight: 700;
+  color: var(--color-accent-hover);
+}
+.culprit .facts {
+  margin-top: var(--space-2);
+}
+@media (max-width: 479px) {
+  .facts {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}
+
+.rules {
+  margin-top: var(--space-2);
+  color: var(--color-text);
+}
+.rules summary {
+  cursor: pointer;
+  font-size: var(--text-small);
+  font-weight: 600;
+  min-height: var(--target-size);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  list-style: none;
+}
+.rules summary::-webkit-details-marker {
+  display: none;
+}
+/* 펼침 화살표: 닫힘 › / 열림 ⌄ (사용자 2026-10-20) */
+.rules summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--duration-in) ease-out;
+  flex-shrink: 0;
+}
+.rules[open] summary::before {
+  transform: rotate(45deg);
+}
+.rules[open] summary {
+  margin-bottom: var(--space-2);
+}
+.rulesBox {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  padding: var(--space-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rules summary::before {
+    transition: none;
+  }
+}

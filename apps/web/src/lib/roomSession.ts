@@ -1,7 +1,8 @@
-import { DEFAULT_TIMES, type GameMode, type PlayerView } from "@mafia/engine";
+import { DEFAULT_TIMES, type GameMode, type MysteryView, type PlayerView } from "@mafia/engine";
 import { clearToken, saveToken, type RoomStatus, type Visibility } from "./net";
 import { clearCharacter } from "./characterChoice";
-import { addGameExp } from "./exp";
+import { addExp, addGameExp } from "./exp";
+import { mysteryNarrate } from "./mysteryNarration";
 import { recordGame } from "./personaRecord";
 import { bufferMessages, drainMessages } from "./earlyMessages";
 import { ROLE_LABEL } from "./gameText";
@@ -27,6 +28,9 @@ export interface Seat {
   photo: string;
   isAI: boolean;
   connected: boolean;
+  /** 머더 미스터리: 이번 판 페르소나 이름·사진 (모두에게 공개). 비면 닉네임 */
+  personaName?: string;
+  personaPhoto?: string;
 }
 /** 관전자: 닉네임만 안다 */
 export interface Spectator {
@@ -69,8 +73,18 @@ export interface RoomState {
   name: string;
   visibility: Visibility;
   mode: string;
+  /** 방 종류: 마피아 / 머더 미스터리 */
+  kind: "mafia" | "mystery";
+  /** 머더 미스터리: 이야기 제목·대결 방식·난이도 */
+  story: string;
+  match: string;
+  difficulty: string;
+  /** 머더 미스터리 머피아 옵션 */
+  murder: boolean;
   theme: string;
   capacity: number;
+  /** 시작할 수 있는 최소 인원 */
+  minPlayers: number;
   /** 방 설정: 밤·낮 길이(초). 서버가 안 주면 모드 기본값 */
   nightSec: number;
   daySec: number;
@@ -90,6 +104,8 @@ export interface RoomState {
   /** 내가 관전자인가. 자리가 없고 공개 view 만 받는다 */
   spectator: boolean;
   view: PlayerView | null;
+  /** 머더 미스터리 판의 내 보기 (마피아는 `view`) */
+  mystery: MysteryView | null;
   mafiaChat: PrivateLine[];
   deadChat: PrivateLine[];
   narration: Narration[];
@@ -108,8 +124,14 @@ const EMPTY: RoomState = {
   name: "",
   visibility: "public",
   mode: "classic",
+  kind: "mafia",
+  story: "",
+  match: "",
+  difficulty: "",
+  murder: false,
   theme: "",
   capacity: 0,
+  minPlayers: 5,
   nightSec: DEFAULT_TIMES.classic.nightSec,
   daySec: DEFAULT_TIMES.classic.daySec,
   status: "waiting",
@@ -125,6 +147,7 @@ const EMPTY: RoomState = {
   mySeatId: null,
   spectator: false,
   view: null,
+  mystery: null,
   mafiaChat: [],
   deadChat: [],
   narration: [],
@@ -159,6 +182,18 @@ export interface RoomActions {
   finalVote(approve: boolean): void;
   mafiaChat(text: string): void;
   deadChat(text: string): void;
+  /** 머더 미스터리 대본 읽기: 이번 판 페르소나(이름·사진만). null = 내 프로필 */
+  persona(p: { name: string; photo: string | null } | null): void;
+  /** 머더 미스터리: 조사 장소로 이동 (라운드마다 한 번) */
+  move(locationId: string): void;
+  /** 머더 미스터리 범인 쪽: 이동한 곳의 단서 하나 숨기기, null = 숨기지 않음 */
+  hide(clueId: string | null): void;
+  /** 머피아 범인 쪽: 이번 라운드에 살인 시도 (단서 숨기기 대신) */
+  kill(): void;
+  /** 머더 미스터리: 내 단서를 모두에게 공개 */
+  reveal(clueId: string): void;
+  /** 머더 미스터리: 범인 지목 (어려움이면 증거·수법도) */
+  accuse(targetId: string, answers?: { evidence: string; method: string }): void;
   leave(): Promise<void>;
 }
 
@@ -262,6 +297,12 @@ export class RoomSession {
       finalVote: (approve) => send("finalVote")({ approve }),
       mafiaChat: (text) => send("mafiaChat")({ text }),
       deadChat: (text) => send("deadChat")({ text }),
+      persona: (p) => send("persona")(p),
+      move: (locationId) => send("move")({ locationId }),
+      hide: (clueId) => send("hide")({ clueId }),
+      kill: () => send("kill")({}),
+      reveal: (clueId) => send("reveal")({ clueId }),
+      accuse: (targetId, answers) => send("accuse")({ targetId, ...answers }),
       leave: () => this.leave(),
     };
   }
@@ -334,6 +375,8 @@ export class RoomSession {
         return this.set({ spectator: false, mySeatId: (p as { seatId: string }).seatId });
       case "view":
         return this.onView(p as PlayerView);
+      case "mview":
+        return this.onMysteryView(p as MysteryView);
       case "error":
         return this.set({ lastError: { code: (p as { code: string }).code, n: ++this.errorN } });
       case "kicked":
@@ -370,11 +413,18 @@ export class RoomSession {
     }
     if (inLobby && this.state.view && this.state.code) clearCharacter(this.state.code);
     const mode: GameMode = s.mode === "basic" ? "basic" : "classic";
+    const kind = s.kind === "mystery" ? "mystery" : "mafia";
     this.set({
       synced: true,
       name: s.name ?? "",
       visibility: s.visibility ?? "public",
       mode,
+      kind,
+      story: s.story ?? "",
+      match: s.match ?? "",
+      difficulty: s.difficulty ?? "",
+      murder: s.murder === true,
+      minPlayers: s.minPlayers || 5,
       nightSec: s.nightSec || DEFAULT_TIMES[mode].nightSec,
       daySec: s.daySec || DEFAULT_TIMES[mode].daySec,
       theme: s.theme ?? "",
@@ -390,7 +440,7 @@ export class RoomSession {
       clockOffset,
       gameResult: s.gameResult ?? "",
       // 대기실로 돌아오면 지난 판의 개인 정보를 비운다
-      ...(inLobby ? { view: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),
+      ...(inLobby ? { view: null, mystery: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),
     });
   }
 
@@ -407,6 +457,23 @@ export class RoomSession {
       : this.state.narration;
     // 서버가 내 자리를 알려 주기 전이라도 view 에는 내 id 가 들어 있다
     this.set({ view: v, narration, mySeatId: this.state.mySeatId ?? v.viewerId });
+  }
+
+  private onMysteryView(v: MysteryView) {
+    // 끝나는 순간을 본 판만 내 EXP 에 더한다 (다시 들어와 본 끝난 판은 이미 셌거나 못 본 판)
+    const prev = this.state.mystery;
+    if (!this.state.spectator && prev && !prev.result && v.result && v.viewerId) {
+      const mine = v.result.scores.find((x) => x.id === v.viewerId);
+      if (mine) addExp(mine.exp);
+    }
+    // 진행 멘트는 사회자 줄로 대화 사이에 넣는다 (마피아 narration 과 같은 칸)
+    // 페르소나를 고른 사람은 페르소나 이름으로 부른다
+    const nameOf = (id: string) => this.state.seats.find((s) => s.id === id)?.personaName || v.players.find((p) => p.id === id)?.name || "누군가";
+    const lines = mysteryNarrate(prev, v, nameOf);
+    const narration = lines.length
+      ? [...this.state.narration, ...lines.map((text) => ({ id: ++this.narrationId, at: v.messages.length, text }))]
+      : this.state.narration;
+    this.set({ mystery: v, narration, mySeatId: this.state.mySeatId ?? v.viewerId });
   }
 
   async leave() {
