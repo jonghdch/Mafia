@@ -17,6 +17,7 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-body);
   line-height: var(--leading-body);
+  letter-spacing: 0.04em; /* 한글이 붙어 보여 벌림 (사용자 2026-10-21, 0.02 → 0.04em) */
   -webkit-font-smoothing: antialiased;
 }
 
@@ -43,6 +44,7 @@ input,
 select,
 textarea {
   font: inherit;
+  letter-spacing: inherit;
   color: inherit;
 }
 

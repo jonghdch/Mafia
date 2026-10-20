@@ -51,7 +51,7 @@
 .title {
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 /* 혼자 돌려 보는 테스트 이야기 표시: 카드 왼쪽 위 */
 .testTag {

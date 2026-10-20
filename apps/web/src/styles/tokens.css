@@ -60,7 +60,7 @@
   --text-small: 13px;
   --text-micro: 11px;
   --leading-body: 1.6;
-  --tracking-display: -0.02em;
+  --tracking-display: 0;
 
   --duration-hover: 120ms;
   --duration-in: 200ms;

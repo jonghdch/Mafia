@@ -65,7 +65,7 @@
   margin-bottom: var(--space-4);
   font-size: 18px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 @keyframes fade-in {
   from { opacity: 0; }

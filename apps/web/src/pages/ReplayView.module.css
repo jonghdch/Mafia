@@ -318,7 +318,7 @@
 .result {
   font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .result[data-result="mafia"] {
   color: oklch(0.5 0.19 25);
