@@ -1,7 +1,6 @@
 import { Lock } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { DataNotice } from "../components/DataNotice";
 import { Dialog } from "../components/Dialog";
 import { PageShell } from "../components/PageShell";
 import { Segmented } from "../components/Segmented";
@@ -243,7 +242,9 @@ function PasswordDialog({
   onSuccess: (r: RoomListing) => void;
 }) {
   return (
+    // 비밀번호 칸 하나라 좁은 창 (사용자 2026-10-21 "팝업카드 크기 줄여")
     <Dialog
+      narrow
       open={open}
       onClose={onClose}
       title={
@@ -258,18 +259,17 @@ function PasswordDialog({
   );
 }
 
-/** 비밀번호는 서버가 확인한다. 맞으면 이 자리에서 바로 방에 들어가므로 데이터 고지 확인도 여기서 받는다. */
+/** 비밀번호는 서버가 확인한다. 맞으면 이 자리에서 바로 방에 들어간다. 데이터 고지는 이 창에서 뺐다 (사용자 2026-10-21) */
 function PasswordForm({ room, onClose, onSuccess }: { room: RoomListing; onClose: () => void; onSuccess: (r: RoomListing) => void }) {
   const { profile } = useProfile();
   const { session } = useRoom();
   const [pw, setPw] = useState("");
-  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<NetErrorCode | null>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!profile || busy || !agreed) return;
+    if (!profile || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -284,7 +284,7 @@ function PasswordForm({ room, onClose, onSuccess }: { room: RoomListing; onClose
 
   return (
     <form onSubmit={submit} className={styles.pwForm} noValidate>
-      <div className={ui.field}>
+      <div className={`${ui.field} ${styles.pwField}`}>
         <label className={ui.label} htmlFor="join-pw">비밀번호</label>
         <input
           id="join-pw"
@@ -306,10 +306,10 @@ function PasswordForm({ room, onClose, onSuccess }: { room: RoomListing; onClose
           {error ? NET_ERROR_TEXT[error] : ""}
         </p>
       </div>
-      <DataNotice checked={agreed} onChange={setAgreed} />
+      {/* [입장] [취소] 가운데 (사용자 2026-10-21) */}
       <div className={styles.pwFooter}>
+        <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={busy || pw.length !== 4}>입장</button>
         <button type="button" className={ui.button} onClick={onClose}>취소</button>
-        <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={busy || !agreed || pw.length !== 4}>입장</button>
       </div>
     </form>
   );

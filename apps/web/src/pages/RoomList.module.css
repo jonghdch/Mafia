@@ -91,13 +91,19 @@ td[data-status="playing"] {
   flex-direction: column;
   gap: var(--space-3);
 }
+/* 비밀번호 칸·라벨·오류 가운데 (사용자 2026-10-21) */
+.pwField {
+  align-items: center;
+  text-align: center;
+}
 .pwInput {
   max-width: 140px;
   letter-spacing: 0.3em;
+  text-align: center;
 }
 .pwFooter {
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   gap: var(--space-2);
 }
 

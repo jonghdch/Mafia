@@ -12,6 +12,9 @@
 .panel.wide {
   max-width: 800px;
 }
+.panel.narrow {
+  max-width: 320px;
+}
 .overlay[data-state="closing"] {
   pointer-events: none;
   animation: fade-out var(--duration-out) ease-in forwards;

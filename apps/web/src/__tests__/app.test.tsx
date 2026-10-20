@@ -291,10 +291,14 @@ describe("room list", () => {
     renderApp("/rooms");
     await rows();
     await user.click(screen.getByRole("button", { name: "우리끼리 한 판 들어가기" }));
+    // 데이터 고지 없이 비밀번호만, 버튼은 [입장] [취소] 순서 (사용자 2026-10-21)
+    expect(screen.queryByText(/OpenAI로 전송/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("위 내용을 확인했습니다")).not.toBeInTheDocument();
+    const enter = screen.getByRole("button", { name: "입장" });
+    expect(enter.parentElement!.firstElementChild).toBe(enter);
     const input = screen.getByLabelText("비밀번호");
     await user.type(input, "9999");
-    await user.click(screen.getByLabelText("위 내용을 확인했습니다"));
-    await user.click(screen.getByRole("button", { name: "입장" }));
+    await user.click(enter);
     expect(await screen.findByText("비밀번호가 맞지 않아요")).toBeInTheDocument();
     expect(loc()).toBe("/rooms");
     await user.clear(input);
