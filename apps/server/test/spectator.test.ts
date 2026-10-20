@@ -114,7 +114,7 @@ describe('spectator in the lobby', () => {
     await waitFor(() => s.room.state.chat.length === 1);
 
     const types = [
-      'chat', 'setAiSeats', 'removeAi', 'setTimes', 'kick', 'start', 'backToLobby', 'getInviteToken',
+      'chat', 'setAiSeats', 'removeAi', 'aiPersona', 'setRoom', 'setTimes', 'kick', 'start', 'backToLobby', 'getInviteToken',
       'ready', 'unready', 'mafiaChat', 'deadChat', 'mafiaTarget', 'doctorProtect', 'policeInvestigate',
       'speak', 'suspect', 'castVote', 'finalVote',
     ];

@@ -29,6 +29,21 @@ async function makeRoom(over: Record<string, unknown> = {}) {
 const mviews = (c: TestClient) => c.of('mview') as MysteryView[];
 const last = (c: TestClient) => mviews(c).at(-1);
 
+describe('setRoom on a mystery room', () => {
+  it('capacity stays inside the story range and times cannot be set', async () => {
+    const { room, host } = await makeRoom();
+    host.send('setRoom', { capacity: 7 });
+    await waitFor(() => host.errors().includes('invalid_payload'));
+    host.send('setRoom', { nightSec: 60 });
+    await waitFor(() => host.errors().filter((c) => c === 'invalid_payload').length === 2);
+    host.send('setRoom', { mode: 'classic' });
+    await waitFor(() => host.errors().filter((c) => c === 'invalid_payload').length === 3);
+    host.send('setRoom', { capacity: 6, name: '큰 저택' });
+    await waitFor(() => room.state.capacity === 6);
+    expect(room.state.name).toBe('큰 저택');
+  });
+});
+
 describe('scenario files', () => {
   it('loads the test mansion and lists only public card info', () => {
     expect(getScenario('test-mansion')?.title).toBe('테스트 저택');

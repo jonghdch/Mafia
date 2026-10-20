@@ -1,3 +1,4 @@
+import { limits } from '../src/config.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ColyseusTestServer } from '@colyseus/testing/TestServer';
 import { bootServer, FAST, join, joinError, profile, setTimers, sleep, waitFor } from './helpers.js';
@@ -196,6 +197,167 @@ describe('lobby controls', () => {
     await waitFor(() => room.state.seats.length === 4);
     const left = (room.state.seats.toJSON() as any[]).filter((s) => s.isAI).map((s) => s.id);
     expect(left).toEqual([ais[0]!.id, ais[2]!.id]);
+  });
+
+  it('host dresses an AI seat in a persona (name·photo); null puts the AI back; only the host, only AI, only in the lobby', async () => {
+    // 사용자 2026-10-21 "클론에 페르소나를 입힌다는 설정이야. 방장만이 자신의 페르소나를 입힐 수 있어"
+    const { room, host } = await makeRoom({ capacity: 6 });
+    const guest = await join(ts, room.roomId, profile('손님'));
+    host.send('setAiSeats', 2);
+    await waitFor(() => room.state.seats.length === 4);
+    const [a, b] = (room.state.seats.toJSON() as any[]).filter((s) => s.isAI);
+    const base = a!.nickname;
+    expect(a!.aiName).toBe(base);
+    const photo = 'data:image/png;base64,AAAA';
+
+    guest.send('aiPersona', { seatId: a!.id, persona: { name: '검은 고양이', photo } });
+    await waitFor(() => guest.errors().includes('not_host'));
+    host.send('aiPersona', { seatId: host.seatId(), persona: { name: '검은 고양이', photo } });
+    await waitFor(() => host.errors().includes('not_ai'));
+    host.send('aiPersona', { seatId: a!.id, persona: { name: '', photo } });
+    await waitFor(() => host.errors().includes('invalid_payload'));
+    host.send('aiPersona', { seatId: a!.id, persona: { name: '손님', photo } });
+    await waitFor(() => host.errors().includes('name_taken'));
+
+    host.send('aiPersona', { seatId: a!.id, persona: { name: '검은 고양이', photo, intro: '비밀' } });
+    await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!.nickname === '검은 고양이');
+    let seat = (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!;
+    expect(seat).toMatchObject({ nickname: '검은 고양이', photo, isAI: true, aiName: base });
+    expect(JSON.stringify(seat)).not.toContain('비밀');
+    // 같은 이름을 다른 AI에 또 입히지 못한다
+    host.send('aiPersona', { seatId: b!.id, persona: { name: '검은 고양이', photo } });
+    await waitFor(() => host.errors().filter((c) => c === 'name_taken').length === 2);
+
+    host.send('aiPersona', { seatId: a!.id, persona: null });
+    await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!.nickname === base);
+    seat = (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!;
+    expect(seat.photo).toBe('');
+  });
+
+  it('a persona with a real-size photo (up to the 100KB limit) does not drop the connection (bug 2026-10-21)', async () => {
+    // 웹소켓 기본 한도 4KB 를 넘는 메시지는 연결을 끊었다: "연결이 끊겼어요" → 사람 없는 방이 사라짐
+    const { room, host } = await makeRoom({ capacity: 6 });
+    host.send('setAiSeats', 1);
+    await waitFor(() => room.state.seats.length === 2);
+    const ai = (room.state.seats.toJSON() as any[]).find((s) => s.isAI)!;
+    const head = 'data:image/png;base64,';
+    const photo = head + 'A'.repeat(limits.photoMaxBytes - head.length);
+    host.send('aiPersona', { seatId: ai.id, persona: { name: '검은 고양이', photo } });
+    await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === ai.id)!.nickname === '검은 고양이');
+    expect((room.state.seats.toJSON() as any[]).find((s) => s.id === ai.id)!.photo).toBe(photo);
+  });
+
+  it('an AI persona cannot change once the game has started', async () => {
+    const { room, host } = await makeRoom({ capacity: 5 });
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    const ai = (room.state.seats.toJSON() as any[]).find((s) => s.isAI)!;
+    host.send('start');
+    await waitFor(() => room.state.phase !== '');
+    host.send('aiPersona', { seatId: ai.id, persona: { name: '검은 고양이', photo: '' } });
+    await waitFor(() => host.errors().includes('game_started'));
+  });
+
+  describe('setRoom: the host edits room settings in the lobby (사용자 2026-10-21 "방 설정 전체", "방장만")', () => {
+    it('changes name, capacity and times; metadata follows', async () => {
+      const { room, host } = await makeRoom({ capacity: 6 });
+      host.send('setRoom', { name: '  새 이름  ', capacity: 8, nightSec: 60, daySec: 300 });
+      await waitFor(() => room.state.name === '새 이름');
+      expect(room.state.capacity).toBe(8);
+      expect(room.state.nightSec).toBe(60);
+      expect(room.state.daySec).toBe(300);
+      expect(room.metadata).toMatchObject({ name: '새 이름', capacity: 8 });
+    });
+
+    it('mafia rooms can switch between basic and classic', async () => {
+      const { room, host } = await makeRoom({ mode: 'basic' });
+      host.send('setRoom', { mode: 'classic', nightSec: 60, daySec: 300 });
+      await waitFor(() => room.state.mode === 'classic');
+      expect(room.metadata).toMatchObject({ mode: 'classic' });
+      host.send('setRoom', { mode: 'mystery' });
+      await waitFor(() => host.errors().includes('invalid_payload'));
+    });
+
+    it('the host sets the role mix; null goes back to the table; it must fit the room size and mode', async () => {
+      // 사용자 2026-10-21 "기본 값을 저렇게 제공하고 방장이 수정할 수 있게 해"
+      const { room, host } = await makeRoom({ mode: 'classic', capacity: 8 });
+      expect(room.state.customRoles).toBe(false);
+      host.send('setRoom', { roles: { mafia: 3, doctor: 1, police: 0 } });
+      await waitFor(() => room.state.customRoles === true);
+      expect([room.state.roleMafia, room.state.roleDoctor, room.state.rolePolice]).toEqual([3, 1, 0]);
+      for (const bad of [{ mafia: 4, doctor: 1, police: 1 }, { mafia: 2, doctor: 2, police: 0 }, { mafia: 0, doctor: 0, police: 0 }, 'x']) {
+        host.send('setRoom', { roles: bad });
+      }
+      await waitFor(() => host.errors().filter((c) => c === 'invalid_payload').length === 4);
+      // 인원을 줄여 안 맞으면 거절, 같이 보내면 된다
+      host.send('setRoom', { capacity: 5 });
+      await waitFor(() => host.errors().filter((c) => c === 'invalid_payload').length === 5);
+      host.send('setRoom', { capacity: 5, roles: null });
+      await waitFor(() => room.state.capacity === 5);
+      expect(room.state.customRoles).toBe(false);
+      // 방식을 바꾸면 직접 정한 구성은 기본으로
+      host.send('setRoom', { capacity: 8, roles: { mafia: 2, doctor: 1, police: 1 } });
+      await waitFor(() => room.state.customRoles === true && room.state.capacity === 8);
+      host.send('setRoom', { mode: 'basic' });
+      await waitFor(() => room.state.mode === 'basic');
+      expect(room.state.customRoles).toBe(false);
+    });
+
+    it('the game uses the custom mix; with fewer people the citizens shrink; a mix that no longer fits refuses to start', async () => {
+      const { room, host } = await makeRoom({ mode: 'basic', capacity: 8, roles: { mafia: 3, doctor: 0, police: 0 } });
+      expect(room.state.customRoles).toBe(true);
+      host.send('setAiSeats', 4);
+      await waitFor(() => room.state.seats.length === 5);
+      host.send('start');
+      await waitFor(() => host.errors().includes('roles_not_fit'));
+      host.send('setAiSeats', 6);
+      await waitFor(() => room.state.seats.length === 7);
+      host.send('start');
+      await waitFor(() => room.state.phase !== '');
+      const view = await waitFor(() => host.of('view').at(-1));
+      expect(view).toBeTruthy();
+    });
+
+    it('public → private needs a 4-digit password; the new password is what joiners need; back to public drops it', async () => {
+      const { room, host } = await makeRoom();
+      host.send('setRoom', { visibility: 'private' });
+      await waitFor(() => host.errors().includes('invalid_payload'));
+      expect(room.state.visibility).toBe('public');
+      host.send('setRoom', { visibility: 'private', password: '5678' });
+      await waitFor(() => room.state.visibility === 'private');
+      expect(await joinError(ts, room.roomId, { ...profile('손님'), password: '1234' })).toBe('wrong_password');
+      // 비공개인 채로 비밀번호 없이 저장하면 비밀번호는 그대로
+      host.send('setRoom', { name: '그대로' });
+      await waitFor(() => room.state.name === '그대로');
+      expect(await joinError(ts, room.roomId, { ...profile('손님'), password: '1234' })).toBe('wrong_password');
+      const ok = await join(ts, room.roomId, { ...profile('손님2'), password: '5678' });
+      await waitFor(() => room.state.seats.length === 2);
+      await ok.room.leave();
+      host.send('setRoom', { visibility: 'public' });
+      await waitFor(() => room.state.visibility === 'public');
+      await join(ts, room.roomId, profile('손님3'));
+    });
+
+    it('refuses non-hosts, bad values, a capacity below the people seated, and after the game started', async () => {
+      const { room, host } = await makeRoom({ capacity: 6 });
+      const guest = await join(ts, room.roomId, profile('손님'));
+      guest.send('setRoom', { name: '내 방' });
+      await waitFor(() => guest.errors().includes('not_host'));
+      for (const bad of [{ name: '' }, { name: 'x'.repeat(31) }, { capacity: 4 }, { capacity: 9 }, { capacity: 6.5 }, { visibility: 'secret' }, { nightSec: 1 }, {}, null]) {
+        host.send('setRoom', bad);
+      }
+      await waitFor(() => host.errors().filter((c) => c === 'invalid_payload').length === 9);
+      host.send('setAiSeats', 4);
+      await waitFor(() => room.state.seats.length === 6);
+      host.send('setRoom', { capacity: 5 });
+      await waitFor(() => host.errors().includes('capacity_too_small'));
+      expect(room.state.capacity).toBe(6);
+      expect(room.state.name).toBe('테스트 방');
+      host.send('start');
+      await waitFor(() => room.state.phase !== '');
+      host.send('setRoom', { name: '늦음' });
+      await waitFor(() => host.errors().includes('game_started'));
+    });
   });
 
   it('kicked player is told, removed and cannot rejoin (even with an invite)', async () => {

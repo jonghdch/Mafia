@@ -11,6 +11,8 @@ export const SeatSchema = schema(
     /** 머더 미스터리: 이번 판 페르소나 이름·사진 (모두에게 공개, 빈 문자열이면 닉네임) */
     personaName: t.string(),
     personaPhoto: t.string(),
+    /** AI 자리의 기본 이름. 방장이 페르소나를 입히면 nickname 만 바뀌고 이 값은 남는다 (사람은 빈 문자열) */
+    aiName: t.string(),
   },
   'Seat',
 );
@@ -56,6 +58,13 @@ export const MafiaState = schema(
     capacity: t.number(),
     /** 시작할 수 있는 최소 인원 (마피아 5, 머더 미스터리 = 이야기 최소 인원) */
     minPlayers: t.number(),
+    /** 정원으로 고를 수 있는 최대 (마피아 8, 머더 미스터리 = 이야기 최대 인원). 방 설정 수정 창이 쓴다 */
+    maxPlayers: t.number(),
+    /** 마피아 방 직업 구성: 방장이 정했으면 true 와 마피아·의사·경찰 수 (시민은 시작 인원에서 나머지). false 면 인원표 */
+    customRoles: t.boolean(),
+    roleMafia: t.number(),
+    roleDoctor: t.number(),
+    rolePolice: t.number(),
     /** 방 설정: 밤·낮 길이(초). 대기실에서만 바뀐다 */
     nightSec: t.number(),
     daySec: t.number(),

@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { Room, ServerError, type Client } from '@colyseus/core';
-import { DEFAULT_TIMES, MURDER_MIN_PLAYERS, isValidTimes, supportsHard, teamOf, type GameConfig, type GameMode, type Scenario } from '@mafia/engine';
+import { ConfigError, DEFAULT_TIMES, MURDER_MIN_PLAYERS, isValidTimes, rolesFit, supportsHard, teamOf, type GameConfig, type GameMode, type Scenario, type SpecialRoles } from '@mafia/engine';
 import { createMysteryBot, type MysteryBot } from '../ai/mysteryBot.js';
 import { MysterySession, type ClientMysteryAction } from '../game/MysterySession.js';
 import { getScenario } from '../mystery/scenarios.js';
@@ -85,8 +85,11 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const nightSec = o.nightSec === undefined ? DEFAULT_TIMES[mode ?? 'classic'].nightSec : o.nightSec;
     const daySec = o.daySec === undefined ? DEFAULT_TIMES[mode ?? 'classic'].daySec : o.daySec;
     if (!isValidTimes(nightSec, daySec)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
+    const roles = parseRoles(o.roles);
+    if (roles === undefined || (roles && !rolesFit(mode, roles, capacity))) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
     this.setPassword(visibility, o.password);
     const st = this.initState(name, visibility, capacity);
+    setRoles(st, roles);
     st.kind = 'mafia';
     st.mode = mode;
     st.theme = theme;
@@ -121,6 +124,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.scenarioId = scenario.id;
     st.story = scenario.title;
     st.minPlayers = min;
+    st.maxPlayers = scenario.players.max;
     st.murder = murder;
     st.match = match;
     st.difficulty = difficulty;
@@ -155,8 +159,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.match = '';
     st.difficulty = '';
     st.murder = false;
+    setRoles(st, null);
     st.capacity = capacity;
     st.minPlayers = limits.capacityMin;
+    st.maxPlayers = limits.capacityMax;
     st.nightSec = 0;
     st.daySec = 0;
     st.code = code;
@@ -214,7 +220,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.sessionToSeat.set(client.sessionId, seatId);
     this.clientBySeat.set(seatId, client);
     this.state.seats.push(
-      new SeatSchema({ id: seatId, nickname: profile.nickname, photo: profile.photo ?? '', isAI: false, connected: true, personaName: '', personaPhoto: '' }),
+      new SeatSchema({ id: seatId, nickname: profile.nickname, photo: profile.photo ?? '', isAI: false, connected: true, personaName: '', personaPhoto: '', aiName: '' }),
     );
     if (!this.state.hostId) this.state.hostId = seatId;
     this.state.serverNow = Date.now();
@@ -317,7 +323,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.onMember('chat', (client, msg) => this.onChat(client, msg));
     this.onMember('setAiSeats', (client, msg) => this.reply(client, this.setAiSeats(client, msg)));
     this.onMember('removeAi', (client, msg) => this.reply(client, this.removeAi(client, msg)));
+    this.onMember('aiPersona', (client, msg) => this.reply(client, this.setAiPersona(client, msg)));
     this.onMember('setTimes', (client, msg) => this.reply(client, this.setTimes(client, msg)));
+    this.onMember('setRoom', (client, msg) => this.reply(client, this.setRoom(client, msg)));
     this.onMember('kick', (client, msg) => this.reply(client, this.kick(client, msg)));
     this.onMember('start', (client) => this.reply(client, this.startGame(client)));
     this.onMember('persona', (client, msg) => this.reply(client, this.setPersona(client, msg)));
@@ -367,6 +375,27 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     return { ok: true };
   }
 
+  /**
+   * 대기실에서 방장이 AI 자리에 자기 페르소나의 이름·사진을 입힌다. null = 원래 AI 로 (사용자 2026-10-21
+   * "클론에 페르소나를 입힌다는 설정이야. 방장만이 자신의 페르소나를 입힐 수 있어"). 소개·성격은 받지 않는다.
+   */
+  private setAiPersona(client: Client, msg: unknown): Outcome {
+    const denied = this.requireHost(client);
+    if (denied) return denied;
+    if (this.session) return { ok: false, code: 'game_started' };
+    const o = (msg && typeof msg === 'object' ? msg : {}) as Record<string, unknown>;
+    const seat = this.state.seats.find((s) => s.id === o.seatId);
+    if (!seat || !seat.isAI) return { ok: false, code: 'not_ai' };
+    const persona = parsePersona(o.persona);
+    if (persona === undefined) return { ok: false, code: 'invalid_payload' };
+    const name = persona?.name ?? seat.aiName;
+    // 한 방에서 같은 이름이 둘이면 누가 누군지 모른다
+    if (this.state.seats.some((s) => s.id !== seat.id && s.nickname === name)) return { ok: false, code: 'name_taken' };
+    seat.nickname = name;
+    seat.photo = persona?.photo ?? '';
+    return { ok: true };
+  }
+
   private setAiSeats(client: Client, msg: unknown): Outcome {
     const denied = this.requireHost(client);
     if (denied) return denied;
@@ -389,10 +418,68 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       current--;
     }
     while (current < n) {
+      const name = this.pickAiName();
       this.state.seats.push(
-        new SeatSchema({ id: `ai${++this.aiCounter}`, nickname: this.pickAiName(), photo: '', isAI: true, connected: true, personaName: '', personaPhoto: '' }),
+        new SeatSchema({ id: `ai${++this.aiCounter}`, nickname: name, photo: '', isAI: true, connected: true, personaName: '', personaPhoto: '', aiName: name }),
       );
       current++;
+    }
+    this.refresh();
+    return { ok: true };
+  }
+
+  /**
+   * 대기실에서 방장이 방 설정을 고친다: 이름·공개 여부·비밀번호·정원·마피아 방식·밤낮 길이(방식·시간은 마피아만) (사용자 2026-10-21 "방 설정 전체", "방장만").
+   * 보낸 값만 바꾸고, 전부 검사한 뒤 한꺼번에 반영한다. 비공개인 채로 비밀번호를 안 보내면 그대로 둔다.
+   */
+  private setRoom(client: Client, msg: unknown): Outcome {
+    const denied = this.requireHost(client);
+    if (denied) return denied;
+    if (this.session) return { ok: false, code: 'game_started' };
+    if (!msg || typeof msg !== 'object') return { ok: false, code: 'invalid_payload' };
+    const o = msg as Record<string, unknown>;
+    const keys = ['name', 'visibility', 'password', 'mode', 'capacity', 'nightSec', 'daySec', 'roles'].filter((k) => o[k] !== undefined);
+    if (keys.length === 0) return { ok: false, code: 'invalid_payload' };
+    const st = this.state;
+
+    const name = o.name === undefined ? st.name : typeof o.name === 'string' ? o.name.trim() : '';
+    if ([...name].length < 1 || [...name].length > 30) return { ok: false, code: 'invalid_payload' };
+    const visibility = o.visibility === undefined ? st.visibility : o.visibility;
+    if (visibility !== 'public' && visibility !== 'private') return { ok: false, code: 'invalid_payload' };
+    let passwordHash = this.passwordHash;
+    if (visibility === 'public') passwordHash = null;
+    else if (o.password !== undefined || !passwordHash) {
+      if (!isValidPassword(o.password)) return { ok: false, code: 'invalid_payload' };
+      passwordHash = hashPassword(o.password);
+    }
+    const capacity = o.capacity === undefined ? st.capacity : o.capacity;
+    const [min, max] = [st.minPlayers, st.maxPlayers];
+    if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < min || capacity > max) return { ok: false, code: 'invalid_payload' };
+    if (capacity < this.totalSeats()) return { ok: false, code: 'capacity_too_small' };
+    if (this.scenario && (o.nightSec !== undefined || o.daySec !== undefined || o.mode !== undefined || o.roles !== undefined)) return { ok: false, code: 'invalid_payload' };
+    const mode = o.mode === undefined ? st.mode : o.mode;
+    if (!this.scenario && mode !== 'basic' && mode !== 'classic') return { ok: false, code: 'invalid_payload' };
+    const nightSec = o.nightSec === undefined ? st.nightSec : o.nightSec;
+    const daySec = o.daySec === undefined ? st.daySec : o.daySec;
+    if (!this.scenario && !isValidTimes(nightSec, daySec)) return { ok: false, code: 'invalid_payload' };
+    // 직업 구성: 보내면 그 값(null = 인원표), 안 보내면 지금 값. 방식을 바꾸면 직접 정한 구성은 인원표로 돌아간다
+    let roles: SpecialRoles | null = currentRoles(st);
+    if (o.roles !== undefined) {
+      const parsed = parseRoles(o.roles);
+      if (parsed === undefined) return { ok: false, code: 'invalid_payload' };
+      roles = parsed;
+    } else if (mode !== st.mode) roles = null;
+    if (!this.scenario && roles && !rolesFit(mode as GameMode, roles, capacity)) return { ok: false, code: 'invalid_payload' };
+
+    st.name = name;
+    st.visibility = visibility;
+    this.passwordHash = passwordHash;
+    st.capacity = capacity;
+    if (!this.scenario) {
+      setRoles(st, roles);
+      st.mode = mode as GameMode;
+      st.nightSec = nightSec as number;
+      st.daySec = daySec as number;
     }
     this.refresh();
     return { ok: true };
@@ -457,8 +544,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
     const bots = new Map<string, Bot>();
     const names = new Map<string, string>();
+    const roles = currentRoles(this.state);
     const config: GameConfig = {
       mode: this.state.mode as GameMode,
+      ...(roles ? { roles } : {}),
       seed: randomInt(0, 2 ** 32),
       players: this.state.seats.map((s) => {
         names.set(s.id, s.nickname);
@@ -488,7 +577,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
         names,
         { nightSec: this.state.nightSec, daySec: this.state.daySec },
       );
-    } catch {
+    } catch (e) {
+      // 직접 정한 직업 구성이 지금 모인 인원에 안 맞는다 (마피아가 나머지보다 적지 않음)
+      if (e instanceof ConfigError && e.code === 'invalid_roles') return { ok: false, code: 'roles_not_fit' };
       return { ok: false, code: 'invalid_config' };
     }
     this.refresh();
@@ -676,7 +767,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   private pickAiName(): string {
     const pool = AI_NAMES[this.state.theme] ?? AI_NAMES_FALLBACK;
-    const used = new Set(this.state.seats.map((s) => s.nickname));
+    // 페르소나를 입은 AI의 원래 이름도 쓰는 중으로 본다 (벗겼을 때 겹치지 않게)
+    const used = new Set(this.state.seats.toArray().flatMap((s) => [s.nickname, s.aiName]));
     const free = pool.filter((n) => !used.has(n));
     if (free.length > 0) return free[randomInt(free.length)]!;
     return `${pool[randomInt(pool.length)]!}${this.aiCounter}`;
@@ -774,4 +866,24 @@ function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg: unknow
         ...(o.method !== undefined ? { method: o.method as string } : {}),
       };
   }
+}
+
+/** 직업 구성 입력: null/없음 = 인원표, 숫자 셋 = 직접 정함, 그 밖은 undefined(잘못됨). 맞는지는 rolesFit 이 본다 */
+function parseRoles(raw: unknown): SpecialRoles | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'object') return undefined;
+  const o = raw as Record<string, unknown>;
+  const ok = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 8;
+  return ok(o.mafia) && ok(o.doctor) && ok(o.police) ? { mafia: o.mafia, doctor: o.doctor, police: o.police } : undefined;
+}
+
+function currentRoles(st: MafiaState): SpecialRoles | null {
+  return st.customRoles ? { mafia: st.roleMafia, doctor: st.roleDoctor, police: st.rolePolice } : null;
+}
+
+function setRoles(st: MafiaState, roles: SpecialRoles | null) {
+  st.customRoles = roles !== null;
+  st.roleMafia = roles?.mafia ?? 0;
+  st.roleDoctor = roles?.doctor ?? 0;
+  st.rolePolice = roles?.police ?? 0;
 }
