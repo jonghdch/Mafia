@@ -110,7 +110,7 @@ export function RoomJoin({ code }: { code: string }) {
     <PageShell title={`방 ${code} 에 입장`}>
       <form className={styles.form} onSubmit={submit} noValidate>
         <p className={styles.who}>
-          <strong>{profile.nickname}</strong> 님으로 입장합니다. 닉네임은 프로필에서 바꿀 수 있어요.
+          <strong>{profile.nickname}</strong> 님으로 입장합니다.
         </p>
         <section aria-labelledby="guide-title">
           <h2 id="guide-title" className={styles.guideTitle}>밤이 오기 전에 알아 둘 것</h2>
