@@ -35,6 +35,8 @@ export const limits = {
   nicknameMin: 2,
   nicknameMax: 10,
   photoMaxBytes: 100 * 1024,
+  /** 페르소나 이름 (웹 LIMITS.charNameMax 와 같게) */
+  personaNameMax: 12,
   chatMin: 1,
   chatMax: 200,
   lobbyChatKeep: 100,

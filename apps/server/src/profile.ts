@@ -25,6 +25,20 @@ export function parseProfile(raw: unknown): Profile | null {
   return { profileId, nickname, photo };
 }
 
+/**
+ * 머더 미스터리에서 모두에게 보여 줄 페르소나: 이름·사진만 (소개·성격은 받지 않는다, design.md "페르소나 공개").
+ * null = 내 프로필로 하기. 잘못된 값이면 undefined. 잘못된 사진은 빼고 받는다.
+ */
+export function parsePersona(raw: unknown): { name: string; photo: string } | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'object') return undefined;
+  const o = raw as Record<string, unknown>;
+  const name = typeof o.name === 'string' ? o.name.trim() : '';
+  if (name.length < 1 || [...name].length > limits.personaNameMax) return undefined;
+  const photo = typeof o.photo === 'string' && o.photo.length <= limits.photoMaxBytes && PHOTO_RE.test(o.photo) ? o.photo : '';
+  return { name, photo };
+}
+
 // A 4-digit pin has 10^4 values, so a slow KDF adds nothing (it can be brute-forced offline either
 // way) and only blocks the event loop.
 const digest = (salt: Buffer, password: string) => createHash('sha256').update(salt).update(password).digest();

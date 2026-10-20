@@ -49,6 +49,8 @@ export interface SessionHooks {
  * exist only in this class.
  */
 export class GameSession {
+  /** 보기를 보내는 메시지 이름 (머더 미스터리는 'mview') */
+  readonly viewChannel = 'view';
   private state: GameState;
   private stepKey = '';
   private phaseTimer: NodeJS.Timeout | undefined;

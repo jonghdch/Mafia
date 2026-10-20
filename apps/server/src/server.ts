@@ -3,6 +3,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import type express from 'express';
 import { MafiaRoom, ROOM_NAME } from './rooms/MafiaRoom.js';
 import type { RoomListing } from './protocol.js';
+import { scenarioCards } from './mystery/scenarios.js';
 import { getReplayStore, setReplayStore, type ReplayStore } from './replay/ReplayStore.js';
 
 async function listings() {
@@ -56,6 +57,11 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
     }
   });
 
+  // 머더 미스터리 이야기 카드 (공개 정보만)
+  app.get('/api/scenarios', (_req, res) => {
+    res.json(scenarioCards());
+  });
+
   app.get('/api/rooms', async (_req, res) => {
     const out: RoomListing[] = (await listings()).map((r) => {
       const m = r.metadata as RoomListing;
@@ -64,6 +70,8 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
         name: m.name,
         visibility: m.visibility,
         mode: m.mode,
+        kind: m.kind ?? 'mafia',
+        story: m.story ?? '',
         theme: m.theme,
         players: m.players,
         capacity: m.capacity,

@@ -35,6 +35,8 @@ describe('room creation and HTTP', () => {
       name: '비밀방',
       visibility: 'private',
       mode: 'basic',
+      kind: 'mafia',
+      story: '',
       theme: 'fog-village',
       players: 1,
       capacity: 6,
@@ -64,7 +66,8 @@ describe('room creation and HTTP', () => {
     const { room, host } = await makeRoom({ visibility: 'private', password: '4321' });
     await waitFor(() => host.room.state.hostId);
     expect(host.room.state.hostId).toBe(host.seatId());
-    expect(JSON.stringify(host.room.state.toJSON())).not.toMatch(/4321|password/i);
+    // serverNow 같은 숫자에 우연히 4321 이 들어갈 수 있어 따옴표로 감싼 값만 본다
+    expect(JSON.stringify(host.room.state.toJSON())).not.toMatch(/"4321"|password/i);
     expect(room.state.status).toBe('waiting');
   });
 });

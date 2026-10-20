@@ -61,7 +61,8 @@ describe('full game with 3 humans + 2 AI', () => {
       // synced state: no role information at any point
       // gameResult may legitimately be "mafia" (the public winner), so leave it out of the scan
       const { gameResult: _winner, ...synced } = c.room.state.toJSON() as Record<string, unknown>;
-      expect(JSON.stringify(synced)).not.toMatch(/"role"|mafia"|doctor|police/);
+      // 방 종류 칸(kind: "mafia")은 직업이 아니다
+      expect(JSON.stringify({ ...synced, kind: undefined })).not.toMatch(/"role"|mafia"|doctor|police/);
     }
     // the same seat's role is stable and matches what the final view reveals
     for (const c of clients) {

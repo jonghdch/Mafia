@@ -1,13 +1,17 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { Room, ServerError, type Client } from '@colyseus/core';
-import { DEFAULT_TIMES, isValidTimes, teamOf, type GameConfig, type GameMode } from '@mafia/engine';
+import { DEFAULT_TIMES, MURDER_MIN_PLAYERS, isValidTimes, supportsHard, teamOf, type GameConfig, type GameMode, type Scenario } from '@mafia/engine';
+import { createMysteryBot, type MysteryBot } from '../ai/mysteryBot.js';
+import { MysterySession, type ClientMysteryAction } from '../game/MysterySession.js';
+import { getScenario } from '../mystery/scenarios.js';
 import { createStubBot, type Bot } from '../ai/stubBot.js';
 import { AI_NAMES, AI_NAMES_FALLBACK, DEFAULT_THEME, limits, timers } from '../config.js';
 import { GameSession, type ClientGameAction, type Outcome } from '../game/GameSession.js';
-import { cleanText, hashPassword, isValidPassword, parseProfile, verifyPassword, type Profile } from '../profile.js';
+import { cleanText, hashPassword, parsePersona, isValidPassword, parseProfile, verifyPassword, type Profile } from '../profile.js';
 import {
   AUTH_ERROR_NUMBER,
   GAME_MESSAGES,
+  MYSTERY_MESSAGES,
   type AuthErrorCode,
   type ErrorMessage,
   type RoomListing,
@@ -57,7 +61,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private joinCounter = 0;
   private spectatorCounter = 0;
   private aiCounter = 0;
-  private session: GameSession | undefined;
+  private session: GameSession | MysterySession | undefined;
+  /** 머더 미스터리 방의 이야기. 마피아 방이면 null */
+  private scenario: Scenario | null = null;
   /** 이번 판의 사건 일지 번호. 저장에 실패했거나 아직 안 끝났으면 null */
   private replayId: number | null = null;
 
@@ -65,25 +71,72 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const o = (options ?? {}) as Record<string, unknown>;
     const name = typeof o.name === 'string' ? o.name.trim() : '';
     const visibility: Visibility | null = o.visibility === 'private' ? 'private' : o.visibility === 'public' ? 'public' : null;
-    const mode: GameMode | null = o.mode === 'basic' ? 'basic' : o.mode === 'classic' ? 'classic' : null;
     const capacity = o.capacity;
+    if ([...name].length < 1 || [...name].length > 30 || !visibility || typeof capacity !== 'number' || !Number.isInteger(capacity)) {
+      throw new ServerError(INVALID_OPTIONS, 'invalid_options');
+    }
+    if (o.kind === 'mystery') return this.createMystery(o, name, visibility, capacity);
+    const mode: GameMode | null = o.mode === 'basic' ? 'basic' : o.mode === 'classic' ? 'classic' : null;
     const theme = typeof o.theme === 'string' && o.theme.length > 0 && o.theme.length <= 40 ? o.theme : DEFAULT_THEME;
-    if (
-      [...name].length < 1 || [...name].length > 30 || !visibility || !mode ||
-      typeof capacity !== 'number' || !Number.isInteger(capacity) ||
-      capacity < limits.capacityMin || capacity > limits.capacityMax
-    ) {
+    if (!mode || capacity < limits.capacityMin || capacity > limits.capacityMax) {
       throw new ServerError(INVALID_OPTIONS, 'invalid_options');
     }
     // 밤·낮 길이: 없으면 모드 기본값, 있으면 허용 범위여야 한다
     const nightSec = o.nightSec === undefined ? DEFAULT_TIMES[mode ?? 'classic'].nightSec : o.nightSec;
     const daySec = o.daySec === undefined ? DEFAULT_TIMES[mode ?? 'classic'].daySec : o.daySec;
     if (!isValidTimes(nightSec, daySec)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
-    if (visibility === 'private') {
-      if (!isValidPassword(o.password)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
-      this.passwordHash = hashPassword(o.password);
-    }
+    this.setPassword(visibility, o.password);
+    const st = this.initState(name, visibility, capacity);
+    st.kind = 'mafia';
+    st.mode = mode;
+    st.theme = theme;
+    st.nightSec = nightSec as number;
+    st.daySec = daySec as number;
+    this.setState(st);
+    this.syncMeta();
+    this.registerMessages();
+  }
 
+  /** 머더 미스터리 방: 이야기·대결 방식·난이도. 정원은 이야기 인원 범위 안 */
+  private createMystery(o: Record<string, unknown>, name: string, visibility: Visibility, capacity: number) {
+    const scenario = getScenario(o.scenarioId);
+    const match = o.match === 'team' || o.match === 'solo' ? o.match : null;
+    const difficulty = o.difficulty === 'normal' || o.difficulty === 'hard' ? o.difficulty : null;
+    // 머피아를 켜면 6명부터 (사용자 2026-10-20)
+    const murder = o.murder === true;
+    const min = scenario ? Math.max(scenario.players.min, murder ? MURDER_MIN_PLAYERS : 0) : 0;
+    if (
+      !scenario || !match || !difficulty || (difficulty === 'hard' && !supportsHard(scenario)) ||
+      (o.murder !== undefined && typeof o.murder !== 'boolean') ||
+      capacity < min || capacity > scenario.players.max
+    ) {
+      throw new ServerError(INVALID_OPTIONS, 'invalid_options');
+    }
+    this.scenario = scenario;
+    this.setPassword(visibility, o.password);
+    const st = this.initState(name, visibility, capacity);
+    st.kind = 'mystery';
+    st.mode = 'mystery';
+    st.theme = scenario.theme.id;
+    st.scenarioId = scenario.id;
+    st.story = scenario.title;
+    st.minPlayers = min;
+    st.murder = murder;
+    st.match = match;
+    st.difficulty = difficulty;
+    this.setState(st);
+    this.syncMeta();
+    this.registerMessages();
+  }
+
+  private setPassword(visibility: Visibility, password: unknown) {
+    if (visibility !== 'private') return;
+    if (!isValidPassword(password)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
+    this.passwordHash = hashPassword(password);
+  }
+
+  /** 두 종류 방에 공통인 첫 상태 (방 코드 포함) */
+  private initState(name: string, visibility: Visibility, capacity: number): MafiaState {
     let code: string;
     do {
       code = Array.from({ length: 4 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
@@ -94,11 +147,18 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const st = new MafiaState();
     st.name = name;
     st.visibility = visibility;
-    st.mode = mode;
-    st.theme = theme;
+    st.kind = 'mafia';
+    st.mode = '';
+    st.theme = '';
+    st.scenarioId = '';
+    st.story = '';
+    st.match = '';
+    st.difficulty = '';
+    st.murder = false;
     st.capacity = capacity;
-    st.nightSec = nightSec as number;
-    st.daySec = daySec as number;
+    st.minPlayers = limits.capacityMin;
+    st.nightSec = 0;
+    st.daySec = 0;
     st.code = code;
     st.status = 'waiting';
     st.hostId = '';
@@ -107,10 +167,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.deadline = 0;
     st.serverNow = Date.now();
     st.gameResult = '';
-    this.setState(st);
-    this.syncMeta();
-
-    this.registerMessages();
+    return st;
   }
 
   onDispose() {
@@ -157,7 +214,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.sessionToSeat.set(client.sessionId, seatId);
     this.clientBySeat.set(seatId, client);
     this.state.seats.push(
-      new SeatSchema({ id: seatId, nickname: profile.nickname, photo: profile.photo ?? '', isAI: false, connected: true }),
+      new SeatSchema({ id: seatId, nickname: profile.nickname, photo: profile.photo ?? '', isAI: false, connected: true, personaName: '', personaPhoto: '' }),
     );
     if (!this.state.hostId) this.state.hostId = seatId;
     this.state.serverNow = Date.now();
@@ -198,7 +255,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       this.clientBySpectator.set(specId, client);
       this.state.serverNow = Date.now();
       client.send('you', { spectator: true });
-      if (this.session) client.send('view', this.session.publicView());
+      if (this.session) client.send(this.session.viewChannel, this.session.publicView());
       return;
     }
     const seatId = this.sessionToSeat.get(client.sessionId);
@@ -211,8 +268,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.fixHost();
     client.send('you', { seatId });
     if (this.session) {
-      client.send('view', this.session.view(seatId));
-      client.send('privateChats', this.session.chatsFor(seatId));
+      client.send(this.session.viewChannel, this.session.view(seatId));
+      if (this.session instanceof GameSession) client.send('privateChats', this.session.chatsFor(seatId));
       if (this.replayId !== null) client.send('replay', { id: this.replayId });
     }
   }
@@ -263,6 +320,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.onMember('setTimes', (client, msg) => this.reply(client, this.setTimes(client, msg)));
     this.onMember('kick', (client, msg) => this.reply(client, this.kick(client, msg)));
     this.onMember('start', (client) => this.reply(client, this.startGame(client)));
+    this.onMember('persona', (client, msg) => this.reply(client, this.setPersona(client, msg)));
     this.onMember('backToLobby', (client) => this.reply(client, this.backToLobby(client)));
     this.onMember('getInviteToken', (client) => {
       if (!this.sessionToSeat.has(client.sessionId)) return this.sendError(client, 'not_member');
@@ -275,6 +333,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       this.reply(client, this.withSeat(client, (s, id) => s.deadSay(id, (msg as { text?: unknown } | undefined)?.text))));
     for (const type of GAME_MESSAGES) {
       this.onMember(type, (client, msg) => this.onGameMessage(client, type, msg));
+    }
+    for (const type of MYSTERY_MESSAGES) {
+      this.onMember(type, (client, msg) => this.onMysteryMessage(client, type, msg));
     }
     // Anything else (endChat, resolveNight, resolveVote, resolveFinalVote, startDay, timeout, ...) is refused.
     this.onMessage('*', (client) => this.sendError(client, 'unknown_message'));
@@ -310,6 +371,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const denied = this.requireHost(client);
     if (denied) return denied;
     if (this.session) return { ok: false, code: 'game_started' };
+    // 머더 미스터리는 사람만. 테스트 이야기만 혼자 돌려 볼 수 있게 AI 를 허용한다 (사용자 2026-10-20)
+    if (this.scenario && !this.scenario.test) return { ok: false, code: 'ai_not_allowed' };
     const n = typeof msg === 'number' ? msg : (msg as { count?: unknown } | undefined)?.count;
     const humans = this.humans.size;
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || humans + n > this.state.capacity) {
@@ -327,7 +390,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     }
     while (current < n) {
       this.state.seats.push(
-        new SeatSchema({ id: `ai${++this.aiCounter}`, nickname: this.pickAiName(), photo: '', isAI: true, connected: true }),
+        new SeatSchema({ id: `ai${++this.aiCounter}`, nickname: this.pickAiName(), photo: '', isAI: true, connected: true, personaName: '', personaPhoto: '' }),
       );
       current++;
     }
@@ -340,6 +403,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const denied = this.requireHost(client);
     if (denied) return denied;
     if (this.session) return { ok: false, code: 'game_started' };
+    if (this.scenario) return { ok: false, code: 'wrong_mode' };
     const o = (msg && typeof msg === 'object' ? msg : {}) as Record<string, unknown>;
     const nightSec = o.nightSec === undefined ? this.state.nightSec : o.nightSec;
     const daySec = o.daySec === undefined ? this.state.daySec : o.daySec;
@@ -387,7 +451,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (denied) return denied;
     if (this.session) return { ok: false, code: 'game_started' };
     const total = this.totalSeats();
-    if (total < limits.capacityMin || total > this.state.capacity) return { ok: false, code: 'not_enough_players' };
+    const min = this.state.minPlayers;
+    if (total < min || total > this.state.capacity) return { ok: false, code: 'not_enough_players' };
+    if (this.scenario) return this.startMystery(this.scenario);
 
     const bots = new Map<string, Bot>();
     const names = new Map<string, string>();
@@ -430,6 +496,53 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     return { ok: true };
   }
 
+  /** 머더 미스터리 대본 읽기 단계에서만: 내 자리의 페르소나 (사용자 2026-10-20 "페르소나 결정할 수 있게") */
+  private setPersona(client: Client, msg: unknown): Outcome {
+    const seat = this.seatOf(client);
+    if (!seat || !this.session) return { ok: false, code: 'not_in_game' };
+    if (!(this.session instanceof MysterySession)) return { ok: false, code: 'wrong_mode' }; // 마피아 페르소나는 나만 본다
+    if (this.session.snapshot.phase !== 'reading') return { ok: false, code: 'wrong_phase' };
+    const persona = parsePersona(msg);
+    if (persona === undefined) return { ok: false, code: 'invalid_payload' };
+    seat.personaName = persona?.name ?? '';
+    seat.personaPhoto = persona?.photo ?? '';
+    return { ok: true };
+  }
+
+  private startMystery(scenario: Scenario): Outcome {
+    const bots = new Map<string, MysteryBot>();
+    for (const s of this.state.seats) if (s.isAI) bots.set(s.id, createMysteryBot());
+    try {
+      this.session = new MysterySession(
+        {
+          scenario,
+          players: this.state.seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI })),
+          seed: randomInt(0, 2 ** 32),
+          match: this.state.match === 'solo' ? 'solo' : 'team',
+          difficulty: this.state.difficulty === 'hard' ? 'hard' : 'normal',
+          murder: this.state.murder,
+        },
+        {
+          publish: () => this.publishViews(),
+          progress: (p) => {
+            this.state.phase = p.phase;
+            this.state.day = p.day;
+            this.state.deadline = p.deadline;
+            this.state.serverNow = p.serverNow;
+            this.state.gameResult = p.result;
+          },
+        },
+        timers,
+        bots,
+      );
+    } catch {
+      return { ok: false, code: 'invalid_config' };
+    }
+    this.refresh();
+    this.session.start();
+    return { ok: true };
+  }
+
   private backToLobby(client: Client): Outcome {
     const denied = this.requireHost(client);
     if (denied) return denied;
@@ -449,6 +562,11 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.state.day = 0;
     this.state.deadline = 0;
     this.state.gameResult = '';
+    // 페르소나는 판마다 다시 고른다
+    for (const seat of this.state.seats) {
+      seat.personaName = '';
+      seat.personaPhoto = '';
+    }
     this.fixHost();
     this.refresh();
     return { ok: true };
@@ -457,7 +575,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   /** 끝난 판을 사건 일지에 저장하고 접속 중인 사람에게 번호를 알린다. 실패해도 방은 계속 돈다. */
   private saveReplay() {
     const session = this.session;
-    if (!session) return;
+    if (!(session instanceof GameSession)) return;
     try {
       const data = session.replayData();
       const result = session.snapshot.result;
@@ -487,16 +605,38 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   private onGameMessage(client: Client, type: (typeof GAME_MESSAGES)[number], msg: unknown) {
+    if (this.session instanceof MysterySession) {
+      // 머더 미스터리에서 같이 쓰는 것은 준비·대화뿐
+      if (type !== 'ready' && type !== 'unready' && type !== 'speak') return this.sendError(client, 'wrong_mode');
+      const a = parseGameAction(type, msg);
+      if (!a || (a.type !== 'ready' && a.type !== 'unready' && a.type !== 'speak')) return this.sendError(client, 'invalid_payload');
+      return this.reply(client, this.withMystery(client, (s, id) => s.act(id, a)));
+    }
     const action = parseGameAction(type, msg);
     if (!action) return this.sendError(client, 'invalid_payload');
     this.reply(client, this.withSeat(client, (s, id) => s.act(id, action)));
   }
 
+  private onMysteryMessage(client: Client, type: (typeof MYSTERY_MESSAGES)[number], msg: unknown) {
+    if (this.session instanceof GameSession) return this.sendError(client, 'wrong_mode');
+    const action = parseMysteryAction(type, msg);
+    if (!action) return this.sendError(client, 'invalid_payload');
+    this.reply(client, this.withMystery(client, (s, id) => s.act(id, action)));
+  }
+
   // ---- helpers ----
+
+  private withMystery(client: Client, fn: (s: MysterySession, seatId: string) => Outcome): Outcome {
+    const seatId = this.sessionToSeat.get(client.sessionId);
+    if (!seatId || !this.session) return { ok: false, code: 'not_in_game' };
+    if (!(this.session instanceof MysterySession)) return { ok: false, code: 'wrong_mode' };
+    return fn(this.session, seatId);
+  }
 
   private withSeat(client: Client, fn: (s: GameSession, seatId: string) => Outcome): Outcome {
     const seatId = this.sessionToSeat.get(client.sessionId);
     if (!seatId || !this.session) return { ok: false, code: 'not_in_game' };
+    if (!(this.session instanceof GameSession)) return { ok: false, code: 'wrong_mode' };
     return fn(this.session, seatId);
   }
 
@@ -555,11 +695,13 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   private publishViews() {
-    if (!this.session) return;
-    for (const [seatId, client] of this.clientBySeat) client.send('view', this.session.view(seatId));
+    const session = this.session;
+    if (!session) return;
+    const ch = session.viewChannel;
+    for (const [seatId, client] of this.clientBySeat) client.send(ch, session.view(seatId));
     if (this.clientBySpectator.size === 0) return;
-    const pub = this.session.publicView(); // 관전자 모두 같은 공개 view
-    for (const client of this.clientBySpectator.values()) client.send('view', pub);
+    const pub = session.publicView(); // 관전자 모두 같은 공개 view
+    for (const client of this.clientBySpectator.values()) client.send(ch, pub);
   }
 
   private refresh() {
@@ -575,7 +717,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       code: s.code,
       name: s.name,
       visibility: s.visibility as Visibility,
-      mode: s.mode as GameMode,
+      mode: s.mode as RoomListing['mode'],
+      kind: s.kind === 'mystery' ? 'mystery' : 'mafia',
+      story: s.story,
       theme: s.theme,
       players: s.seats.length,
       capacity: s.capacity,
@@ -604,5 +748,30 @@ function parseGameAction(type: (typeof GAME_MESSAGES)[number], msg: unknown): Cl
       return typeof o.targetId === 'string' ? { type, targetId: o.targetId } : null;
     case 'finalVote':
       return typeof o.approve === 'boolean' ? { type, approve: o.approve } : null;
+  }
+}
+
+function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg: unknown): ClientMysteryAction | null {
+  const o = (msg && typeof msg === 'object' ? msg : {}) as Record<string, unknown>;
+  const str = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 200;
+  switch (type) {
+    case 'move':
+      return str(o.locationId) ? { type, locationId: o.locationId as string } : null;
+    case 'hide':
+      if (o.clueId === null || o.clueId === undefined) return { type, clueId: null };
+      return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
+    case 'kill':
+      return { type };
+    case 'reveal':
+      return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
+    case 'accuse':
+      if (!str(o.targetId)) return null;
+      if ((o.evidence !== undefined && !str(o.evidence)) || (o.method !== undefined && !str(o.method))) return null;
+      return {
+        type,
+        targetId: o.targetId as string,
+        ...(o.evidence !== undefined ? { evidence: o.evidence as string } : {}),
+        ...(o.method !== undefined ? { method: o.method as string } : {}),
+      };
   }
 }

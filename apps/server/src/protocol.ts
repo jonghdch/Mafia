@@ -14,7 +14,10 @@ export interface RoomListing {
   code: string;
   name: string;
   visibility: Visibility;
-  mode: 'basic' | 'classic';
+  mode: 'basic' | 'classic' | 'mystery';
+  kind: 'mafia' | 'mystery';
+  /** 머더 미스터리 이야기 제목 (마피아는 빈 문자열) */
+  story: string;
   theme: string;
   players: number;
   capacity: number;
@@ -35,6 +38,9 @@ export const GAME_MESSAGES = [
   'castVote',
   'finalVote',
 ] as const;
+
+/** 머더 미스터리에서만 쓰는 요청. ready·unready·speak 는 GAME_MESSAGES 를 같이 쓴다 */
+export const MYSTERY_MESSAGES = ['move', 'hide', 'kill', 'reveal', 'accuse'] as const;
 
 export interface ErrorMessage {
   type: 'error';
