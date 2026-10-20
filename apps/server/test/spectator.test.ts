@@ -64,13 +64,13 @@ describe('spectator join', () => {
     expect(room.state.spectators.length).toBe(0);
   });
 
-  it('caps spectators at 10 (spectators_full)', async () => {
+  it('caps spectators at 2 (spectators_full)', async () => {
     const { room } = await makeRoom();
-    expect(limits.spectatorMax).toBe(10);
-    for (let i = 0; i < 10; i++) await spectate(ts, room.roomId, `구경${i}`);
-    expect(room.state.spectators.length).toBe(10);
+    expect(limits.spectatorMax).toBe(2);
+    for (let i = 0; i < 2; i++) await spectate(ts, room.roomId, `구경${i}`);
+    expect(room.state.spectators.length).toBe(2);
     expect(await joinError(ts, room.roomId, { ...profile('열한번째'), spectate: true })).toBe('spectators_full');
-    expect(room.state.spectators.length).toBe(10);
+    expect(room.state.spectators.length).toBe(2);
   });
 
   it('private rooms need the password or invite for spectators too', async () => {
@@ -105,7 +105,7 @@ describe('spectator join', () => {
 });
 
 describe('spectator in the lobby', () => {
-  it('every lobby, chat and game message is refused with `spectator`', async () => {
+  it('every lobby and game message except lobby chat is refused with `spectator`', async () => {
     const { room, host } = await makeRoom();
     host.send('chat', { text: '안녕' });
     await waitFor(() => room.state.chat.length === 1);
@@ -114,7 +114,7 @@ describe('spectator in the lobby', () => {
     await waitFor(() => s.room.state.chat.length === 1);
 
     const types = [
-      'chat', 'setAiSeats', 'removeAi', 'aiPersona', 'setRoom', 'setTimes', 'kick', 'start', 'backToLobby', 'getInviteToken',
+      'setAiSeats', 'removeAi', 'aiPersona', 'setRoom', 'setTimes', 'kick', 'start', 'backToLobby', 'getInviteToken',
       'ready', 'unready', 'mafiaChat', 'deadChat', 'mafiaTarget', 'doctorProtect', 'policeInvestigate',
       'speak', 'suspect', 'castVote', 'finalVote',
     ];
@@ -126,6 +126,19 @@ describe('spectator in the lobby', () => {
     expect(room.state.seats.length).toBe(1);
     expect(s.of('inviteToken')).toHaveLength(0);
     expect(room.state.status).toBe('waiting');
+  });
+
+  // 대기실 채팅은 관전자도 (사용자 2026-10-21)
+  it('a spectator chats in the lobby under their nickname, with the same rate limit', async () => {
+    const { room } = await makeRoom();
+    const s = await spectate(ts, room.roomId, '구경꾼');
+    s.send('chat', { text: '구경 왔어요' });
+    await waitFor(() => room.state.chat.length === 1);
+    expect(room.state.chat.toJSON()[0]).toMatchObject({ nickname: '구경꾼', text: '구경 왔어요' });
+    expect(room.state.chat.toJSON()[0].seatId).toMatch(/^s/);
+    s.send('chat', { text: '또' });
+    await waitFor(() => s.errors().includes('rate_limited'));
+    expect(room.state.chat.length).toBe(1);
   });
 
   it('keeps the spectators list in sync on join and leave', async () => {
@@ -275,5 +288,95 @@ describe('spectator during a game', () => {
     expect(names(room)).toEqual(['구경꾼']);
     await waitFor(() => watcher.room.state.phase === '');
     expect(watcher.room.state.spectators.length).toBe(1);
+  });
+});
+
+// 대기실에서 참가자가 관전으로 옮긴다. 방장은 관전할 수 없다 (사용자 2026-10-21)
+describe('move to spectators', () => {
+  it('a participant gives up the seat and becomes a spectator', async () => {
+    const { room, host } = await makeRoom();
+    const guest = await join(ts, room.roomId, profile('손님'));
+    host.send('setAiSeats', 3);
+    await waitFor(() => room.state.seats.length === 5);
+    expect(room.state.status).toBe('full');
+
+    guest.send('spectate');
+    await waitFor(() => room.state.spectators.length === 1);
+    expect(names(room)).toEqual(['손님']);
+    expect(room.state.seats.toJSON().map((s: { nickname: string }) => s.nickname)).not.toContain('손님');
+    expect(room.state.status).toBe('waiting');
+    await waitFor(() => guest.of('you').length > 1);
+    expect(guest.of('you').at(-1)).toEqual({ spectator: true });
+
+    // now a spectator: requests are refused, and the freed seat can be taken
+    guest.send('setAiSeats', 1);
+    await waitFor(() => guest.errors().includes('spectator'));
+    await join(ts, room.roomId, profile('새손님'));
+    expect(room.state.seats.length).toBe(5);
+
+    // leaving as a spectator just drops off the list
+    await guest.room.leave();
+    await waitFor(() => room.state.spectators.length === 0);
+    expect(room.state.seats.length).toBe(5);
+  });
+
+  it('refuses the host (host_cannot_spectate)', async () => {
+    const { room, host } = await makeRoom();
+    host.send('spectate');
+    await waitFor(() => host.errors().includes('host_cannot_spectate'));
+    expect(room.state.spectators.length).toBe(0);
+    expect(room.state.hostId).toBe(host.seatId());
+  });
+
+  it('refuses once the game started and when spectators are full', async () => {
+    const { room, host } = await makeRoom();
+    const guest = await join(ts, room.roomId, profile('손님'));
+    for (let i = 0; i < limits.spectatorMax; i++) await spectate(ts, room.roomId, `구경${i}`);
+    guest.send('spectate');
+    await waitFor(() => guest.errors().includes('spectators_full'));
+    expect(room.state.seats.length).toBe(2);
+
+    host.send('setAiSeats', 3);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => room.state.status === 'playing');
+    guest.send('spectate');
+    await waitFor(() => guest.errors().includes('game_started'));
+  });
+});
+
+// 관전자가 빈자리를 눌러 다시 참가자로 (사용자 2026-10-21)
+describe('spectator takes a seat', () => {
+  it('a spectator takes a free seat with their nickname and photo, and can chat', async () => {
+    const { room, host } = await makeRoom();
+    const photo = 'data:image/png;base64,AAAA';
+    const w = await join(ts, room.roomId, { ...profile('구경꾼', { photo }), spectate: true });
+    w.send('takeSeat');
+    await waitFor(() => room.state.seats.length === 2);
+    expect(room.state.spectators.length).toBe(0);
+    const seat = room.state.seats.toJSON().find((s: { nickname: string }) => s.nickname === '구경꾼');
+    expect(seat).toMatchObject({ isAI: false, photo });
+    await waitFor(() => w.of('you').length > 1);
+    expect(w.of('you').at(-1)).toEqual({ seatId: seat.id });
+    expect(room.state.hostId).toBe(host.seatId());
+    w.send('chat', { text: '참가했어요' });
+    await waitFor(() => room.state.chat.length === 1);
+
+    // and back again
+    w.send('spectate');
+    await waitFor(() => room.state.spectators.length === 1);
+    expect(room.state.seats.length).toBe(1);
+  });
+
+  it('refuses when the room is full or for a participant', async () => {
+    const { room, host } = await makeRoom();
+    const w = await spectate(ts, room.roomId, '구경꾼');
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    w.send('takeSeat');
+    await waitFor(() => w.errors().includes('room_full'));
+    expect(room.state.spectators.length).toBe(1);
+    host.send('takeSeat');
+    await waitFor(() => host.errors().includes('not_spectator'));
   });
 });

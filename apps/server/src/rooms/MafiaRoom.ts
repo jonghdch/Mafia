@@ -35,6 +35,9 @@ interface Human {
 interface Spectator {
   id: string;
   profileId: string;
+  /** 다시 참가자로 들어갈 때 자리에 쓸 이름·사진 */
+  nickname: string;
+  photo: string;
 }
 
 /** onAuth 가 돌려주는 값: 검증된 프로필 + 관전 여부 */
@@ -234,7 +237,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (this.session) throw authError('game_started');
     if (this.spectators.size >= limits.spectatorMax) throw authError('spectators_full');
     const id = `s${++this.spectatorCounter}`;
-    this.spectators.set(id, { id, profileId: profile.profileId });
+    this.spectators.set(id, { id, profileId: profile.profileId, nickname: profile.nickname, photo: profile.photo ?? '' });
     this.sessionToSpectator.set(client.sessionId, id);
     this.clientBySpectator.set(id, client);
     this.state.spectators.push(new SpectatorSchema({ id, nickname: profile.nickname }));
@@ -316,7 +319,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   // ---- messages ----
 
-  /** 관전자는 어떤 요청도 보낼 수 없다 (사용자 2026-10-20: 채팅·조작 전부 거절) */
+  /** 관전자는 어떤 요청도 보낼 수 없다 (사용자 2026-10-20: 채팅·조작 전부 거절). 예외: 대기실 채팅·빈자리 들어가기 (2026-10-21) */
   private onMember(type: string, fn: (client: Client, msg: unknown) => void) {
     this.onMessage(type, (client, msg) => {
       if (this.sessionToSpectator.has(client.sessionId)) return this.sendError(client, 'spectator');
@@ -325,13 +328,17 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   private registerMessages() {
-    this.onMember('chat', (client, msg) => this.onChat(client, msg));
+    // 대기실 채팅은 관전자도 친다 (사용자 2026-10-21 "관전자도 대기실에서 채팅 칠 수 있게 해줘")
+    this.onMessage('chat', (client, msg) => this.onChat(client, msg));
     this.onMember('setAiSeats', (client, msg) => this.reply(client, this.setAiSeats(client, msg)));
     this.onMember('removeAi', (client, msg) => this.reply(client, this.removeAi(client, msg)));
     this.onMember('aiPersona', (client, msg) => this.reply(client, this.setAiPersona(client, msg)));
     this.onMember('setTimes', (client, msg) => this.reply(client, this.setTimes(client, msg)));
     this.onMember('setRoom', (client, msg) => this.reply(client, this.setRoom(client, msg)));
     this.onMember('kick', (client, msg) => this.reply(client, this.kick(client, msg)));
+    this.onMember('spectate', (client) => this.reply(client, this.moveToSpectators(client)));
+    // 관전자가 보낼 수 있는 유일한 요청: 빈자리로 들어가기
+    this.onMessage('takeSeat', (client) => this.reply(client, this.takeSeat(client)));
     this.onMember('start', (client) => this.reply(client, this.startGame(client)));
     this.onMember('persona', (client, msg) => this.reply(client, this.setPersona(client, msg)));
     this.onMember('backToLobby', (client) => this.reply(client, this.backToLobby(client)));
@@ -355,9 +362,11 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   private onChat(client: Client, msg: unknown) {
-    const seat = this.seatOf(client);
+    const specId = this.sessionToSpectator.get(client.sessionId);
+    const spec = specId ? this.state.spectators.find((x) => x.id === specId) : undefined;
+    const seat = spec ?? this.seatOf(client);
     if (!seat) return this.sendError(client, 'not_member');
-    if (this.session) return this.sendError(client, 'game_started');
+    if (this.session) return this.sendError(client, specId ? 'spectator' : 'game_started');
     const text = cleanText((msg as { text?: unknown } | undefined)?.text);
     if (!text) return this.sendError(client, 'invalid_text');
     const now = Date.now();
@@ -504,6 +513,57 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     }
     this.state.nightSec = nightSec as number;
     this.state.daySec = daySec as number;
+    return { ok: true };
+  }
+
+  /** 대기실에서 참가자가 자리를 내놓고 관전자로 옮긴다. 방장은 관전할 수 없다 (사용자 2026-10-21) */
+  private moveToSpectators(client: Client): Outcome {
+    const seatId = this.sessionToSeat.get(client.sessionId);
+    const seat = seatId ? this.state.seats.find((s) => s.id === seatId) : undefined;
+    const human = seatId ? this.humans.get(seatId) : undefined;
+    if (!seatId || !seat || !human) return { ok: false, code: 'not_member' };
+    if (seatId === this.state.hostId) return { ok: false, code: 'host_cannot_spectate' };
+    if (this.session) return { ok: false, code: 'game_started' };
+    if (this.spectators.size >= limits.spectatorMax) return { ok: false, code: 'spectators_full' };
+    const { nickname, photo } = seat;
+    this.sessionToSeat.delete(client.sessionId);
+    this.clientBySeat.delete(seatId);
+    this.lastChatAt.delete(seatId);
+    this.removeSeat(seatId);
+    this.humans.delete(seatId);
+    const id = `s${++this.spectatorCounter}`;
+    this.spectators.set(id, { id, profileId: human.profileId, nickname, photo });
+    this.sessionToSpectator.set(client.sessionId, id);
+    this.clientBySpectator.set(id, client);
+    this.state.spectators.push(new SpectatorSchema({ id, nickname }));
+    this.state.serverNow = Date.now();
+    client.send('you', { spectator: true });
+    this.refresh();
+    return { ok: true };
+  }
+
+  /** 대기실에서 관전자가 빈자리를 눌러 참가자로 들어간다 (사용자 2026-10-21). 들어온 순서는 지금부터 센다 */
+  private takeSeat(client: Client): Outcome {
+    const specId = this.sessionToSpectator.get(client.sessionId);
+    const spec = specId ? this.spectators.get(specId) : undefined;
+    if (!specId || !spec) return { ok: false, code: 'not_spectator' };
+    if (this.session) return { ok: false, code: 'game_started' };
+    if (this.totalSeats() >= this.state.capacity) return { ok: false, code: 'room_full' };
+    this.sessionToSpectator.delete(client.sessionId);
+    this.clientBySpectator.delete(specId);
+    this.spectators.delete(specId);
+    const i = this.state.spectators.findIndex((x) => x.id === specId);
+    if (i >= 0) this.state.spectators.splice(i, 1);
+    const seatId = `h${++this.joinCounter}`;
+    this.humans.set(seatId, { seatId, profileId: spec.profileId, joinSeq: this.joinCounter });
+    this.sessionToSeat.set(client.sessionId, seatId);
+    this.clientBySeat.set(seatId, client);
+    this.state.seats.push(
+      new SeatSchema({ id: seatId, nickname: spec.nickname, photo: spec.photo, isAI: false, connected: true, personaName: '', personaPhoto: '', aiName: '' }),
+    );
+    this.state.serverNow = Date.now();
+    client.send('you', { seatId });
+    this.refresh();
     return { ok: true };
   }
 

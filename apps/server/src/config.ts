@@ -48,7 +48,7 @@ export const limits = {
   capacityMin: 5,
   capacityMax: 8,
   /** 한 방의 관전자 수 (사용자 2026-10-20) */
-  spectatorMax: 10,
+  spectatorMax: 2, // 관전 자리 2개 고정 (사용자 2026-10-21)
 };
 
 export const DEFAULT_THEME = 'fog-village';
