@@ -76,13 +76,13 @@
   background: var(--color-bg);
   box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.6);
 }
-/* 아래쪽 이름·칭호. 사진 위에서 읽히게 아래로 갈수록 어둡게 */
+/* 아래쪽 이름·칭호. 사진 위에서 읽히게 아래로 갈수록 짙은 회색 (검정은 카드가 어두워 보여서 바꿈, 사용자 2026-10-21) */
 .caption {
   position: absolute;
   inset: auto 0 0 0;
   z-index: 1;
   padding: var(--space-6) var(--space-4) var(--space-4);
-  background: linear-gradient(transparent, oklch(0 0 0 / 0.72));
+  background: linear-gradient(transparent, oklch(0.3 0 0 / 0.72));
   color: oklch(0.97 0 0);
   text-align: center;
 }

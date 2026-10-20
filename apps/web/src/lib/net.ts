@@ -21,6 +21,8 @@ export interface RoomListing {
   status: RoomStatus;
   /** 관전 중인 사람 수 */
   spectators: number;
+  /** 방장 닉네임. 예전 서버는 안 줄 수 있다 */
+  host?: string;
 }
 
 export interface RoomInfo {

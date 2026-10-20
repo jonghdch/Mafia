@@ -2,6 +2,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  /* 안내를 화면 세로 가운데로 (사용자 2026-10-21). 머리줄(약 61px)과 위 여백만큼 뺀 높이에서 위아래 여백을 같게:
+     본문 아래 여백(space-8)이 위(space-6)보다 커서 그 차이만큼 아래로 당긴다 */
+  justify-content: center;
+  min-height: calc(100dvh - 61px - 2 * var(--space-6));
+  margin-bottom: calc(var(--space-6) - var(--space-8));
 }
 .who {
   color: var(--color-text-muted);

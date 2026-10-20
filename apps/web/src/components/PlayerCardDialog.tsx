@@ -31,17 +31,9 @@ export function PlayerCardDialog({ target, roomCode, onClose }: { target: CardTa
     if (target) setShown(target);
   }, [target]);
 
-  const code = userCode(profile);
-  const saved = shown?.mine && roomCode ? loadCharacter(roomCode) : null;
-  const persona = saved && saved !== "none" ? profile?.characters.find((c) => c.id === saved) : undefined;
-
   let card = null;
-  if (shown && persona) {
-    card = (
-      <PersonaCard id={persona.id} name={persona.name} photo={persona.photo} title={DEFAULT_TITLE} intro={persona.intro} userCode={code} record={getRecord(persona.id)} />
-    );
-  } else if (shown?.mine && profile) {
-    card = <IdCard agent={{ id: profile.id, name: profile.nickname, photo: profile.photo, title: DEFAULT_TITLE }} code={code} exp={getExp()} />;
+  if (shown?.mine && profile) {
+    card = <MyCard roomCode={roomCode} />;
   } else if (shown) {
     card = <IdCard agent={{ id: shown.id, name: shown.name, photo: shown.photo, title: shown.isAI ? "AI 플레이어" : DEFAULT_TITLE }} code={null} />;
   }
@@ -51,4 +43,17 @@ export function PlayerCardDialog({ target, roomCode, onClose }: { target: CardTa
       {card}
     </Dialog>
   );
+}
+
+/** 내 카드: 이 방에서 고른 페르소나가 있으면 페르소나 카드, 없으면 내 프로필 요원증. 게임 중 팝업·결과 화면 공용 */
+export function MyCard({ roomCode }: { roomCode?: string }) {
+  const { profile } = useProfile();
+  if (!profile) return null;
+  const code = userCode(profile);
+  const saved = roomCode ? loadCharacter(roomCode) : null;
+  const persona = saved && saved !== "none" ? profile.characters.find((c) => c.id === saved) : undefined;
+  if (persona) {
+    return <PersonaCard id={persona.id} name={persona.name} photo={persona.photo} title={DEFAULT_TITLE} intro={persona.intro} userCode={code} record={getRecord(persona.id)} />;
+  }
+  return <IdCard agent={{ id: profile.id, name: profile.nickname, photo: profile.photo, title: DEFAULT_TITLE }} code={code} exp={getExp()} />;
 }

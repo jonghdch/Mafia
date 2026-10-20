@@ -244,7 +244,7 @@ describe("game screens as a spectator", () => {
     expect(screen.getAllByRole("row").slice(1)).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "다시 하기" })).not.toBeInTheDocument();
     expect(screen.queryByText(/방장이 다시 하기를 누르길/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "사건 일지로 보기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "사건 일지 보기" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "나가기" }));
     expect(room.leave).toHaveBeenCalled();
   });

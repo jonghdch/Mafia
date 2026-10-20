@@ -42,7 +42,6 @@ export function RoomLobby() {
   const canStart = isHost && total >= state.minPlayers && total <= state.capacity;
   const empty = Math.max(0, state.capacity - total);
 
-  const [target, setTarget] = useState<Seat | null>(null);
   const [cardOf, setCardOf] = useState<Seat | null>(null);
   const [removing, setRemoving] = useState<Seat | null>(null);
   const [editing, setEditing] = useState(false);
@@ -212,11 +211,6 @@ export function RoomLobby() {
                     </span>
                   )}
                   {!s.connected && <span className={styles.tag}>연결 끊김</span>}
-                  {isHost && !s.isAI && !mine && (
-                    <button type="button" className={`${ui.button} ${ui.ghost} ${styles.menuBtn}`} aria-label={`${s.nickname} 메뉴`} onClick={() => setTarget(s)}>
-                      ⋯
-                    </button>
-                  )}
                 </li>
               );
             })}
@@ -305,7 +299,6 @@ export function RoomLobby() {
           setRemoving(null);
         }}
       />
-      <KickDialog seat={target} onClose={() => setTarget(null)} onKick={(id) => { actions.kick(id); setTarget(null); }} />
     </PageShell>
   );
 }
@@ -434,26 +427,3 @@ function RemoveDialog({ seat, onClose, onConfirm }: { seat: Seat | null; onClose
   );
 }
 
-function KickDialog({ seat, onClose, onKick }: { seat: Seat | null; onClose: () => void; onKick: (id: string) => void }) {
-  const [confirm, setConfirm] = useState(false);
-  useEffect(() => setConfirm(false), [seat]);
-  return (
-    <Dialog open={seat !== null} onClose={onClose} title={seat?.nickname ?? ""}>
-      {seat && !confirm && (
-        <div className={styles.menu}>
-          <button type="button" className={`${ui.button} ${ui.danger}`} onClick={() => setConfirm(true)}>내보내기</button>
-          <button type="button" className={ui.button} onClick={onClose}>닫기</button>
-        </div>
-      )}
-      {seat && confirm && (
-        <>
-          <p className={styles.confirmText}>{seat.nickname} 님을 내보낼까요? 이 방에 다시 들어올 수 없습니다.</p>
-          <div className={styles.menu}>
-            <button type="button" className={ui.button} onClick={onClose}>취소</button>
-            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => onKick(seat.id)}>내보내기</button>
-          </div>
-        </>
-      )}
-    </Dialog>
-  );
-}

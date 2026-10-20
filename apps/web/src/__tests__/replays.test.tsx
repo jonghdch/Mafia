@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RoomSession } from "../lib/roomSession";
@@ -263,7 +263,8 @@ describe("REPLAY_VIEW_01", () => {
 });
 
 describe("GAME_RESULT_01 replay link", () => {
-  it("shows [사건 일지로 보기] only after the server sends the replay number", async () => {
+  // 결과 화면의 [사건 일지 보기]는 없앴다 — 지난 사건 일지는 사건 일지 목록에서 (사용자 2026-10-21)
+  it("has no [사건 일지 보기] link even after the server sends the replay number", async () => {
     seedProfile();
     const room = new FakeRoom({
       seats: [seat("h1", "민지"), seat("h2", "하늘")],
@@ -275,9 +276,10 @@ describe("GAME_RESULT_01 replay link", () => {
     room.emit("view", makeView({ phase: "ended", day: 4, result: "citizens" }));
     renderApp("/r/ABCD", session);
     await screen.findByRole("heading", { name: /시민 승리/ });
-    expect(screen.queryByRole("link", { name: "사건 일지로 보기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "사건 일지 보기" })).not.toBeInTheDocument();
     act(() => room.emit("replay", { id: 142 }));
-    await waitFor(() => expect(screen.getByRole("link", { name: "사건 일지로 보기" })).toHaveAttribute("href", "/replays/142"));
+    await screen.findByRole("button", { name: "나가기" });
+    expect(screen.queryByRole("link", { name: /사건 일지/ })).not.toBeInTheDocument();
   });
 });
 

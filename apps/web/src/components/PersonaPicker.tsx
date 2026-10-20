@@ -80,17 +80,7 @@ export function PersonaPicker({ note, choice, onPick, disabled }: Props) {
     <section aria-labelledby="char-title" className={styles.charSection}>
       <div className={styles.charHead}>
         <h2 id="char-title" className={styles.h2}>이번 판 페르소나 <span className={ui.hint}>{note}</span></h2>
-        <button
-          type="button"
-          className={ui.button}
-          disabled={disabled}
-          onClick={() => {
-            setDialogFailed(false);
-            setDialog({ open: true, character: null });
-          }}
-        >
-          + 새 페르소나
-        </button>
+        {/* [+ 새 페르소나] 는 없앴다 (사용자 2026-10-21). 페르소나는 프로필 페이지에서 만든다 */}
       </div>
       <CardCarousel label="페르소나" items={items} value={choice} onChange={(k) => !disabled && onPick(k)} disabled={disabled} />
       <div className={styles.pickRow}>

@@ -149,9 +149,24 @@ function statusOf(view: PlayerView, p: PlayerView["players"][number]): string {
   return "생존";
 }
 
+/**
+ * 이번 판에 고른 내 페르소나. 마피아 페르소나는 나만 본다(서버로 보내지 않음) — 내 화면의 내 자리·내 대화에만 쓴다
+ * (사용자 2026-10-21 "페르소나를 선택했는데 여기에는 기본 프로필로 보여")
+ */
+function useMyPersona(): { name: string; photo: string | null } | null {
+  const { state } = useRoom();
+  const { profile } = useProfile();
+  const saved = state.code ? loadCharacter(state.code) : null;
+  const c = saved && saved !== "none" ? profile?.characters.find((x) => x.id === saved) : undefined;
+  return c ? { name: c.name, photo: c.photo } : null;
+}
+
 function PlayerList({ view }: { view: PlayerView }) {
   const { state } = useRoom();
-  const photoOf = (id: string) => state.seats.find((s) => s.id === id)?.photo || null;
+  const persona = useMyPersona();
+  const mine = (id: string) => id === view.viewerId && persona !== null;
+  const nameOf = (p: PlayerView["players"][number]) => (mine(p.id) ? persona!.name : p.name);
+  const photoOf = (id: string) => (mine(id) ? persona!.photo : null) || state.seats.find((s) => s.id === id)?.photo || null;
   const [card, setCard] = useState<CardTarget | null>(null);
   return (
     <>
@@ -162,13 +177,13 @@ function PlayerList({ view }: { view: PlayerView }) {
             <button
               type="button"
               className={styles.playerBtn}
-              aria-label={`${p.name} 프로필 카드`}
-              onClick={() => setCard({ id: p.id, name: p.name, photo: photoOf(p.id), isAI: p.isAI, mine: p.id === view.viewerId })}
+              aria-label={`${nameOf(p)} 프로필 카드`}
+              onClick={() => setCard({ id: p.id, name: nameOf(p), photo: photoOf(p.id), isAI: p.isAI, mine: p.id === view.viewerId })}
             >
-              <Avatar photo={photoOf(p.id)} name={p.name} size={28} />
+              <Avatar photo={photoOf(p.id)} name={nameOf(p)} size={28} />
               <span className={styles.pname}>
                 {p.isAI && <><AiBadge />{" "}</>}
-                {p.name}
+                {nameOf(p)}
                 {p.id === view.viewerId && <span className={styles.tag}> (나)</span>}
               </span>
             </button>
@@ -183,6 +198,7 @@ function PlayerList({ view }: { view: PlayerView }) {
 }
 
 function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { id: number; at: number; text: string }[]; dead?: PrivateLine[] }) {
+  const myName = useMyPersona()?.name ?? null;
   const items = useMemo(() => {
     type Item = { key: string; narr: boolean; dead?: boolean; who?: string; text: string };
     const out: Item[] = [];
@@ -204,13 +220,13 @@ function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { i
       out.push({
         key: `m${i}`,
         narr: false,
-        who: view.players.find((p) => p.id === m.playerId)?.name ?? "",
+        who: (m.playerId === view.viewerId && myName) || (view.players.find((p) => p.id === m.playerId)?.name ?? ""),
         text: m.text,
       });
     });
     flush(Infinity);
     return out;
-  }, [view.messages, view.players, narration, dead]);
+  }, [view.messages, view.players, view.viewerId, myName, narration, dead]);
 
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -355,9 +371,9 @@ function ActionPanel({ view, picks, update, track, mafiaLines, nameOf }: PanelPr
             options={alive.filter((p) => p.id !== me?.id)}
             selected={view.mySuspect ?? undefined}
             selectedName={view.mySuspect ? nameOf(view.mySuspect) : ""}
-            extra={{ id: "clear", label: "표시 지우기" }}
             onPick={(id) => {
-              actions.suspect(id === "clear" ? null : id);
+              // 고른 사람을 한 번 더 누르면 표시 취소 ([표시 지우기] 없앰, 사용자 2026-10-21)
+              actions.suspect(id === view.mySuspect ? null : id);
               track("suspect");
             }}
           />

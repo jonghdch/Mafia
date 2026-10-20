@@ -32,12 +32,12 @@ async function show(result: "citizens" | "mafia" | "draw") {
 }
 
 describe("game result: reward column", () => {
-  it("every row shows its EXP; winners get more, chat adds a little", async () => {
+  it("every row shows only its total EXP; winners get more; no breakdown like 대화 +10 (사용자 2026-10-21)", async () => {
     await show("citizens");
     expect(await screen.findByRole("columnheader", { name: "보상" })).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent(`+${EXP_BY_OUTCOME.win + 2 * CHAT_EXP_PER_LINE} EXP`);
-    expect(rows[0]).toHaveTextContent(`대화 +${2 * CHAT_EXP_PER_LINE}`);
+    expect(rows[0]).not.toHaveTextContent("대화");
     expect(rows[1]).toHaveTextContent(`+${EXP_BY_OUTCOME.loss + CHAT_EXP_PER_LINE} EXP`);
     expect(rows[2]).toHaveTextContent(`+${EXP_BY_OUTCOME.win} EXP`);
   });

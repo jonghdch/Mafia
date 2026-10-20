@@ -86,7 +86,7 @@ describe("classic discussion: suspicion marks", () => {
     expect(rows.find((r) => r.textContent?.includes("등불"))).not.toHaveTextContent("의심");
   });
 
-  it("picker marks one person (changeable), can be cleared, and echoes the server's mark", async () => {
+  it("picker marks one person (changeable), clicking the marked one again clears it, and echoes the server's mark", async () => {
     const { room, user } = await enter({ state: st("discussion"), view: view() });
     const picker = await screen.findByRole("group", { name: "의심 표시" });
     expect(within(picker).queryByRole("button", { name: "민지" })).not.toBeInTheDocument(); // 자기 자신 제외
@@ -94,7 +94,9 @@ describe("classic discussion: suspicion marks", () => {
     expect(screen.getByText("선택함: 안개")).toBeInTheDocument();
     await user.click(within(picker).getByRole("button", { name: "이끼" }));
     expect(room.sentOf("suspect")[0]!.payload).toEqual({ targetId: "ai2" });
-    await user.click(within(picker).getByRole("button", { name: "표시 지우기" }));
+    // [표시 지우기] 는 없다. 고른 사람을 한 번 더 누르면 취소 (사용자 2026-10-21)
+    expect(within(picker).queryByRole("button", { name: "표시 지우기" })).not.toBeInTheDocument();
+    await user.click(within(picker).getByRole("button", { name: "안개" }));
     expect(room.sentOf("suspect")[1]!.payload).toEqual({ targetId: null });
     // 서버가 바뀐 표시를 내려 주면 그대로 따라간다
     act(() => room.emit("view", view({ mySuspect: "ai2", suspicion: { ai2: 2 } })));

@@ -6,10 +6,10 @@ import { Dialog } from "../components/Dialog";
 import { PageShell } from "../components/PageShell";
 import { Segmented } from "../components/Segmented";
 import ui from "../components/ui.module.css";
-import { NET_ERROR_TEXT, themeLabel } from "../lib/gameText";
+import { NET_ERROR_TEXT } from "../lib/gameText";
 import { joinByCode, listRooms, toNetError, type NetErrorCode } from "../lib/net";
 import { useProfile } from "../lib/ProfileContext";
-import { CODE_PATTERN, MODES, MODE_LABEL, STATUS_LABEL, THEMES, modeLabel, type RoomListing } from "../lib/rooms";
+import { CODE_PATTERN, MODES, MODE_LABEL, STATUS_LABEL, modeLabel, type RoomListing } from "../lib/rooms";
 import { useRoom } from "../lib/RoomContext";
 import styles from "./RoomList.module.css";
 
@@ -67,11 +67,16 @@ function useRoomList() {
   return { load, retry };
 }
 
+/** 모드 칸: 마피아 방은 "마피아 · 클래식", 머더 미스터리 방은 "머더 · 이야기 제목" */
+function modeCell(r: RoomListing): string {
+  if (r.kind === "mystery" || r.mode === "mystery") return r.story ? `머더 · ${r.story}` : "머더 미스터리";
+  return `마피아 · ${modeLabel(r.mode)}`;
+}
+
 export function RoomList() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("all");
   const [mode, setMode] = useState(ALL);
-  const [theme, setTheme] = useState(ALL);
   const [onlyWaiting, setOnlyWaiting] = useState(false);
   const [code, setCode] = useState("");
   const [target, setTarget] = useState<{ open: boolean; room: RoomListing | null }>({ open: false, room: null });
@@ -81,7 +86,6 @@ export function RoomList() {
     (r) =>
       (tab === "all" || r.visibility === tab) &&
       (mode === ALL || r.mode === mode) &&
-      (theme === ALL || r.theme === theme) &&
       (!onlyWaiting || r.status === "waiting"),
   );
 
@@ -125,13 +129,6 @@ export function RoomList() {
             <option value={ALL}>전체</option>
             {MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
             <option value="mystery">머더 미스터리</option>
-          </select>
-        </div>
-        <div className={styles.inline}>
-          <label className={ui.label} htmlFor="f-theme">테마</label>
-          <select id="f-theme" className={`${ui.input} ${styles.select}`} value={theme} onChange={(e) => setTheme(e.target.value)}>
-            <option value={ALL}>전체</option>
-            {THEMES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
         </div>
         <label className={ui.check}>
@@ -178,9 +175,9 @@ export function RoomList() {
             <tr>
               <th scope="col">방 이름</th>
               <th scope="col">모드</th>
-              <th scope="col">테마</th>
               <th scope="col">인원</th>
               <th scope="col">상태</th>
+              <th scope="col">방장</th>
               <th scope="col"><span className="sr-only">입장</span></th>
             </tr>
           </thead>
@@ -198,14 +195,14 @@ export function RoomList() {
                     )}
                     {r.name}
                   </th>
-                  <td>{modeLabel(r.mode)}</td>
-                  {/* 머더 미스터리는 테마 대신 이야기 제목 */}
-                  <td>{r.kind === "mystery" && r.story ? r.story : themeLabel(r.theme)}</td>
+                  {/* 테마 칸은 없앴다(테마 잠김). 모드 = "마피아 · 클래식" / "머더 · 이야기 제목" (사용자 2026-10-21) */}
+                  <td>{modeCell(r)}</td>
                   <td className={styles.num}>
                     {r.players} / {r.capacity}
                     {(r.spectators ?? 0) > 0 && <span className={styles.spectators}>관전 {r.spectators}</span>}
                   </td>
                   <td data-status={r.status}>{STATUS_LABEL[r.status]}</td>
+                  <td className={styles.host}>{r.host ?? ""}</td>
                   <td className={styles.actionCell}>
                     <button
                       type="button"

@@ -197,6 +197,34 @@ describe("room list", () => {
     expect(screen.getByText("오늘 밤의 마을")).toBeInTheDocument();
   });
 
+  it("no theme column or filter (테마는 잠김, 사용자 2026-10-21); a mystery room shows its story in the mode cell", async () => {
+    seedProfile();
+    vi.mocked(net.listRooms).mockResolvedValue([
+      ROOMS[0]!,
+      { ...ROOMS[0]!, code: "MYST", name: "저택 사건", mode: "mystery", kind: "mystery", story: "테스트 저택" },
+    ]);
+    renderApp("/rooms");
+    const [, mystery] = await rows();
+    expect(screen.queryByRole("columnheader", { name: "테마" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("테마")).not.toBeInTheDocument();
+    expect(screen.queryByText("안개 마을")).not.toBeInTheDocument();
+    // 모드 칸: 마피아 · 클래식 / 머더 · 이야기 제목 (사용자 2026-10-21)
+    expect(within(mystery!).getByText("머더 · 테스트 저택")).toBeInTheDocument();
+  });
+
+  it("mode reads 마피아 · 클래식; the host name sits right of 상태", async () => {
+    seedProfile();
+    vi.mocked(net.listRooms).mockResolvedValue([{ ...ROOMS[0]!, host: "하늘" }, { ...ROOMS[0]!, code: "BASI", mode: "basic", host: "" }]);
+    renderApp("/rooms");
+    const [classic, basic] = await rows();
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(headers.indexOf("방장")).toBe(headers.indexOf("상태") + 1);
+    expect(within(classic!).getByText("마피아 · 클래식")).toBeInTheDocument();
+    expect(within(basic!).getByText("마피아 · 베이직")).toBeInTheDocument();
+    const cells = within(classic!).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells[cells.indexOf("대기 중") + 1]).toBe("하늘");
+  });
+
   it("shows an error with retry, then the list once the server answers", async () => {
     const user = userEvent.setup();
     seedProfile();

@@ -13,12 +13,24 @@
   gap: var(--space-2);
 }
 .title {
-  font-size: 28px;
-  font-weight: 700;
+  /* 28px·700 → 32px·800 (사용자 2026-10-21 "조금만 올려") */
+  font-size: 32px;
+  font-weight: 800;
   letter-spacing: var(--tracking-display);
 }
 .narr {
   color: var(--color-text-muted);
+}
+.card {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-3);
+  /* 280px 카드가 결과 화면엔 커서 조금 줄인다 (사용자 2026-10-21 "너무 커") */
+  zoom: 0.8;
+}
+/* 진 판의 카드는 흑백 (사용자 2026-10-21). 이긴 판의 이펙트는 나중에 */
+.card[data-outcome="lose"] {
+  filter: grayscale(1);
 }
 .tag {
   display: inline-block;
@@ -77,8 +89,4 @@
 .reward {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-.rewardChat {
-  font-size: var(--text-small);
-  color: var(--color-text-faint);
 }

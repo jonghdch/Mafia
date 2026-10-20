@@ -1,7 +1,8 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { expReward, teamOf } from "@mafia/engine";
 import { AiBadge } from "../components/AiBadge";
 import { ErrorLine } from "../components/ErrorLine";
+import { MyCard } from "../components/PlayerCardDialog";
 import ui from "../components/ui.module.css";
 import { RESULT_LABEL, ROLE_LABEL } from "../lib/gameText";
 import { useRoom } from "../lib/RoomContext";
@@ -14,6 +15,8 @@ export function GameResult() {
   const view = state.view!;
   const isHost = state.mySeatId !== null && state.mySeatId === state.hostId;
   const closing = [...state.narration].reverse().find((n) => n.text);
+  const myRole = view.players.find((p) => p.id === view.viewerId)?.role;
+  const outcome = !view.result || !myRole ? null : view.result === "draw" ? "draw" : view.result === teamOf(myRole) ? "win" : "lose";
 
   const leave = () => {
     void actions.leave();
@@ -31,6 +34,12 @@ export function GameResult() {
           <p className={styles.narr}>
             <span className={styles.tag}>사회자</span> {closing.text}
           </p>
+        )}
+        {/* 이번 판에 쓴 카드. 지면 흑백, 이기면 이펙트(아직 없음) (사용자 2026-10-21) */}
+        {!state.spectator && outcome && (
+          <div className={styles.card} role="group" aria-label="내 카드" data-outcome={outcome}>
+            <MyCard roomCode={state.code ?? undefined} />
+          </div>
         )}
       </header>
 
@@ -56,14 +65,8 @@ export function GameResult() {
               </th>
               <td>{p.role ? ROLE_LABEL[p.role] : ""}</td>
               <td>{p.alive ? "생존" : "사망"}</td>
-              <td className={styles.reward}>
-                {reward && (
-                  <>
-                    +{reward.total} EXP
-                    {reward.chat > 0 && <span className={styles.rewardChat}> 대화 +{reward.chat}</span>}
-                  </>
-                )}
-              </td>
+              {/* 결과만: 경험치를 어떻게 셌는지(대화 +10 등)는 보이지 않는다 (사용자 2026-10-21) */}
+              <td className={styles.reward}>{reward && `+${reward.total} EXP`}</td>
             </tr>
             );
           })}
@@ -72,17 +75,14 @@ export function GameResult() {
 
       <ErrorLine error={state.lastError} />
       <div className={styles.actions}>
-        {state.spectator ? null : isHost ? (
+        {/* [나가기] [다시 하기]. 방장을 기다린다는 안내·[사건 일지 보기]는 없앴다 (사용자 2026-10-21) */}
+        <button type="button" className={ui.button} onClick={leave}>나가기</button>
+        {/* [다시 하기]는 맨 오른쪽 (사용자 2026-10-21) */}
+        {!state.spectator && isHost && (
           <button type="button" className={`${ui.button} ${ui.primary}`} onClick={actions.backToLobby}>
             다시 하기
           </button>
-        ) : (
-          <span className={ui.hint}>방장이 다시 하기를 누르길 기다리는 중이에요…</span>
         )}
-        {state.replayId !== null && (
-          <Link to={`/replays/${state.replayId}`} className={ui.button}>사건 일지로 보기</Link>
-        )}
-        <button type="button" className={ui.button} onClick={leave}>나가기</button>
       </div>
     </div>
   );

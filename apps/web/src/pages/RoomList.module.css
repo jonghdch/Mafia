@@ -163,3 +163,11 @@ td[data-status="playing"] {
   font-size: var(--text-small);
   color: var(--color-text-faint);
 }
+/* 방장 이름 (사용자 2026-10-21) */
+.host {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
