@@ -1,5 +1,6 @@
 import { defineRoom, defineServer, matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
+import { limits } from './config.js';
 import type express from 'express';
 import { MafiaRoom, ROOM_NAME } from './rooms/MafiaRoom.js';
 import type { RoomListing } from './protocol.js';
@@ -99,7 +100,7 @@ export function createServer(opts: { replays?: ReplayStore } = {}) {
   if (opts.replays) setReplayStore(opts.replays);
   return defineServer({
     rooms: { [ROOM_NAME]: defineRoom(MafiaRoom) },
-    transport: new WebSocketTransport(),
+    transport: new WebSocketTransport({ maxPayload: limits.messageMaxBytes }),
     express: (app) => registerRoutes(app),
     greet: false,
   });

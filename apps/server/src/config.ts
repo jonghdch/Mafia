@@ -35,6 +35,8 @@ export const limits = {
   nicknameMin: 2,
   nicknameMax: 10,
   photoMaxBytes: 100 * 1024,
+  /** 웹소켓 메시지 한 개의 최대 크기. 페르소나 사진(photoMaxBytes)이 들어가는 메시지가 있어 여유를 둔다 (기본 4KB 를 넘으면 연결이 끊긴다) */
+  messageMaxBytes: 100 * 1024 + 16 * 1024,
   /** 페르소나 이름 (웹 LIMITS.charNameMax 와 같게) */
   personaNameMax: 12,
   chatMin: 1,
