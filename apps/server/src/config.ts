@@ -5,7 +5,7 @@
  */
 export const timers = {
   /** role_reveal -> `timeout` */
-  roleRevealMs: 45_000,
+  roleRevealMs: 30_000, // 직업 확인·페르소나 고르기 30초 (사용자 2026-10-21)
   /** morning -> `startDay` */
   morningMs: 6_000,
   /** vote -> `resolveVote` (earlier when every alive seat has voted). 고정 */

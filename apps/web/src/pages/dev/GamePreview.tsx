@@ -20,7 +20,7 @@ export const PREVIEW_READY_MS = 2000;
 const ME = "h1";
 
 /** 설정과 무관한 단계의 실제 길이(초): 서버 config 의 roleRevealMs · morningMs */
-const FIXED_PHASE_SEC: Partial<Record<Phase, number>> = { role_reveal: 45, morning: 6 };
+const FIXED_PHASE_SEC: Partial<Record<Phase, number>> = { role_reveal: 30, morning: 6 };
 
 const MODES: { value: GameMode; label: string }[] = [
   { value: "basic", label: "베이직" },

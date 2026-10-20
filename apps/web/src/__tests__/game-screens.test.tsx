@@ -505,13 +505,13 @@ const roleView = (role: Role, extra: Partial<PlayerView> = {}) =>
 
 describe("GAME_ROLE_01", () => {
   // 마감은 쓰는 순간에 계산한다. 파일을 읽을 때 한 번만 정하면 앞 테스트가 길어질수록 남은 시간이 줄어 깨진다
-  const inGame = { phase: "role_reveal", day: 0, get deadline() { return Date.now() + 45_000; } };
+  const inGame = { phase: "role_reveal", day: 0, get deadline() { return Date.now() + 30_000; } };
 
   it("shows the role card; mafia also see teammate names", async () => {
     await enter({ state: inGame, view: roleView("mafia") });
     expect(await screen.findByTestId("role-name")).toHaveTextContent("마피아");
     expect(screen.getByText("동료 마피아: 안개")).toBeInTheDocument();
-    expect(screen.getByLabelText("남은 시간")).toHaveTextContent(/남은 시간 0:4\d/);
+    expect(screen.getByLabelText("남은 시간")).toHaveTextContent(/남은 시간 0:(30|2\d)/);
   });
 
   it("citizens see no teammate line", async () => {

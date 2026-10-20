@@ -133,7 +133,7 @@ function timed(mode: 'classic' | 'basic', times?: RoomTimes, over: Partial<typeo
 
 describe('timing per mode', () => {
   it('keeps the fixed durations in config', () => {
-    expect(defaults).toMatchObject({ voteMs: 30_000, lastWordsMs: 60_000, finalVoteMs: 20_000, morningMs: 6_000, roleRevealMs: 45_000, secondMs: 1_000 });
+    expect(defaults).toMatchObject({ voteMs: 30_000, lastWordsMs: 60_000, finalVoteMs: 20_000, morningMs: 6_000, roleRevealMs: 30_000, secondMs: 1_000 });
   });
   it('basic defaults: night 30s, discussion 150s + vote 30s', () => {
     const { spans } = timed('basic');
