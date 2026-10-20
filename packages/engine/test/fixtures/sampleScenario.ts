@@ -2,7 +2,7 @@ import type { Scenario } from '../../src/mystery/scenario.js';
 
 /**
  * 테스트 전용 작은 이야기. 실제 이야기는 사용자가 쓴다 — 게임에 싣지 않는다.
- * 범인 후보 2명(정원사·집사), 공범 없음, 장소 4곳, 2라운드.
+ * 범인 후보 2명(정원사·집사), 공범 없음, 장소 4곳, 3라운드.
  */
 export const sampleScenario: Scenario = {
   id: 'test-mansion',
@@ -11,7 +11,7 @@ export const sampleScenario: Scenario = {
   summary: '테스트용 사건',
   intro: '저택 주인이 서재에서 쓰러진 채 발견되었다.',
   players: { min: 4, max: 5 },
-  rounds: 2,
+  rounds: 3,
   map: {
     locations: [
       { id: 'study', name: '서재', x: 20, y: 20 },
@@ -21,7 +21,7 @@ export const sampleScenario: Scenario = {
     ],
   },
   roles: [
-    { id: 'gardener', name: '정원사', side: 'candidate', keywords: ['흙 묻은 장갑'], profile: '20년째 정원을 돌본다.', secret: '주인에게 해고 통보를 받았다.' },
+    { id: 'gardener', name: '정원사', side: 'candidate', keywords: ['흙 묻은 장갑'], profile: '20년째 정원을 돌본다.', secret: '주인에게 해고 통보를 받았다.', talk: ['저는 정원에만 있었어요.'], ask: ['집사님, 차는 몇 시에 가져갔죠?'] },
     { id: 'butler', name: '집사', side: 'candidate', keywords: ['열쇠 꾸러미'], profile: '저택의 모든 열쇠를 가진다.', secret: '은식기를 몰래 팔았다.' },
     { id: 'niece', name: '조카', side: 'innocent', keywords: ['유산'], profile: '어제 도착했다.', secret: '빚이 있다.', goals: [{ id: 'g1', text: '유언장 단서를 손에 넣는다', kind: 'obtain_clue', clueId: 'will' }] },
     { id: 'cook', name: '요리사', side: 'innocent', keywords: ['칼'], profile: '저녁을 차렸다.', secret: '주인과 다퉜다.' },
@@ -31,6 +31,7 @@ export const sampleScenario: Scenario = {
     {
       roleId: 'gardener',
       motive: '해고에 앙심을 품었다.',
+      cover: ['그 시간엔 창고에서 가위를 갈고 있었다고 말한다.'],
       method: '정원 가위로 위협하다 밀쳤다.',
       timeline: ['21:00 정원 → 서재', '21:10 서재 → 창고'],
       ending: '범인은 정원사였다.',

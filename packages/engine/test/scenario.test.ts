@@ -17,7 +17,10 @@ describe('validateScenario', () => {
     s.clues[1]!.pointsTo = 'ghost';
     s.culprits[0]!.roleId = 'cook';
     const errs = validateScenario(s);
-    expect(errs).toContain('rounds: 2~3');
+    expect(errs).toContain('rounds: 3');
+    const two = clone();
+    two.rounds = 2;
+    expect(validateScenario(two)).toContain('rounds: 3');
     expect(errs).toContain('clues.mud.locations: 없는 장소 nowhere');
     expect(errs).toContain('clues.shears.pointsTo: 없는 배역 ghost');
     expect(errs).toContain('culprits.cook: 범인 후보(side=candidate) 배역이 아니에요');

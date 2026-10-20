@@ -34,6 +34,10 @@ export interface ScenarioRole {
   /** 본인만 아는 비밀 */
   secret: string;
   goals?: RoleGoal[];
+  /** 연기 도우미: 이렇게 말해 보세요 (예시 대사, 사용자 2026-10-20) */
+  talk?: string[];
+  /** 연기 도우미: 다른 배역에게 물어볼 것 */
+  ask?: string[];
 }
 
 export interface Choice {
@@ -51,6 +55,8 @@ export interface CulpritCase {
   timeline: string[];
   /** 엔딩 해설 기본 문장 (AI 가 실패하면 이대로) */
   ending: string;
+  /** 연기 도우미(범인 쪽만): 의심받을 때 둘러댈 말 */
+  cover?: string[];
   /** 어려움 난이도: 범인 지목 뒤 맞혀야 하는 결정적 증거·수법. 없으면 이 사건은 어려움 불가 */
   hard?: { evidence: Choice; method: Choice };
 }
@@ -74,13 +80,15 @@ export interface Clue {
 export interface Scenario {
   id: string;
   title: string;
+  /** 테스트용 이야기: 혼자 돌려 볼 수 있게 AI 자리를 허용한다 (실제 이야기는 사람만, 사용자 2026-10-20) */
+  test?: boolean;
   theme: { id: string; label: string };
   /** 이야기 고르기 카드의 소개 */
   summary: string;
   /** 오프닝에서 모두에게 공개하는 사건 개요 */
   intro: string;
   players: { min: number; max: number };
-  /** 조사↔토론 라운드 수 (작가가 정한다, 2~3) */
+  /** 조사↔토론 라운드 수. 3 (사용자 2026-10-20 "2라운드로 진행하면 안될 것 같아") */
   rounds: number;
   map: { image?: string; locations: MapLocation[] };
   roles: ScenarioRole[];
@@ -89,6 +97,8 @@ export interface Scenario {
 }
 
 const MIN_CULPRIT_CLUES = 2;
+/** 한 판 30~40분에 맞춘 라운드 수 (사용자 2026-10-20) */
+export const ROUNDS = 3;
 
 /** 형식 검사. 빈 배열이면 통과. 문장은 작가가 바로 고칠 수 있게 칸 경로를 앞에 붙인다 */
 export function validateScenario(s: Scenario): string[] {
@@ -98,7 +108,7 @@ export function validateScenario(s: Scenario): string[] {
   const clueIds = new Set(s.clues.map((c) => c.id));
 
   if (!s.id || !s.title) errs.push('id·title: 비어 있어요');
-  if (!Number.isInteger(s.rounds) || s.rounds < 2 || s.rounds > 3) errs.push('rounds: 2~3');
+  if (s.rounds !== ROUNDS) errs.push(`rounds: ${ROUNDS}`);
   dupes(s.roles.map((r) => r.id)).forEach((d) => errs.push(`roles: 겹치는 id ${d}`));
   dupes(s.map.locations.map((l) => l.id)).forEach((d) => errs.push(`map.locations: 겹치는 id ${d}`));
   dupes(s.clues.map((c) => c.id)).forEach((d) => errs.push(`clues: 겹치는 id ${d}`));
