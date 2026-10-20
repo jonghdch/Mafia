@@ -19,7 +19,7 @@ const MENU = [
 const GUARDED: ReadonlySet<string> = new Set(["/create", "/rooms"]);
 
 export function Home() {
-  useDocTitle("마피아");
+  useDocTitle("머피아");
   const navigate = useNavigate();
   const { profile } = useProfile();
   const [active, setActive] = useState(0);
@@ -93,7 +93,7 @@ export function Home() {
       </header>
 
       <main className={styles.main}>
-        <h1 className={styles.title}>마피아</h1>
+        <h1 className={styles.title}>머피아</h1>
         <nav aria-label="메인 메뉴">
           <ul className={styles.menu}>
             {MENU.map((m, i) => (

@@ -16,7 +16,8 @@ interface Props {
 
 export function useDocTitle(title: string) {
   useEffect(() => {
-    document.title = title === "마피아" ? title : `${title} · 마피아`;
+    // 사이트 이름 = 머피아 (사용자 2026-10-20)
+    document.title = title === "머피아" ? title : `${title} · 머피아`;
   }, [title]);
 }
 
