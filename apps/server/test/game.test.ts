@@ -232,17 +232,32 @@ describe('disconnects during a game', () => {
     expect(before).toBeGreaterThan(0);
   });
 
-  it('a seat that left for good stays in the game and the host moves on', async () => {
+  it('a guest who left for good stays in the game as a disconnected seat', async () => {
     setTimers(SLOW);
     const { room, clients } = await lobby(5, { capacity: 5 });
     const [h, b] = clients as [TestClient, TestClient];
-    const bSeat = b.seatId();
     h.send('start');
     await waitFor(() => room.state.phase === 'role_reveal');
-    await h.room.leave();
-    await waitFor(() => room.state.hostId === bSeat);
+    await b.room.leave();
+    await waitFor(() => (room.state.seats.toJSON() as any[]).some((s) => !s.connected));
+    expect(room.state.hostId).toBe(h.seatId());
     expect(room.state.seats.length).toBe(5);
-    expect((room.state.seats.toJSON() as any[]).filter((s) => !s.connected)).toHaveLength(1);
+  });
+
+  // 게임 중에도 방장이 나가면 방이 닫힌다 (사용자 2026-10-21)
+  it('the host leaving mid-game closes the room for everyone', async () => {
+    setTimers(SLOW);
+    const { room, clients } = await lobby(3, { capacity: 5 });
+    const [h, b] = clients as [TestClient, TestClient];
+    h.send('setAiSeats', 2);
+    await waitFor(() => room.state.seats.length === 5);
+    h.send('start');
+    await waitFor(() => room.state.phase === 'role_reveal');
+    const left: number[] = [];
+    b.room.onLeave((code: number) => left.push(code));
+    await h.room.leave();
+    await waitFor(() => left.length === 1, 5000, 'guest sent out');
+    expect(b.of('closed')).toEqual([{ reason: 'host_left' }]);
   });
 });
 

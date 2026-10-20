@@ -437,20 +437,28 @@ describe('lobby controls', () => {
     expect(room.state.chat[0].text).toBe('안녕');
   });
 
-  it('transfers host to the earliest-joined remaining human when the host leaves', async () => {
+  // 방장이 나가면 방을 닫고 모두 내보낸다 (사용자 2026-10-21, 예전엔 다음 사람에게 넘김)
+  it('closes the room for everyone when the host leaves the lobby', async () => {
     const { room, host } = await makeRoom();
     const b = await join(ts, room.roomId, profile('둘째'));
-    const c = await join(ts, room.roomId, profile('셋째'));
-    const hostSeat = host.seatId();
-    const bSeat = b.seatId();
-    expect(room.state.hostId).toBe(hostSeat);
+    const spec = await join(ts, room.roomId, { ...profile('구경'), spectate: true });
+    const left: number[] = [];
+    b.room.onLeave((code: number) => left.push(code));
+    spec.room.onLeave((code: number) => left.push(code));
     await host.room.leave();
-    await waitFor(() => room.state.hostId === bSeat, 5000, 'host transfer');
-    expect(room.state.seats.length).toBe(2);
-    expect((room.state.seats.toJSON() as any[]).some((s) => s.id === hostSeat)).toBe(false);
+    await waitFor(() => left.length === 2, 5000, 'everyone sent out');
+    expect(b.of('closed')).toEqual([{ reason: 'host_left' }]);
+    expect(spec.of('closed')).toEqual([{ reason: 'host_left' }]);
+    await waitFor(async () => ((await ts.http.get('/api/rooms')).data as any[]).length === 0 || undefined, 5000, 'room gone from the list');
+  });
+
+  it('a guest leaving keeps the room and the host', async () => {
+    const { room, host } = await makeRoom();
+    const b = await join(ts, room.roomId, profile('둘째'));
     await b.room.leave();
-    await waitFor(() => room.state.hostId === c.seatId(), 5000, 'second transfer');
-    await sleep(10);
+    await waitFor(() => room.state.seats.length === 1, 5000, 'guest seat removed');
+    expect(room.state.hostId).toBe(host.seatId());
+    expect(host.of('closed')).toEqual([]);
   });
 
   it('refuses to join once the game started', async () => {

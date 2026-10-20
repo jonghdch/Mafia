@@ -170,18 +170,13 @@ describe('spectator in the lobby', () => {
     await waitFor(() => room.state.spectators.length === 0, 5000, 'spectator removed after the window');
   });
 
-  it('host transfer only considers seated humans', async () => {
+  it('a spectator leaving never closes the room', async () => {
     const { room, host } = await makeRoom();
-    const spec = await spectate(ts, room.roomId, '구경'); // joined second, but is no candidate
-    const guest = await join(ts, room.roomId, profile('손님'));
-    const guestSeat = guest.seatId();
-    await host.room.leave();
-    await waitFor(() => room.state.hostId === guestSeat, 5000, 'host transfer');
-    await guest.room.leave();
-    await waitFor(() => room.state.seats.length === 0);
-    expect(room.state.hostId).toBe('');
-    expect(room.state.spectators.length).toBe(1);
-    expect(spec.of('error')).toEqual([]);
+    const spec = await spectate(ts, room.roomId, '구경');
+    await spec.room.leave();
+    await waitFor(() => room.state.spectators.length === 0);
+    expect(room.state.hostId).toBe(host.seatId());
+    expect(host.of('closed')).toEqual([]);
   });
 });
 

@@ -59,6 +59,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private readonly reconnectWaits = new Map<string, { reject: Function }>(); // seatId -> pending allowReconnection
   private readonly lastChatAt = new Map<string, number>();
   private joinCounter = 0;
+  /** 방장이 나가 방을 닫는 중. 이후의 onLeave 는 정리하지 않는다 */
+  private closing = false;
   private spectatorCounter = 0;
   private aiCounter = 0;
   private session: GameSession | MysterySession | undefined;
@@ -281,6 +283,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   onLeave(client: Client) {
+    if (this.closing) return;
     const specId = this.sessionToSpectator.get(client.sessionId);
     if (specId) {
       this.sessionToSpectator.delete(client.sessionId);
@@ -295,6 +298,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     }
     const seatId = this.sessionToSeat.get(client.sessionId);
     if (!seatId) return; // kicked earlier, already cleaned up
+    // 방장이 나가면(재접속 대기가 끝난 경우 포함) 방을 닫고 모두 내보낸다 (사용자 2026-10-21)
+    if (seatId === this.state.hostId) return this.closeByHost();
     this.sessionToSeat.delete(client.sessionId);
     this.reconnecting.delete(seatId);
     this.reconnectWaits.delete(seatId);
@@ -772,6 +777,17 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const free = pool.filter((n) => !used.has(n));
     if (free.length > 0) return free[randomInt(free.length)]!;
     return `${pool[randomInt(pool.length)]!}${this.aiCounter}`;
+  }
+
+  /** 남은 사람·관전자에게 닫힌 이유를 알리고 내보낸 뒤 방을 없앤다. 목록에서도 바로 빠진다 */
+  private closeByHost() {
+    this.closing = true;
+    void this.lock();
+    for (const c of this.clients) {
+      c.send('closed', { reason: 'host_left' });
+      c.leave(4004, 'host_left');
+    }
+    void this.disconnect();
   }
 
   /** Host = earliest-joined human who is still around; kept if the current host is still valid. */
