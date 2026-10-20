@@ -9,9 +9,19 @@
   letter-spacing: -0.02em;
   margin-bottom: var(--space-1);
 }
+/* 제목·설정 줄 묶음 + 오른쪽 [수정] (사용자 2026-10-21) */
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.titleBlock {
+  min-width: 0;
+}
 .meta {
   color: var(--color-text-muted);
-  margin-bottom: var(--space-4);
 }
 .copied {
   font-size: var(--text-small);
@@ -30,6 +40,43 @@
   font-size: var(--text-body);
   font-weight: 650;
   margin-bottom: var(--space-3);
+}
+/* "참가자 n / n" + (i) */
+.seatsHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+.seatsHead .h2 {
+  margin-bottom: 0;
+}
+.info {
+  position: relative;
+  display: inline-flex;
+}
+/* (i) 바로 오른쪽 작은 안내 카드 (사용자 2026-10-21 "아래로 나오는게 아니라 오른쪽으로") */
+.infoCard {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--space-1));
+  transform: translateY(-50%);
+  z-index: 5;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-input);
+  background: var(--color-surface-raised);
+  box-shadow: var(--dialog-shadow);
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--color-text);
+}
+.divider {
+  margin: var(--space-4) 0 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
 }
 .seats {
   display: grid;
@@ -71,17 +118,6 @@
   gap: 2px;
   font-size: var(--text-small);
   color: var(--color-accent-hover);
-}
-.times {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-}
-@media (max-width: 479px) {
-  .times {
-    grid-template-columns: 1fr;
-  }
 }
 .chat {
   display: flex;
@@ -244,10 +280,13 @@
   font-size: var(--text-small);
   color: var(--color-text-faint);
 }
-/* 프로필 카드 아이콘. AI 빼기 버튼(카드 전체)보다 위 */
-.cardBtn {
+/* ⋯ 메뉴도 카드 전체를 덮는 더블 클릭 버튼보다 위 */
+.menuBtn {
   position: relative;
   z-index: 1;
+}
+/* 아이콘 버튼 (방 설정 수정 연필, 참가자 안내 i) */
+.iconBtn {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -261,12 +300,12 @@
   cursor: pointer;
   transition: color var(--duration-hover) ease-out, background-color var(--duration-hover) ease-out;
 }
-.cardBtn:hover {
+.iconBtn:hover {
   color: var(--color-text);
   background: oklch(1 0 0 / 0.08);
 }
 @media (max-width: 640px) {
-  .cardBtn {
+  .iconBtn {
     width: 44px;
     height: 44px;
   }

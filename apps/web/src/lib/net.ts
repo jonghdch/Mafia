@@ -1,5 +1,5 @@
 import { Client, type Room } from "@colyseus/sdk";
-import type { GameMode } from "@mafia/engine";
+import type { GameMode, SpecialRoles } from "@mafia/engine";
 import { bufferMessages } from "./earlyMessages";
 
 /** 서버와 주고받는 값의 모양. 서버의 protocol.ts 와 맞춘다. */
@@ -56,6 +56,8 @@ export interface RoomSettings {
   /** 방 설정: 밤·낮 길이(초) */
   nightSec: number;
   daySec: number;
+  /** 방장이 정한 직업 구성. 없으면 인원표 */
+  roles?: SpecialRoles;
 }
 
 export interface NetProfile {

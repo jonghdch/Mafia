@@ -313,17 +313,50 @@ describe("room list", () => {
   });
 });
 
+/** 직업 구성 칸을 "마피아 2 · 의사 1 · 경찰 1 · 시민 4" 로 읽는다 */
+const compText = () =>
+  Array.from(screen.getByTestId("composition").querySelectorAll("[data-role]"))
+    .map((r) => `${r.getAttribute("data-role")} ${r.getAttribute("data-count")}`)
+    .join(" · ");
+
 describe("room create", () => {
   it("role preview follows capacity", async () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/create/mafia");
-    const comp = () => screen.getByTestId("composition").textContent;
+    const comp = compText;
     expect(comp()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 4");
     await user.click(screen.getByLabelText("5명"));
     expect(comp()).toBe("마피아 1 · 의사 1 · 경찰 1 · 시민 2");
     await user.click(screen.getByLabelText("7명"));
     expect(comp()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 3");
+  });
+
+  it("the role mix starts at the table and the host can change it; citizens are the rest (사용자 2026-10-21)", async () => {
+    const user = userEvent.setup();
+    seedProfile();
+    renderApp("/create/mafia");
+    const box = screen.getByRole("group", { name: "직업 구성" });
+    expect(within(box).queryByText(/미리보기/)).not.toBeInTheDocument();
+    expect(compText()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 4");
+    expect(within(box).queryByRole("button", { name: "기본값으로" })).not.toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "마피아 늘리기" }));
+    expect(compText()).toBe("마피아 3 · 의사 1 · 경찰 1 · 시민 3");
+    // 8명에서 마피아 4는 나머지와 같아서 안 된다
+    expect(within(box).getByRole("button", { name: "마피아 늘리기" })).toBeDisabled();
+    await user.click(within(box).getByRole("button", { name: "의사 줄이기" }));
+    expect(compText()).toBe("마피아 3 · 의사 0 · 경찰 1 · 시민 4");
+    expect(within(box).getByRole("button", { name: "의사 줄이기" })).toBeDisabled();
+    expect(within(box).getByText("시작할 때 모인 사람이 인원보다 적으면 시민이 줄어요.")).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "기본값으로" }));
+    expect(compText()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 4");
+    // 인원을 바꾸면 그 인원의 기본값
+    await user.click(within(box).getByRole("button", { name: "마피아 줄이기" }));
+    await user.click(screen.getByLabelText("6명"));
+    expect(compText()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 2");
+    expect(within(box).getByRole("button", { name: "마피아 줄이기" })).toBeEnabled();
+    await user.click(within(box).getByRole("button", { name: "마피아 줄이기" }));
+    expect(within(box).getByRole("button", { name: "마피아 줄이기" })).toBeDisabled();
   });
 
   it("mode switch changes the role preview", async () => {
@@ -332,18 +365,18 @@ describe("room create", () => {
     renderApp("/create/mafia");
     expect(screen.getByRole("radio", { name: "클래식" })).toBeChecked();
     await user.click(screen.getByLabelText("베이직"));
-    expect(screen.getByTestId("composition").textContent).toBe("마피아 2 · 시민 6");
+    expect(compText()).toBe("마피아 2 · 시민 6");
     await user.click(screen.getByLabelText("5명"));
-    expect(screen.getByTestId("composition").textContent).toBe("마피아 1 · 시민 4");
+    expect(compText()).toBe("마피아 1 · 시민 4");
     await user.click(screen.getByLabelText("클래식"));
-    expect(screen.getByTestId("composition").textContent).toBe("마피아 1 · 의사 1 · 경찰 1 · 시민 2");
+    expect(compText()).toBe("마피아 1 · 의사 1 · 경찰 1 · 시민 2");
   });
 
   it("the mafia form has no mode picker any more (chosen on the previous step); 방식 = 베이직 | 클래식 | 스토리", async () => {
     seedProfile();
     renderApp("/create/mafia");
     expect(screen.queryByRole("group", { name: "모드" })).not.toBeInTheDocument();
-    const sub = screen.getByRole("group", { name: "마피아 방식" });
+    const sub = screen.getByRole("group", { name: "마피아 모드" });
     expect(within(sub).getByRole("radio", { name: "클래식" })).toBeChecked();
     expect(within(sub).getByRole("radio", { name: /스토리/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("link", { name: /뒤로|모드 고르기/ })).toHaveAttribute("href", "/create");
@@ -361,7 +394,7 @@ describe("room create", () => {
     expect(screen.getByText("곧 열려요")).toBeInTheDocument();
     expect(story).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "클래식" })).toBeChecked();
-    expect(screen.getByTestId("composition").textContent).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 4");
+    expect(compText()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 4");
   });
 
   it("map row is locked in classic and hidden in basic; 특수 규칙 stays locked", async () => {
@@ -378,13 +411,15 @@ describe("room create", () => {
     expect(screen.getByText("특수 규칙")).toBeInTheDocument();
   });
 
-  it("single-option 테마 is plain text, not a radio", async () => {
+  it("테마 is locked like 맵·특수 규칙: shows 안개 마을 with 준비 중, nothing to pick (사용자 2026-10-21)", async () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/create/mafia");
     await user.click(screen.getByRole("tab", { name: "상세" }));
-    expect(screen.getByText("안개 마을")).toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: "안개 마을" })).not.toBeInTheDocument();
+    const row = screen.getByRole("group", { name: "테마" });
+    expect(row).toHaveTextContent("안개 마을");
+    expect(row).toHaveTextContent("준비 중");
+    expect(within(row).queryByRole("radio")).not.toBeInTheDocument();
   });
 
   it("password field only for private, needs 4 digits", async () => {
@@ -418,6 +453,17 @@ describe("room create", () => {
       { name: "내 방", visibility: "public", mode: "basic", theme: "fog-village", capacity: 5, nightSec: 30, daySec: 180 },
       { id: "test-id", nickname: "민지", photo: null },
     );
+  });
+
+  it("a changed role mix is sent with the room; the default mix is not", async () => {
+    const user = userEvent.setup();
+    seedProfile();
+    vi.mocked(net.createRoom).mockResolvedValue(new FakeRoom({ code: "QQQQ", seats: [seat("h1", "민지")] }) as never);
+    renderApp("/create/mafia");
+    await user.click(screen.getByRole("button", { name: "경찰 줄이기" }));
+    await user.click(screen.getByRole("button", { name: "방 만들기" }));
+    await waitFor(() => expect(loc()).toBe("/r/QQQQ"));
+    expect(vi.mocked(net.createRoom).mock.calls.at(-1)![0]).toMatchObject({ roles: { mafia: 2, doctor: 1, police: 0 } });
   });
 
   it("shows a server failure under the button and stays on the page", async () => {

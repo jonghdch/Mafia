@@ -11,6 +11,8 @@ interface Props {
   bare?: boolean;
   /** 넓은 창 (지도 등, 최대 800px) */
   wide?: boolean;
+  /** 틀 있는 창도 바깥을 누르면 닫는다. 입력이 없는 확인 창용 (bare 는 늘 닫힌다) */
+  dismissible?: boolean;
 }
 
 const FOCUSABLE =
@@ -20,7 +22,7 @@ function focusables(root: HTMLElement | null): HTMLElement[] {
   return root ? Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
 }
 
-export function Dialog({ open, onClose, title, children, bare = false, wide = false }: Props) {
+export function Dialog({ open, onClose, title, children, bare = false, wide = false, dismissible = false }: Props) {
   const [mounted, setMounted] = useState(open);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -115,7 +117,7 @@ export function Dialog({ open, onClose, title, children, bare = false, wide = fa
       onKeyDown={onKeyDown}
       onClickCapture={blockWhileClosing}
       onSubmitCapture={blockWhileClosing}
-      onClick={bare ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
+      onClick={bare || dismissible ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
       {...(open ? {} : { inert: "" })}
     >
       <div

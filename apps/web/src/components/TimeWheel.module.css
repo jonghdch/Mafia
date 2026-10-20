@@ -1,0 +1,61 @@
+/* 세 줄만 보이는 시간 휠. 가운데 줄이 고른 값 */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.box {
+  --row: 36px;
+  position: relative;
+  height: calc(var(--row) * 3);
+  overflow: hidden;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-input);
+  background: var(--input-bg);
+  cursor: ns-resize;
+  touch-action: none; /* 끌기를 페이지 스크롤로 넘기지 않는다 */
+  user-select: none;
+}
+/* 가운데 줄 표시 */
+.box::before {
+  content: "";
+  position: absolute;
+  inset: var(--row) 0 auto;
+  height: var(--row);
+  border-block: 1px solid var(--color-border-strong);
+  background: oklch(1 0 0 / 0.04);
+  pointer-events: none;
+}
+.box:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.track {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: transform 160ms ease-out;
+}
+.item {
+  height: var(--row);
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-faint);
+  opacity: 0;
+  transition: opacity 160ms ease-out, color 160ms ease-out;
+}
+.item[data-near] {
+  opacity: 0.6;
+}
+.item[aria-selected="true"] {
+  opacity: 1;
+  color: var(--color-text);
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .item {
+    transition: none;
+  }
+}

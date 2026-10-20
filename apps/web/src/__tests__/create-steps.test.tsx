@@ -31,7 +31,7 @@ describe("room create: step 1 picks the kind", () => {
     renderApp("/create");
     await user.click(screen.getByRole("link", { name: "마피아" }));
     expect(loc()).toBe("/create/mafia");
-    expect(screen.getByRole("group", { name: "마피아 방식" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "마피아 모드" })).toBeInTheDocument();
   });
 });
 
@@ -60,7 +60,7 @@ describe("room create: murder mystery stories", () => {
     expect(await screen.findByText("등대지기의 마지막 밤")).toBeInTheDocument();
     expect(screen.getByLabelText("방 이름")).toBeInTheDocument();
     // 정원은 이야기의 인원 범위만
-    const cap = screen.getByRole("group", { name: "정원" });
+    const cap = screen.getByRole("group", { name: "인원" });
     expect(within(cap).getAllByRole("radio").map((r) => r.getAttribute("value"))).toEqual(["5", "6", "7"]);
     expect(screen.getByRole("button", { name: "방 만들기" })).toBeEnabled();
     expect(screen.getByRole("link", { name: /뒤로|이야기 고르기/ })).toHaveAttribute("href", "/create/mystery");
@@ -128,7 +128,7 @@ describe("room create: murder mystery stories", () => {
     seedProfile();
     renderApp("/create/mystery/test-mansion");
     await user.click(within(await screen.findByRole("group", { name: "대결 방식" })).getByLabelText("개인전"));
-    await user.click(within(screen.getByRole("group", { name: "정원" })).getByLabelText("4명"));
+    await user.click(within(screen.getByRole("group", { name: "인원" })).getByLabelText("4명"));
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0]![0]).toEqual({
@@ -149,9 +149,9 @@ describe("room create: murder mystery stories", () => {
     renderApp("/create/mystery/test-mansion");
     const murder = await screen.findByRole("group", { name: "머피아" });
     expect(within(murder).getByRole("radio", { name: "끔" })).toBeChecked();
-    await user.click(within(screen.getByRole("group", { name: "정원" })).getByLabelText("4명"));
+    await user.click(within(screen.getByRole("group", { name: "인원" })).getByLabelText("4명"));
     await user.click(within(murder).getByLabelText("켬"));
-    const cap = screen.getByRole("group", { name: "정원" });
+    const cap = screen.getByRole("group", { name: "인원" });
     // 이 이야기는 최대 6명이라 남는 선택지가 하나뿐 → 글자로만 보인다
     expect(within(cap).queryByRole("radio", { name: "4명" })).toBeNull();
     expect(cap).toHaveTextContent("6명");

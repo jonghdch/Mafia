@@ -1,0 +1,24 @@
+/* 넘기기(CardCarousel)는 자기 폭만큼 가운데로 펼친다. 틀 없는 창에서도 같은 폭을 잡아 준다 */
+.body {
+  width: min(100vw - 2 * var(--space-4), 960px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+/* 창 뒤로 대기실이 비치지 않게: 옆 카드는 반투명 대신 어둡게 */
+.body [data-side] {
+  opacity: 1;
+  filter: brightness(0.45);
+}
+.body [data-side]:hover {
+  opacity: 1;
+  filter: brightness(0.7);
+}
+.body [data-far] {
+  opacity: 0;
+}
+.selectRow {
+  min-height: var(--target-size);
+}

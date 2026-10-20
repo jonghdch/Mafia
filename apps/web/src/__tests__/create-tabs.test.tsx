@@ -39,8 +39,8 @@ describe("room create tabs (사용자 2026-10-20)", () => {
     renderApp("/create/mafia");
     const general = within(panelOf("일반"));
     expect(general.getByRole("group", { name: "공개 설정" })).toBeInTheDocument();
-    expect(general.getByRole("group", { name: "마피아 방식" })).toBeInTheDocument();
-    expect(general.getByRole("group", { name: "정원" })).toBeInTheDocument();
+    expect(general.getByRole("group", { name: "마피아 모드" })).toBeInTheDocument();
+    expect(general.getByRole("group", { name: "인원" })).toBeInTheDocument();
     expect(general.getByTestId("composition")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "상세" }));
@@ -51,8 +51,8 @@ describe("room create tabs (사용자 2026-10-20)", () => {
 
     await user.click(screen.getByRole("tab", { name: "시간" }));
     const time = within(panelOf("시간"));
-    expect(time.getByLabelText("밤 길이")).toBeInTheDocument();
-    expect(time.getByLabelText("낮 길이")).toBeInTheDocument();
+    expect(time.getByRole("listbox", { name: "밤 시간" })).toBeInTheDocument();
+    expect(time.getByRole("listbox", { name: "낮 시간" })).toBeInTheDocument();
     expect(panelOf("일반")).toHaveAttribute("hidden");
   });
 
@@ -81,11 +81,11 @@ describe("room create tabs (사용자 2026-10-20)", () => {
     await user.clear(screen.getByLabelText("방 이름"));
     await user.type(screen.getByLabelText("방 이름"), "내 방");
     await user.click(screen.getByRole("tab", { name: "시간" }));
-    await user.selectOptions(screen.getByLabelText("밤 길이"), "90");
+    await user.click(within(screen.getByRole("listbox", { name: "밤 시간" })).getByRole("option", { name: "1분 30초" }));
     await user.click(screen.getByRole("tab", { name: "일반" }));
     expect(screen.getByLabelText("방 이름")).toHaveValue("내 방");
     await user.click(screen.getByRole("tab", { name: "시간" }));
-    expect(screen.getByLabelText("밤 길이")).toHaveValue("90");
+    expect(within(screen.getByRole("listbox", { name: "밤 시간" })).getByRole("option", { selected: true })).toHaveTextContent("1분 30초");
   });
 
   it("returns to 일반 and shows the name error when submitting from another tab", async () => {

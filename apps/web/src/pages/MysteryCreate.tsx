@@ -197,7 +197,7 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
 
         <Segmented<string>
           name="capacity"
-          legend="정원"
+          legend="인원"
           value={String(capacity)}
           onChange={(v) => setCapacity(Number(v))}
           options={counts.map((c) => ({ value: String(c), label: `${c}명` }))}

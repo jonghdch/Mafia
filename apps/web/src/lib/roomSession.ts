@@ -1,4 +1,4 @@
-import { DEFAULT_TIMES, type GameMode, type MysteryView, type PlayerView } from "@mafia/engine";
+import { DEFAULT_TIMES, type GameMode, type MysteryView, type PlayerView, type SpecialRoles } from "@mafia/engine";
 import { clearToken, saveToken, type RoomStatus, type Visibility } from "./net";
 import { clearCharacter } from "./characterChoice";
 import { addExp, addGameExp } from "./exp";
@@ -31,6 +31,20 @@ export interface Seat {
   /** 머더 미스터리: 이번 판 페르소나 이름·사진 (모두에게 공개). 비면 닉네임 */
   personaName?: string;
   personaPhoto?: string;
+  /** AI 자리의 기본 이름. 방장이 페르소나를 입히면 nickname 만 바뀐다 */
+  aiName?: string;
+}
+/** 방 설정 수정 창이 보내는 값. 비공개인 채로 password 를 빼면 비밀번호는 그대로 */
+export interface RoomSettings {
+  name?: string;
+  visibility?: Visibility;
+  password?: string;
+  mode?: GameMode;
+  capacity?: number;
+  /** null = 인원표로 */
+  roles?: SpecialRoles | null;
+  nightSec?: number;
+  daySec?: number;
 }
 /** 관전자: 닉네임만 안다 */
 export interface Spectator {
@@ -81,10 +95,14 @@ export interface RoomState {
   difficulty: string;
   /** 머더 미스터리 머피아 옵션 */
   murder: boolean;
+  /** 방장이 정한 직업 구성(마피아·의사·경찰). null = 인원표 */
+  roles: SpecialRoles | null;
   theme: string;
   capacity: number;
   /** 시작할 수 있는 최소 인원 */
   minPlayers: number;
+  /** 정원 최대 (방 설정 수정의 정원 선택지) */
+  maxPlayers: number;
   /** 방 설정: 밤·낮 길이(초). 서버가 안 주면 모드 기본값 */
   nightSec: number;
   daySec: number;
@@ -129,9 +147,11 @@ const EMPTY: RoomState = {
   match: "",
   difficulty: "",
   murder: false,
+  roles: null,
   theme: "",
   capacity: 0,
   minPlayers: 5,
+  maxPlayers: 8,
   nightSec: DEFAULT_TIMES.classic.nightSec,
   daySec: DEFAULT_TIMES.classic.daySec,
   status: "waiting",
@@ -162,6 +182,10 @@ export interface RoomActions {
   setAiSeats(count: number): void;
   /** 대기실에서 고른 AI 한 자리를 뺀다 */
   removeAi(seatId: string): void;
+  /** 방장이 대기실에서 AI 자리에 내 페르소나의 이름·사진을 입힌다. null = 원래 AI 로 */
+  aiPersona(seatId: string, persona: { name: string; photo: string } | null): void;
+  /** 방장이 대기실에서 방 설정을 고친다. 보낸 값만 바뀐다 */
+  setRoom(settings: RoomSettings): void;
   /** 방장이 대기실에서 밤·낮 길이(초)를 바꾼다. 보낸 쪽만 바뀐다 */
   setTimes(times: { nightSec?: number; daySec?: number }): void;
   kick(seatId: string): void;
@@ -281,6 +305,8 @@ export class RoomSession {
       chat: (text) => send("chat")({ text }),
       setAiSeats: (count) => send("setAiSeats")({ count }),
       removeAi: (seatId) => send("removeAi")({ seatId }),
+      aiPersona: (seatId, persona) => send("aiPersona")({ seatId, persona }),
+      setRoom: (settings) => send("setRoom")(settings),
       setTimes: (times) => send("setTimes")(times),
       kick: (seatId) => send("kick")({ seatId }),
       start: () => send("start")(),
@@ -424,7 +450,9 @@ export class RoomSession {
       match: s.match ?? "",
       difficulty: s.difficulty ?? "",
       murder: s.murder === true,
+      roles: s.customRoles === true ? { mafia: s.roleMafia ?? 0, doctor: s.roleDoctor ?? 0, police: s.rolePolice ?? 0 } : null,
       minPlayers: s.minPlayers || 5,
+      maxPlayers: s.maxPlayers || 8,
       nightSec: s.nightSec || DEFAULT_TIMES[mode].nightSec,
       daySec: s.daySec || DEFAULT_TIMES[mode].daySec,
       theme: s.theme ?? "",

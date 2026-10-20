@@ -81,6 +81,10 @@
 .slot :global(button) {
   pointer-events: none;
 }
+/* 가운데(고른) 카드의 버튼은 눌린다: 클론 페르소나 창에서 가운데 카드 뒤집기 (2026-10-21) */
+.slot[aria-checked="true"] :global(button) {
+  pointer-events: auto;
+}
 @media (prefers-reduced-motion: reduce) {
   .slot {
     transition: none;
