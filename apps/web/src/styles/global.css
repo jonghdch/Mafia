@@ -1,3 +1,27 @@
+/*
+ * 교보 손글씨 2025 이유빈 (사건 일지 결과 종이, 사용자 2026-10-22).
+ * 라이선스: 웹사이트·서버 탑재는 허용, 디지털 포맷 변경·재배포는 금지 → 받은 OTF·TTF 를 그대로 쓰고
+ * 퍼블릭 저장소에는 올리지 않는다(.gitignore). 파일이 없으면 기본 글꼴로 보인다.
+ * 받는 곳: https://store.kyobobook.co.kr/handwriting/font
+ */
+/*
+ * 그리운 경찰인권체 (서울경찰청 × 그리운, 사건 일지 종이, 사용자 2026-10-22 "다른 폰트 … 그걸로 적용해볼래").
+ * 라이선스: 모든 용도 자유, 폰트 파일 개작·수정·판매 금지 → 받은 TTF 그대로, 저장소에는 올리지 않는다.
+ * 받는 곳: https://www.griun.co.kr/fonts/polhumanrights
+ */
+@font-face {
+  font-family: "GriunPolHumanrights";
+  src: url("/fonts/Griun_PolHumanrights-Rg.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "KyoboHandwriting2025lyb";
+  /* 같은 서체의 OTF(1.1MB)가 TTF(5.7MB)보다 가벼워 먼저 쓴다. 둘 다 받은 원본 그대로 */
+  src: url("/fonts/KyoboHandwriting2025lyb.otf") format("opentype"), url("/fonts/KyoboHandwriting2025lyb.ttf") format("truetype");
+  font-display: swap;
+}
+
 *,
 *::before,
 *::after {

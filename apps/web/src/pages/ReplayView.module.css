@@ -313,6 +313,11 @@
   text-align: center;
   gap: var(--space-4);
 }
+/* 사건 일지 종이 두 장(결과 종이, 관련 인물·날짜·기록 종이) 안의 모든 글씨는 손글씨 (사용자 2026-10-22) */
+.paper,
+.paper * {
+  font-family: var(--font-handwriting);
+}
 
 
 .result {

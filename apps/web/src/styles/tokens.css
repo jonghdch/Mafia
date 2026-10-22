@@ -56,6 +56,8 @@
   --radius-dialog: 14px;
 
   --font-sans: var(--p-font);
+  /* 사건 일지 종이 글씨. 그리운 경찰인권체 시험 중 (사용자 2026-10-22). 교보 손글씨 2025 이유빈으로 되돌리려면 첫 이름만 바꾼다 */
+  --font-handwriting: "GriunPolHumanrights", var(--p-font);
   --text-body: 15px;
   --text-small: 13px;
   --text-micro: 11px;

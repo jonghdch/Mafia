@@ -16,3 +16,8 @@ AGENTS.md
 CLAUDE.md
 PHASES.md
 ARCHITECTURE.md
+
+# 교보 손글씨 폰트: 재배포 금지 라이선스라 저장소에 올리지 않는다. 직접 받아 apps/web/public/fonts/ 에 둔다 (2026-10-22)
+apps/web/public/fonts/KyoboHandwriting*
+# 그리운 경찰인권체: 파일 개작·판매 금지 라이선스, 같은 이유로 저장소 제외 (2026-10-22)
+apps/web/public/fonts/Griun_*
