@@ -4,7 +4,7 @@ import { DataNotice } from "../components/DataNotice";
 import { PageShell } from "../components/PageShell";
 import ui from "../components/ui.module.css";
 import { NET_ERROR_TEXT } from "../lib/gameText";
-import { findRoom, joinByCode, toNetError, type NetErrorCode } from "../lib/net";
+import { findRoom, joinByCode, spectatorsFull, toNetError, type NetErrorCode } from "../lib/net";
 import { useProfile } from "../lib/ProfileContext";
 import { useRoom } from "../lib/RoomContext";
 import { RoomError } from "./RoomError";
@@ -18,7 +18,13 @@ const GUIDE = [
   "아무도 믿지 마세요. 가장 억울해 보이는 사람이 범인일지도.",
 ];
 
-type Check = { kind: "loading" } | { kind: "ok"; private: boolean; full: boolean } | { kind: "blocked"; code: NetErrorCode };
+type Check =
+  | { kind: "loading" }
+  | { kind: "ok"; private: boolean; full: boolean; spectatorsFull: boolean }
+  | { kind: "blocked"; code: NetErrorCode };
+
+/** 정원이 찬 대기실 안내. 오류가 아니라 관전으로 들어갈 수 있다는 말 (사용자 2026-10-23) */
+const FULL_NOTE = "참가 자리는 찼어요. 관전으로 들어갈 수 있어요.";
 
 /** ROOM_JOIN_01. 들어가기 전에 방이 있는지 · 가득 찼는지 · 시작했는지를 먼저 본다. */
 export function RoomJoin({ code }: { code: string }) {
@@ -40,7 +46,9 @@ export function RoomJoin({ code }: { code: string }) {
       const info = await findRoom(code);
       if (!info) setCheck({ kind: "blocked", code: "room_not_found" });
       else if (info.status === "playing") setCheck({ kind: "blocked", code: "game_started" });
-      else setCheck({ kind: "ok", private: info.visibility === "private", full: info.status === "full" });
+      else {
+        setCheck({ kind: "ok", private: info.visibility === "private", full: info.status === "full", spectatorsFull: spectatorsFull(info) });
+      }
     } catch (e) {
       setCheck({ kind: "blocked", code: toNetError(e).code });
     }
@@ -73,10 +81,15 @@ export function RoomJoin({ code }: { code: string }) {
 
   const needsPassword = check.private && (!invite || inviteFailed);
   const passwordOk = !needsPassword || /^\d{4}$/.test(password);
+  // 정원이 찼거나 방 목록에서 [관전하기] 로 왔으면 관전이 기본 버튼 (사용자 2026-10-23)
+  const watchFirst = check.full || (params.get("spectate") === "1" && !check.spectatorsFull);
+  const canEnter = agreed && passwordOk && !busy;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!check.full) void enter(false);
+    if (watchFirst) {
+      if (!check.spectatorsFull) void enter(true);
+    } else void enter(false);
   };
 
   /** spectate = 자리 없이 구경만 (대기실에서만, 정원이 차도 가능) */
@@ -147,17 +160,34 @@ export function RoomJoin({ code }: { code: string }) {
             ? "초대 링크가 맞지 않아요. 비밀번호를 입력해 주세요."
             : inlineError
               ? NET_ERROR_TEXT[inlineError]
-              : check.full
-                ? NET_ERROR_TEXT.room_full
+              : check.full && check.spectatorsFull
+                ? NET_ERROR_TEXT.spectators_full
                 : ""}
         </p>
+        {check.full && !check.spectatorsFull && (
+          <p className={styles.note} role="status">
+            {FULL_NOTE}
+          </p>
+        )}
 
+        {/* 기본 버튼(Enter)은 하나: 정원이 차면 [관전하기], 아니면 [마을로 들어가기] */}
         <div className={styles.submit}>
-          <button type="button" className={ui.button} disabled={!agreed || !passwordOk || busy} onClick={() => void enter(true)}>
-            관전하기
+          <button
+            type={watchFirst ? "submit" : "button"}
+            className={watchFirst ? `${ui.button} ${ui.primary}` : ui.button}
+            disabled={!canEnter || check.spectatorsFull}
+            title={check.spectatorsFull ? "관전 자리가 가득 찼어요" : undefined}
+            onClick={watchFirst ? undefined : () => void enter(true)}
+          >
+            {busy && watchFirst ? "들어가는 중…" : "관전하기"}
           </button>
-          <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={!agreed || !passwordOk || busy || check.full}>
-            {busy ? "들어가는 중…" : "마을로 들어가기"}
+          <button
+            type={watchFirst ? "button" : "submit"}
+            className={watchFirst ? ui.button : `${ui.button} ${ui.primary}`}
+            disabled={!canEnter || check.full}
+            onClick={watchFirst ? () => void enter(false) : undefined}
+          >
+            {busy && !watchFirst ? "들어가는 중…" : "마을로 들어가기"}
           </button>
         </div>
       </form>

@@ -82,6 +82,7 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
         capacity: m.capacity,
         status: m.status,
         spectators: m.spectators ?? 0,
+        spectatorMax: m.spectatorMax ?? limits.spectatorMax,
         host: m.host ?? '',
       };
     });
@@ -96,7 +97,16 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
       return;
     }
     const m = room.metadata as RoomListing;
-    res.json({ roomId: room.roomId, visibility: m.visibility, status: m.status, players: m.players, capacity: m.capacity });
+    // 관전 자리가 남았는지도 준다: 정원이 찬 방은 입장 화면이 [관전하기] 를 앞세운다 (사용자 2026-10-23)
+    res.json({
+      roomId: room.roomId,
+      visibility: m.visibility,
+      status: m.status,
+      players: m.players,
+      capacity: m.capacity,
+      spectators: m.spectators ?? 0,
+      spectatorMax: m.spectatorMax ?? limits.spectatorMax,
+    });
   });
 }
 

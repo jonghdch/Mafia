@@ -21,6 +21,8 @@ export interface RoomListing {
   status: RoomStatus;
   /** 관전 중인 사람 수 */
   spectators: number;
+  /** 관전 자리 수. 예전 서버는 안 줄 수 있다 (그때는 SPECTATOR_MAX_FALLBACK) */
+  spectatorMax?: number;
   /** 방장 닉네임. 예전 서버는 안 줄 수 있다 */
   host?: string;
 }
@@ -31,6 +33,17 @@ export interface RoomInfo {
   status: RoomStatus;
   players: number;
   capacity: number;
+  /** 관전 중인 사람 수·관전 자리 수. 예전 서버는 안 줄 수 있다 */
+  spectators?: number;
+  spectatorMax?: number;
+}
+
+/** 서버가 관전 자리 수를 안 줄 때 쓰는 값. 서버 config.ts 의 limits.spectatorMax 와 같다 (사용자 2026-10-21 "2개 고정") */
+export const SPECTATOR_MAX_FALLBACK = 2;
+
+/** 관전 자리가 다 찼는지. 모르는 값은 남은 것으로 본다 (최종 판단은 서버가 spectators_full 로 한다) */
+export function spectatorsFull(r: { spectators?: number; spectatorMax?: number }): boolean {
+  return (r.spectators ?? 0) >= (r.spectatorMax ?? SPECTATOR_MAX_FALLBACK);
 }
 
 /** 머더 미스터리 방 (사용자 2026-10-20: 방장이 대결 방식·난이도를 고른다) */

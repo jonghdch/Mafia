@@ -24,6 +24,8 @@ export interface RoomListing {
   status: RoomStatus;
   /** 관전 중인 사람 수 */
   spectators: number;
+  /** 관전 자리 수 (limits.spectatorMax). 정원이 찬 방의 [관전하기] 를 막을지 웹이 이걸로 정한다 (사용자 2026-10-23) */
+  spectatorMax: number;
   /** 방장 닉네임 (방 목록에 보인다) */
   host: string;
 }

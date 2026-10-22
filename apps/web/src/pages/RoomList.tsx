@@ -6,7 +6,7 @@ import { PageShell } from "../components/PageShell";
 import { Segmented } from "../components/Segmented";
 import ui from "../components/ui.module.css";
 import { NET_ERROR_TEXT } from "../lib/gameText";
-import { joinByCode, listRooms, toNetError, type NetErrorCode } from "../lib/net";
+import { joinByCode, listRooms, spectatorsFull, toNetError, type NetErrorCode } from "../lib/net";
 import { useProfile } from "../lib/ProfileContext";
 import { CODE_PATTERN, MODES, MODE_LABEL, STATUS_LABEL, modeLabel, type RoomListing } from "../lib/rooms";
 import { useRoom } from "../lib/RoomContext";
@@ -78,7 +78,11 @@ export function RoomList() {
   const [mode, setMode] = useState(ALL);
   const [onlyWaiting, setOnlyWaiting] = useState(false);
   const [code, setCode] = useState("");
-  const [target, setTarget] = useState<{ open: boolean; room: RoomListing | null }>({ open: false, room: null });
+  const [target, setTarget] = useState<{ open: boolean; room: RoomListing | null; spectate: boolean }>({
+    open: false,
+    room: null,
+    spectate: false,
+  });
   const { load, retry } = useRoomList();
 
   const rooms = (load.kind === "ready" ? load.rooms : []).filter(
@@ -88,9 +92,11 @@ export function RoomList() {
       (!onlyWaiting || r.status === "waiting"),
   );
 
+  /** 정원이 찬 대기실은 관전으로 들어간다 (사용자 2026-10-23 "참가자 꽉차도 플레이 시작 안하면 관전자로 사람 들어갈 수 있게 해") */
   const join = (r: RoomListing) => {
-    if (r.visibility === "private") setTarget({ open: true, room: r });
-    else navigate(`/r/${r.code}`);
+    const spectate = r.status === "full";
+    if (r.visibility === "private") setTarget({ open: true, room: r, spectate });
+    else navigate(spectate ? `/r/${r.code}?spectate=1` : `/r/${r.code}`);
   };
 
   const submitCode = (e: FormEvent) => {
@@ -182,7 +188,11 @@ export function RoomList() {
           </thead>
           <tbody>
             {rooms.map((r) => {
-              const blocked = r.status !== "waiting";
+              const watch = r.status === "full";
+              const noSeat = watch && spectatorsFull(r);
+              const blocked = r.status === "playing" || noSeat;
+              // 버튼: 대기 중 = [들어가기], 정원 참 = [관전하기] (관전 자리도 차면 [관전 마감] 비활성), 게임 중 = [들어가기] 비활성
+              const label = !watch ? "들어가기" : noSeat ? "관전 마감" : "관전하기";
               return (
                 <tr key={r.code}>
                   <th scope="row" className={styles.name}>
@@ -207,10 +217,11 @@ export function RoomList() {
                       type="button"
                       className={ui.button}
                       disabled={blocked}
-                      aria-label={`${r.name} 들어가기`}
+                      aria-label={`${r.name} ${label}`}
+                      title={noSeat ? "참가 자리와 관전 자리가 모두 찼어요" : undefined}
                       onClick={() => join(r)}
                     >
-                      들어가기
+                      {label}
                     </button>
                   </td>
                 </tr>
@@ -223,6 +234,7 @@ export function RoomList() {
       <PasswordDialog
         open={target.open}
         room={target.room}
+        spectate={target.spectate}
         onClose={() => setTarget((t) => ({ ...t, open: false }))}
         onSuccess={(r) => navigate(`/r/${r.code}`)}
       />
@@ -233,11 +245,13 @@ export function RoomList() {
 function PasswordDialog({
   open,
   room,
+  spectate,
   onClose,
   onSuccess,
 }: {
   open: boolean;
   room: RoomListing | null;
+  spectate: boolean;
   onClose: () => void;
   onSuccess: (r: RoomListing) => void;
 }) {
@@ -251,16 +265,28 @@ function PasswordDialog({
         <>
           <Lock size={18} aria-hidden="true" />
           {room?.name}
+          {spectate && " 관전"}
         </>
       }
     >
-      {room && <PasswordForm room={room} onClose={onClose} onSuccess={onSuccess} />}
+      {room && <PasswordForm room={room} spectate={spectate} onClose={onClose} onSuccess={onSuccess} />}
     </Dialog>
   );
 }
 
-/** 비밀번호는 서버가 확인한다. 맞으면 이 자리에서 바로 방에 들어간다. 데이터 고지는 이 창에서 뺐다 (사용자 2026-10-21) */
-function PasswordForm({ room, onClose, onSuccess }: { room: RoomListing; onClose: () => void; onSuccess: (r: RoomListing) => void }) {
+/** 비밀번호는 서버가 확인한다. 맞으면 이 자리에서 바로 방에 들어간다. 데이터 고지는 이 창에서 뺐다 (사용자 2026-10-21)
+ *  spectate = 정원이 찬 방이라 관전으로 들어간다 (사용자 2026-10-23) */
+function PasswordForm({
+  room,
+  spectate,
+  onClose,
+  onSuccess,
+}: {
+  room: RoomListing;
+  spectate: boolean;
+  onClose: () => void;
+  onSuccess: (r: RoomListing) => void;
+}) {
   const { profile } = useProfile();
   const { session } = useRoom();
   const [pw, setPw] = useState("");
@@ -273,7 +299,10 @@ function PasswordForm({ room, onClose, onSuccess }: { room: RoomListing; onClose
     setBusy(true);
     setError(null);
     try {
-      const joined = await joinByCode(room.code, { id: profile.id, nickname: profile.nickname, photo: profile.photo }, { password: pw });
+      const joined = await joinByCode(room.code, { id: profile.id, nickname: profile.nickname, photo: profile.photo }, {
+        password: pw,
+        ...(spectate ? { spectate: true } : {}),
+      });
       await session.adopt(joined);
       onSuccess(room);
     } catch (err) {
@@ -306,9 +335,12 @@ function PasswordForm({ room, onClose, onSuccess }: { room: RoomListing; onClose
           {error ? NET_ERROR_TEXT[error] : ""}
         </p>
       </div>
+      {spectate && <p className={styles.pwNote}>참가 자리는 찼어요. 관전으로 들어가요.</p>}
       {/* [입장] [취소] 가운데 (사용자 2026-10-21) */}
       <div className={styles.pwFooter}>
-        <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={busy || pw.length !== 4}>입장</button>
+        <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={busy || pw.length !== 4}>
+          {spectate ? "관전하기" : "입장"}
+        </button>
         <button type="button" className={ui.button} onClick={onClose}>취소</button>
       </div>
     </form>

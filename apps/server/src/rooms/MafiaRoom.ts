@@ -909,6 +909,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       capacity: s.capacity,
       status: s.status as RoomStatus,
       spectators: s.spectators.length,
+      spectatorMax: limits.spectatorMax,
       host: s.seats.find((x) => x.id === s.hostId)?.nickname ?? '',
     };
     this.setMetadata(meta).catch(() => {});

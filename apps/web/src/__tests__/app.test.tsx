@@ -255,12 +255,13 @@ describe("room list", () => {
     expect(await rows()).toHaveLength(5);
   });
 
-  it("disables full and in-game rooms", async () => {
+  it("disables in-game rooms; full rooms offer 관전하기 instead (사용자 2026-10-23)", async () => {
     seedProfile();
     renderApp("/rooms");
     await rows();
-    expect(screen.getByRole("button", { name: "안개 낀 항구 들어가기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "안개 낀 항구 관전하기" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "동아리 모임 들어가기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "퇴근 후 한 판 들어가기" })).toBeDisabled();
   });
 
   it("the server checks the password: wrong shows a message, right enters", async () => {

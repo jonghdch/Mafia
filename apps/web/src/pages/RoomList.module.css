@@ -101,6 +101,12 @@ td[data-status="playing"] {
   letter-spacing: 0.3em;
   text-align: center;
 }
+/* 정원이 찬 비공개 방: 관전으로 들어간다는 한 줄 (사용자 2026-10-23) */
+.pwNote {
+  text-align: center;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
 .pwFooter {
   display: flex;
   justify-content: center;

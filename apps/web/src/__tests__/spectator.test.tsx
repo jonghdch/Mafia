@@ -83,16 +83,45 @@ describe("RoomJoin: 관전하기", () => {
     await waitFor(() => expect(net.joinByCode).toHaveBeenCalledWith("ABCD", expect.anything(), { password: "1234", spectate: true }));
   });
 
-  it("a full room in the lobby: 들어가기 is disabled, 관전하기 still works", async () => {
+  // 정원이 차도 시작 전이면 관전으로 (사용자 2026-10-23 "참가자 꽉차도 플레이 시작 안하면 관전자로 사람 들어갈 수 있게 해")
+  it("a full room in the lobby: says 관전 is possible, 관전하기 is the primary (Enter) button", async () => {
     seedProfile();
     const user = userEvent.setup();
-    vi.mocked(net.findRoom).mockResolvedValue(info({ status: "full", players: 6 }));
+    vi.mocked(net.findRoom).mockResolvedValue(info({ status: "full", players: 6, spectators: 1, spectatorMax: 2 }));
     vi.mocked(net.joinByCode).mockResolvedValue(new FakeRoom({ seats: humans }) as never);
     renderApp("/r/ABCD");
-    expect(await screen.findByRole("alert")).toHaveTextContent("정원이 찼어요");
+    expect(await screen.findByText("참가 자리는 찼어요. 관전으로 들어갈 수 있어요.")).toBeInTheDocument();
+    expect(screen.queryByText(/자리가 나는 다른 방을 찾아/)).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("위 내용을 확인했습니다"));
     expect(screen.getByRole("button", { name: "마을로 들어가기" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "관전하기" }));
+    const watchBtn = screen.getByRole("button", { name: "관전하기" });
+    expect(watchBtn).toHaveAttribute("type", "submit");
+    expect(watchBtn.className).toMatch(/primary/);
+    await user.click(watchBtn);
+    await waitFor(() => expect(net.joinByCode).toHaveBeenCalledWith("ABCD", expect.anything(), { spectate: true }));
+  });
+
+  it("a full room whose spectator seats are full too: both buttons off and the spectators_full text", async () => {
+    seedProfile();
+    const user = userEvent.setup();
+    vi.mocked(net.findRoom).mockResolvedValue(info({ status: "full", players: 6, spectators: 2, spectatorMax: 2 }));
+    renderApp("/r/ABCD");
+    expect(await screen.findByRole("alert")).toHaveTextContent("관전 자리가 가득 찼어요");
+    await user.click(screen.getByLabelText("위 내용을 확인했습니다"));
+    expect(screen.getByRole("button", { name: "관전하기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "마을로 들어가기" })).toBeDisabled();
+    expect(net.joinByCode).not.toHaveBeenCalled();
+  });
+
+  it("?spectate=1 from the room list makes 관전하기 the Enter button even if a seat freed up", async () => {
+    seedProfile();
+    const user = userEvent.setup();
+    vi.mocked(net.joinByCode).mockResolvedValue(new FakeRoom({ seats: humans }) as never);
+    renderApp("/r/ABCD?spectate=1");
+    await user.click(await screen.findByLabelText("위 내용을 확인했습니다"));
+    expect(screen.getByRole("button", { name: "관전하기" })).toHaveAttribute("type", "submit");
+    expect(screen.getByRole("button", { name: "마을로 들어가기" })).toBeEnabled();
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(net.joinByCode).toHaveBeenCalledWith("ABCD", expect.anything(), { spectate: true }));
   });
 
@@ -114,6 +143,60 @@ describe("RoomJoin: 관전하기", () => {
     await user.click(await screen.findByLabelText("위 내용을 확인했습니다"));
     await user.click(screen.getByRole("button", { name: "관전하기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("관전 자리가 가득 찼어요");
+  });
+});
+
+describe("RoomList: 정원이 찬 방은 관전하기 (사용자 2026-10-23)", () => {
+  const full = { ...ROOMS[0]!, code: "FULL", name: "꽉 찬 방", players: 8, capacity: 8, status: "full" as const };
+
+  it("a full public room: enabled 관전하기 that opens the join screen in spectate mode", async () => {
+    seedProfile();
+    const user = userEvent.setup();
+    vi.mocked(net.listRooms).mockResolvedValue([{ ...full, spectators: 1, spectatorMax: 2 }]);
+    renderApp("/rooms");
+    const btn = await screen.findByRole("button", { name: "꽉 찬 방 관전하기" });
+    expect(btn).toBeEnabled();
+    await user.click(btn);
+    expect(screen.getByTestId("loc").textContent).toBe("/r/FULL?spectate=1");
+  });
+
+  it("a full private room: the password dialog says 관전 and joins with spectate", async () => {
+    seedProfile();
+    const user = userEvent.setup();
+    vi.mocked(net.listRooms).mockResolvedValue([{ ...full, visibility: "private" }]);
+    vi.mocked(net.joinByCode).mockResolvedValue(new FakeRoom({ code: "FULL", visibility: "private", seats: humans }) as never);
+    renderApp("/rooms");
+    await user.click(await screen.findByRole("button", { name: "꽉 찬 방 관전하기" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("꽉 찬 방 관전");
+    expect(within(dialog).queryByRole("button", { name: "입장" })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("비밀번호"), "1234");
+    await user.click(within(dialog).getByRole("button", { name: "관전하기" }));
+    await waitFor(() => expect(net.joinByCode).toHaveBeenCalledWith("FULL", expect.anything(), { password: "1234", spectate: true }));
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).toBe("/r/FULL"));
+  });
+
+  it("spectator seats full too: disabled 관전 마감 with a tooltip", async () => {
+    seedProfile();
+    vi.mocked(net.listRooms).mockResolvedValue([{ ...full, spectators: 2, spectatorMax: 2 }]);
+    renderApp("/rooms");
+    const btn = await screen.findByRole("button", { name: "꽉 찬 방 관전 마감" });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("title", "참가 자리와 관전 자리가 모두 찼어요");
+  });
+
+  it("falls back to 2 spectator seats when the server does not say", async () => {
+    seedProfile();
+    vi.mocked(net.listRooms).mockResolvedValue([{ ...full, spectators: 2 }]);
+    renderApp("/rooms");
+    expect(await screen.findByRole("button", { name: "꽉 찬 방 관전 마감" })).toBeDisabled();
+  });
+
+  it("a room in play stays blocked", async () => {
+    seedProfile();
+    vi.mocked(net.listRooms).mockResolvedValue([{ ...full, status: "playing" }]);
+    renderApp("/rooms");
+    expect(await screen.findByRole("button", { name: "꽉 찬 방 들어가기" })).toBeDisabled();
   });
 });
 

@@ -43,6 +43,7 @@ describe('room creation and HTTP', () => {
       capacity: 6,
       status: 'waiting',
       spectators: 0,
+      spectatorMax: 2,
       // 방 목록 상태 오른쪽에 방장 이름 (사용자 2026-10-21)
       host: '방장',
     });
@@ -50,7 +51,7 @@ describe('room creation and HTTP', () => {
     expect(raw).not.toMatch(/1234|password|hash|salt/i);
 
     const one = (await ts.http.get(`/api/rooms/${item.code.toLowerCase()}`)).data as any;
-    expect(one).toEqual({ roomId: room.roomId, visibility: 'private', status: 'waiting', players: 1, capacity: 6 });
+    expect(one).toEqual({ roomId: room.roomId, visibility: 'private', status: 'waiting', players: 1, capacity: 6, spectators: 0, spectatorMax: 2 });
     await expect(ts.http.get('/api/rooms/ZZZZ')).rejects.toMatchObject({ statusCode: 404 });
   });
 
@@ -141,6 +142,11 @@ describe('join and auth', () => {
     expect(await joinError(ts, room.roomId, profile('여섯째'))).toBe('room_full');
     const info = (await ts.http.get(`/api/rooms/${room.state.code}`)).data as any;
     expect(info.status).toBe('full');
+    // 정원이 차도 시작 전이면 관전으로는 들어온다. 입장 화면이 쓰도록 관전 수도 준다 (사용자 2026-10-23)
+    await join(ts, room.roomId, { ...profile('구경'), spectate: true });
+    await waitFor(() => room.state.spectators.length === 1 || undefined);
+    const after = (await ts.http.get(`/api/rooms/${room.state.code}`)).data as any;
+    expect(after).toMatchObject({ status: 'full', spectators: 1, spectatorMax: limits.spectatorMax });
   });
 
   it('counts AI seats against capacity', async () => {
