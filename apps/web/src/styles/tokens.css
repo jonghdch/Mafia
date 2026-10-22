@@ -72,6 +72,8 @@
 
   /* ---- component ---- */
   --button-bg: var(--color-surface-raised);
+  /* 검은 바탕에서 어두운 버튼이 묻히지 않게 테두리를 조금 밝게 (사용자 2026-10-23 "검은색의 버튼들은 테두리좀 넣어") */
+  --button-border: oklch(1 0 0 / 0.32);
   --button-bg-hover: oklch(0.26 0.008 20);
   --button-primary-bg: var(--color-accent);
   --button-primary-bg-hover: var(--color-accent-hover);

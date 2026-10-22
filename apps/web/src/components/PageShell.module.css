@@ -36,6 +36,18 @@
 .action {
   justify-self: end;
 }
+/* 게임 준비 화면: 제목 맨 왼쪽 · 남은 시간 한가운데 · [나가기] 맨 오른쪽 (사용자 2026-10-23) */
+.bar.full {
+  max-width: none;
+}
+.start {
+  justify-self: start;
+  word-break: keep-all;
+}
+.center {
+  justify-self: center;
+  white-space: nowrap;
+}
 .main {
   max-width: 560px;
   margin: 0 auto;

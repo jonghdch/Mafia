@@ -146,7 +146,18 @@ describe("MM_ROLE_01 reading: role + persona (사용자 2026-10-20)", () => {
   it("[다음] opens the persona picker; [이전] goes back to the role", async () => {
     const { user } = await open(mview());
     await toPersonaStep(user);
-    expect(screen.getByRole("region", { name: /이번 판 페르소나/ })).toHaveTextContent("모두에게 보임");
+    // 공개 범위 안내는 (i) 를 눌러야 보인다 (사용자 2026-10-23)
+    const persona = screen.getByRole("region", { name: "이번 판 페르소나" });
+    expect(persona).not.toHaveTextContent("모두에게 보임");
+    const info = within(persona).getByRole("button", { name: "페르소나 공개 범위" });
+    await user.click(info);
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    expect(within(persona).getByRole("note")).toHaveTextContent("고른 페르소나의 이름·사진은 모두에게 보여요.");
+    await user.click(info);
+    expect(within(persona).queryByRole("note")).toBeNull();
+    await user.click(info);
+    await user.keyboard("{Escape}");
+    expect(within(persona).queryByRole("note")).toBeNull();
     expect(screen.getByText("내 프로필", { selector: "span" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "당신의 배역" })).toBeNull();
     // [이전]은 [다음]과 같은 크기
@@ -155,6 +166,15 @@ describe("MM_ROLE_01 reading: role + persona (사용자 2026-10-20)", () => {
     expect(screen.getByRole("button", { name: "다음" })).toHaveClass("next");
     expect(screen.getByRole("region", { name: "당신의 배역" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /이번 판 페르소나/ })).toBeNull();
+  });
+
+  it("header: title far left, remaining time in the centre slot, leave far right (사용자 2026-10-23)", async () => {
+    await open(mview());
+    const title = screen.getByRole("heading", { level: 1 });
+    const bar = title.parentElement!;
+    expect(Array.from(bar.children).map((c) => c.className.split(" ").pop())).toEqual(["start", "center", "action"]);
+    expect(within(bar.children[1] as HTMLElement).getByLabelText("남은 시간")).toBeInTheDocument();
+    expect(within(bar.children[2] as HTMLElement).getByRole("button", { name: "나가기" })).toBeInTheDocument();
   });
 
   it("already ready (e.g. back after a reconnect) lands on the persona step with [준비 취소]", async () => {

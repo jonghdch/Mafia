@@ -10,6 +10,8 @@ interface Props {
   /** onClick 에서 preventDefault 하면 이동을 막을 수 있다 (저장 안 한 변경 확인 등) */
   back?: { to: string; label: string; onClick?: (e: MouseEvent<HTMLAnchorElement>) => void };
   action?: ReactNode;
+  /** 머리줄 한가운데(남은 시간 등). 주면 제목은 맨 왼쪽, action 은 맨 오른쪽, 머리줄은 화면 전체 폭 (사용자 2026-10-23) */
+  center?: ReactNode;
   width?: "narrow" | "wide";
   children: ReactNode;
 }
@@ -21,23 +23,31 @@ export function useDocTitle(title: string) {
   }, [title]);
 }
 
-export function PageShell({ title, heading, back, action, width = "narrow", children }: Props) {
+export function PageShell({ title, heading, back, action, center, width = "narrow", children }: Props) {
   useDocTitle(title);
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <div className={`${styles.bar} ${width === "wide" ? styles.wide : ""}`}>
-          {back ? (
-            <Link to={back.to} className={styles.back} onClick={back.onClick}>
-              <ChevronLeft size={18} aria-hidden="true" />
-              {back.label}
-            </Link>
-          ) : (
-            <span />
-          )}
-          <h1 className={styles.title}>{heading ?? title}</h1>
-          <div className={styles.action}>{action}</div>
-        </div>
+        {center !== undefined ? (
+          <div className={`${styles.bar} ${styles.full}`}>
+            <h1 className={`${styles.title} ${styles.start}`}>{heading ?? title}</h1>
+            <div className={styles.center}>{center}</div>
+            <div className={styles.action}>{action}</div>
+          </div>
+        ) : (
+          <div className={`${styles.bar} ${width === "wide" ? styles.wide : ""}`}>
+            {back ? (
+              <Link to={back.to} className={styles.back} onClick={back.onClick}>
+                <ChevronLeft size={18} aria-hidden="true" />
+                {back.label}
+              </Link>
+            ) : (
+              <span />
+            )}
+            <h1 className={styles.title}>{heading ?? title}</h1>
+            <div className={styles.action}>{action}</div>
+          </div>
+        )}
       </header>
       <main className={`${styles.main} ${width === "wide" ? styles.wide : ""}`}>{children}</main>
     </div>

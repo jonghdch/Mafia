@@ -28,14 +28,12 @@ function SpectatorRole() {
   return (
     <PageShell
       title="게임 준비"
-      action={
-        <div className={styles.head}>
-          <span className={styles.timer} aria-label="남은 시간">
-            {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
-          </span>
-          <SpectatorLeave />
-        </div>
+      center={
+        <span className={styles.timer} aria-label="남은 시간">
+          {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
+        </span>
       }
+      action={<SpectatorLeave />}
     >
       <p className={ui.hint} role="status">참가자들이 직업을 확인하는 중이에요</p>
     </PageShell>
@@ -81,14 +79,12 @@ function PlayerRole() {
   return (
     <PageShell
       title="게임 준비"
-      action={
-        <div className={styles.head}>
-          <span className={styles.timer} aria-label="남은 시간">
-            {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
-          </span>
-          <LeaveButton />
-        </div>
+      center={
+        <span className={styles.timer} aria-label="남은 시간">
+          {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
+        </span>
       }
+      action={<LeaveButton />}
     >
       <div className={styles.page}>
         <section className={styles.card} aria-labelledby="role-title">
@@ -102,7 +98,7 @@ function PlayerRole() {
           )}
         </section>
 
-        <PersonaPicker note="(나만 보임)" choice={choice} onPick={pick} disabled={ready} />
+        <PersonaPicker note="고른 페르소나는 나만 보여요." choice={choice} onPick={pick} disabled={ready} />
 
         <div className={styles.readyRow}>
           <ErrorLine error={state.lastError} />

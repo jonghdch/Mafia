@@ -43,6 +43,12 @@
   justify-content: space-between;
   margin-bottom: var(--space-3);
 }
+/* 제목 + (i) 안내 (사용자 2026-10-23) */
+.charTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
 .h2 {
   font-size: var(--text-body);
   font-weight: 650;

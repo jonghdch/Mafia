@@ -5,7 +5,7 @@
   gap: var(--space-2);
   min-height: var(--target-size);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--button-border);
   border-radius: var(--radius-input);
   background: var(--button-bg);
   color: var(--color-text);

@@ -29,14 +29,12 @@ export function MysteryRole({ v, spectator }: { v: MysteryView; spectator: boole
   return (
     <PageShell
       title={`게임 준비 · ${v.story.title}`}
-      action={
-        <div className={roleStyles.head}>
-          <span className={roleStyles.timer} aria-label="남은 시간">
-            {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
-          </span>
-          {spectator ? <SpectatorLeave /> : <LeaveButton />}
-        </div>
+      center={
+        <span className={roleStyles.timer} aria-label="남은 시간">
+          {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
+        </span>
       }
+      action={spectator ? <SpectatorLeave /> : <LeaveButton />}
     >
       {spectator ? <p className={ui.hint} role="status">참가자들이 배역을 확인하는 중이에요</p> : <PlayerRole v={v} />}
     </PageShell>
@@ -155,7 +153,7 @@ function PlayerRole({ v }: { v: MysteryView }) {
         </>
       ) : (
         <>
-          <PersonaPicker note="(이름·사진은 모두에게 보임)" choice={choice} onPick={pick} disabled={ready} />
+          <PersonaPicker note="고른 페르소나의 이름·사진은 모두에게 보여요." choice={choice} onPick={pick} disabled={ready} />
 
           <div className={roleStyles.readyRow}>
             <ErrorLine error={state.lastError} />

@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { CardCarousel, type CarouselItem } from "./CardCarousel";
 import { IdCard } from "./IdCard";
+import { InfoTip } from "./InfoTip";
 import { PersonaCard } from "./PersonaCard";
 import ui from "./ui.module.css";
 import { userCode } from "../lib/auth";
@@ -21,8 +22,8 @@ function sideBySide<T>(list: T[]): { left: T[]; right: T[] } {
 }
 
 interface Props {
-  /** 제목 옆 안내 (마피아 "나만 보임" / 머더 미스터리 "모두에게 보임") */
-  note: ReactNode;
+  /** 제목 옆 (i) 를 누르면 보이는 안내 (마피아 "나만 보임" / 머더 미스터리 "모두에게 보임") */
+  note: string;
   choice: Exclude<Choice, null>;
   onPick(choice: Exclude<Choice, null>): void;
   /** 준비한 뒤에는 바꾸지 못한다 */
@@ -79,7 +80,10 @@ export function PersonaPicker({ note, choice, onPick, disabled }: Props) {
   return (
     <section aria-labelledby="char-title" className={styles.charSection}>
       <div className={styles.charHead}>
-        <h2 id="char-title" className={styles.h2}>이번 판 페르소나 <span className={ui.hint}>{note}</span></h2>
+        <div className={styles.charTitle}>
+          <h2 id="char-title" className={styles.h2}>이번 판 페르소나</h2>
+          <InfoTip label="페르소나 공개 범위">{note}</InfoTip>
+        </div>
         {/* [+ 새 페르소나] 는 없앴다 (사용자 2026-10-21). 페르소나는 프로필 페이지에서 만든다 */}
       </div>
       <CardCarousel label="페르소나" items={items} value={choice} onChange={(k) => !disabled && onPick(k)} disabled={disabled} />

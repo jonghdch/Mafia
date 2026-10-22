@@ -522,6 +522,17 @@ describe("GAME_ROLE_01", () => {
     expect(screen.getByLabelText("남은 시간")).toHaveTextContent(/남은 시간 0:(30|2\d)/);
   });
 
+  it("header: title far left, remaining time centred, leave far right; persona note behind (i) (사용자 2026-10-23)", async () => {
+    const { user } = await enter({ state: inGame, view: roleView("citizen") });
+    const title = await screen.findByRole("heading", { level: 1, name: "게임 준비" });
+    const bar = title.parentElement!;
+    expect(Array.from(bar.children).map((c) => c.className.split(" ").pop())).toEqual(["start", "center", "action"]);
+    expect(within(bar.children[1] as HTMLElement).getByLabelText("남은 시간")).toBeInTheDocument();
+    expect(screen.queryByText("(나만 보임)")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "페르소나 공개 범위" }));
+    expect(screen.getByRole("note")).toHaveTextContent("고른 페르소나는 나만 보여요.");
+  });
+
   it("citizens see no teammate line", async () => {
     await enter({ state: inGame, view: roleView("citizen") });
     expect(await screen.findByTestId("role-name")).toHaveTextContent("시민");

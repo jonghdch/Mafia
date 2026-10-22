@@ -67,7 +67,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--button-border);
   border-radius: 999px;
   background: var(--button-bg);
   color: var(--color-text);
