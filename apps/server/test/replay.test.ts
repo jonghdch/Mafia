@@ -107,6 +107,21 @@ describe('replay recording', () => {
     expect(s.list('p', { limit: 2, before: ids[3] }).map((x) => x.id)).toEqual([ids[2], ids[1]]);
   });
 
+  // 사건 일지 탭: 전체 / 일반(마피아) / 스토리(머더 미스터리 등) (사용자 2026-10-22)
+  it('filters by kind: mafia = basic/classic, story = everything else', () => {
+    const s = createMemoryReplayStore();
+    // 머더 미스터리 판 저장은 아직 없다. 엔진 GameMode 밖의 값으로 그 자리를 흉내 낸다
+    const rec = (mode: string): NewReplay => ({
+      endedAt: 1, mode: mode as NewReplay['mode'], visibility: 'public', theme: 'fog-village', result: 'citizens', days: 2,
+      players: [{ id: 'h1', name: 'a', isAI: false, role: 'citizen', diedDay: null, death: null }],
+      log: [], participants: [{ profileId: 'p', seatId: 'h1', role: 'citizen', outcome: 'win' }],
+    });
+    const ids = ['basic', 'mystery', 'classic'].map((m) => s.save(rec(m)));
+    expect(s.list('p', { limit: 20, kind: 'mafia' }).map((x) => x.id)).toEqual([ids[2], ids[0]]);
+    expect(s.list('p', { limit: 20, kind: 'story' }).map((x) => x.id)).toEqual([ids[1]]);
+    expect(s.list('p', { limit: 20 }).map((x) => x.id)).toEqual([...ids].reverse());
+  });
+
   it('keeps the room visibility so the case number can show it', () => {
     const s = createMemoryReplayStore();
     const id = s.save({
@@ -212,6 +227,9 @@ describe('replay HTTP', () => {
         more: false,
       });
       expect(await (await fetch(`${url}/api/replays?profile=me&outcome=loss`)).json()).toEqual({ items: [], more: false });
+      expect(((await (await fetch(`${url}/api/replays?profile=me&kind=mafia`)).json()) as { items: unknown[] }).items).toHaveLength(1);
+      expect(await (await fetch(`${url}/api/replays?profile=me&kind=story`)).json()).toEqual({ items: [], more: false });
+      expect((await fetch(`${url}/api/replays?profile=me&kind=nope`)).status).toBe(400);
       expect(await (await fetch(`${url}/api/replays?profile=other`)).json()).toEqual({ items: [], more: false });
     } finally {
       srv.close();

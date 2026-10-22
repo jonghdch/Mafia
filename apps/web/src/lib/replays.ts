@@ -65,11 +65,12 @@ async function get(path: string, signal?: AbortSignal): Promise<Response> {
 
 export async function fetchReplays(
   profileId: string,
-  opts: { outcome?: "win" | "loss"; before?: number } = {},
+  opts: { outcome?: "win" | "loss"; kind?: "mafia" | "story"; before?: number } = {},
   signal?: AbortSignal,
 ): Promise<{ items: ReplaySummary[]; more: boolean }> {
   const q = new URLSearchParams({ profile: profileId, limit: String(REPLAY_PAGE_SIZE) });
   if (opts.outcome) q.set("outcome", opts.outcome);
+  if (opts.kind) q.set("kind", opts.kind);
   if (opts.before !== undefined) q.set("before", String(opts.before));
   const res = await get(`/api/replays?${q}`, signal);
   if (!res.ok) throw new Error("network");

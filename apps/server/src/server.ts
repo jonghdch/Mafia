@@ -21,16 +21,16 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
   // 내가 한 게임만. 계정이 없으므로 프로필 ID 가 열쇠다
   app.get('/api/replays', (req, res) => {
     const profile = profileParam(req.query.profile);
-    const { outcome, before, limit } = req.query;
+    const { outcome, kind, before, limit } = req.query;
     const lim = limit === undefined ? REPLAY_PAGE : positiveInt(limit);
     const bef = before === undefined ? undefined : positiveInt(before);
-    if (!profile || lim === null || bef === null || (outcome !== undefined && outcome !== 'win' && outcome !== 'loss')) {
+    if (!profile || lim === null || bef === null || (outcome !== undefined && outcome !== 'win' && outcome !== 'loss') || (kind !== undefined && kind !== 'mafia' && kind !== 'story')) {
       res.status(400).json({ error: 'bad_request' });
       return;
     }
     const size = Math.min(lim, REPLAY_PAGE);
     try {
-      const rows = store().list(profile, { outcome, before: bef, limit: size + 1 });
+      const rows = store().list(profile, { outcome, kind, before: bef, limit: size + 1 });
       res.json({ items: rows.slice(0, size), more: rows.length > size });
     } catch (e) {
       console.error('replay: list failed', e);

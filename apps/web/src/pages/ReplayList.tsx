@@ -8,11 +8,12 @@ import { hasValidProfile } from "../lib/profile";
 import { caseNo, fetchReplays, longDate, resultLine, shortDate, type ReplaySummary } from "../lib/replays";
 import styles from "./ReplayList.module.css";
 
-type Filter = "all" | "win" | "loss";
+/** 전체 / 일반(마피아) / 스토리(머더 미스터리 등). 승리·패배 거르기는 없앴다 (사용자 2026-10-22) */
+type Filter = "all" | "mafia" | "story";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "전체" },
-  { id: "win", label: "승리" },
-  { id: "loss", label: "패배" },
+  { id: "mafia", label: "일반" },
+  { id: "story", label: "스토리" },
 ];
 const FILTER_KEY = "mafia.replayFilter";
 
@@ -20,7 +21,7 @@ const FILTER_KEY = "mafia.replayFilter";
 function loadFilter(): Filter {
   try {
     const v = window.sessionStorage.getItem(FILTER_KEY);
-    return v === "win" || v === "loss" ? v : "all";
+    return v === "mafia" || v === "story" ? v : "all";
   } catch {
     return "all";
   }
@@ -43,7 +44,7 @@ export function ReplayList() {
     if (!profileId) return;
     const n = ++req.current;
     setLoad({ kind: "loading" });
-    fetchReplays(profileId, { outcome: filter === "all" ? undefined : filter })
+    fetchReplays(profileId, { kind: filter === "all" ? undefined : filter })
       .then((r) => n === req.current && setLoad({ kind: "ready", ...r }))
       .catch(() => n === req.current && setLoad({ kind: "error" }));
   }, [profileId, filter]);
@@ -71,7 +72,7 @@ export function ReplayList() {
     const last = load.items[load.items.length - 1];
     setMoreBusy(true);
     setMoreFailed(false);
-    fetchReplays(profileId, { outcome: filter === "all" ? undefined : filter, before: last?.id })
+    fetchReplays(profileId, { kind: filter === "all" ? undefined : filter, before: last?.id })
       .then((r) => {
         if (n !== req.current) return;
         setLoad({ kind: "ready", items: [...load.items, ...r.items], more: r.more });
@@ -129,7 +130,7 @@ export function ReplayList() {
                   <Link to="/create" className={`${ui.button} ${ui.primary}`}>방 만들기</Link>
                 </>
               ) : (
-                <p>{filter === "win" ? "승리한 사건이 없어요." : "패배한 사건이 없어요."}</p>
+                <p>{filter === "mafia" ? "일반 사건이 없어요." : "스토리 사건이 없어요."}</p>
               )}
             </div>
           )}
@@ -142,16 +143,17 @@ export function ReplayList() {
                     <Link
                       to={`/replays/${r.id}`}
                       className={styles.sheet}
+                      data-outcome={r.myOutcome}
                       aria-label={`CASE ${caseNo(r)}, ${longDate(r.endedAt)}, ${themeLabel(r.theme)}, ${resultLine(r.result, r.myOutcome).replace(" · ", ", ")}`}
                     >
                       <span className={styles.tab} aria-hidden="true">CASE No.{caseNo(r)}</span>
-                      {/* 왼쪽 = 내 직업(크게) 아래 결과, 오른쪽 = 날짜·마을 줄을 세로 가운데 (사용자 2026-10-20) */}
+                      {/* 왼쪽 = 결과(크게) 아래 내 직업, 오른쪽 = 날짜·마을 줄을 세로 가운데 (사용자 2026-10-20, 결과·직업 자리와 크기 바꿈 2026-10-22) */}
                       <span className={styles.row} aria-hidden="true">
                         <span className={styles.left}>
-                          <span className={styles.role}>{ROLE_LABEL[r.myRole]}</span>
                           <span className={styles.outcome} data-outcome={r.myOutcome}>
                             {resultLine(r.result, r.myOutcome).replace(" · ", " - ")}
                           </span>
+                          <span className={styles.role}>{ROLE_LABEL[r.myRole]}</span>
                         </span>
                         {/* 마을 · 인원 · 일수 | 날짜 시각 (사용자 2026-10-20) */}
                         <span className={styles.meta}>

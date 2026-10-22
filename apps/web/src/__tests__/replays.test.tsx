@@ -42,28 +42,31 @@ describe("REPLAY_LIST_01", () => {
     const link = await screen.findByRole("link", { name: "CASE C-0142O, 2026년 10월 19일 21시 30분, 안개 마을, 시민 승, 승리" });
     expect(link).toHaveAttribute("href", "/replays/142");
     expect(link).toHaveTextContent("CASE No.C-0142O");
-    // 순서: 탭 → 내 직업 → 결과("시민 승 - 승리") → 날짜·마을 줄(오른쪽 정렬) (사용자 2026-10-20)
-    expect(link).toHaveTextContent(/CASE No\.C-0142O\s*경찰\s*시민 승 - 승리\s*안개 마을 · 8명 · 4일째\s*2026-10-19 21:30/);
+    // 순서: 탭 → 결과("시민 승 - 승리") → 내 직업 (2026-10-22 자리 바꿈) → 날짜·마을 줄(오른쪽 정렬) (사용자 2026-10-20)
+    expect(link).toHaveTextContent(/CASE No\.C-0142O\s*시민 승 - 승리\s*경찰\s*안개 마을 · 8명 · 4일째\s*2026-10-19 21:30/);
     expect(screen.getByRole("link", { name: /CASE B-0139L.*시민 승, 패배/ })).toHaveTextContent("마피아");
     expect(link).not.toHaveTextContent("내 직업");
     expect(String(fetchMock.mock.calls[0]![0])).toContain("profile=test-id");
     expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
   });
 
-  it("filters by result through the server and marks the pressed button", async () => {
+  // 전체 / 일반 / 스토리 (사용자 2026-10-22, 승리·패배 거르기 대신)
+  it("filters by kind (전체 / 일반 / 스토리) through the server and marks the pressed button", async () => {
     seedProfile();
     fetchMock.mockImplementation((url: string) =>
-      json({ items: url.includes("outcome=loss") ? [] : [sum(142)], more: false }));
+      json({ items: url.includes("kind=story") ? [] : [sum(142)], more: false }));
     const user = userEvent.setup();
     renderApp("/replays");
     await screen.findByRole("link", { name: /CASE C-0142O/ });
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["전체", "일반", "스토리"]));
+    expect(screen.queryByRole("button", { name: "승리" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "전체" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: "패배" }));
-    expect(await screen.findByText("패배한 사건이 없어요.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "패배" })).toHaveAttribute("aria-pressed", "true");
-    expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("outcome=loss");
-    await user.click(screen.getByRole("button", { name: "승리" }));
-    expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("outcome=win");
+    await user.click(screen.getByRole("button", { name: "스토리" }));
+    expect(await screen.findByText("스토리 사건이 없어요.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "스토리" })).toHaveAttribute("aria-pressed", "true");
+    expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("kind=story");
+    await user.click(screen.getByRole("button", { name: "일반" }));
+    expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("kind=mafia");
   });
 
   it("empty, error and no-profile states", async () => {

@@ -52,6 +52,40 @@
   border-radius: 4px 10px 10px 10px;
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 10px 24px oklch(0 0 0 / 0.35);
   transition: transform var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
+  /* 아래 ::after 그라데이션을 서류 바탕 위·글자 아래에 둔다 */
+  isolation: isolate;
+}
+/* 오른쪽으로 갈수록 반투명 검은색 (사용자 2026-10-22). 바탕 레이어로 넣으면 위 탭(background: inherit)까지
+   물들어서 겉에 따로 깐다 */
+.sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  /* 시작 40% → 15%: 검은 영역을 넓힘 (사용자 2026-10-22 "검은색 그라데이션 영역을 더 늘려봐") */
+  background: linear-gradient(to right, transparent 15%, oklch(0 0 0 / 0.45));
+  pointer-events: none;
+}
+/* 검은 그라데이션 부분 안쪽에, 테두리를 따라 안으로 번지는 결과 색: 패배 빨강, 승리 파랑 (사용자 2026-10-22
+   "카드 안 그라데이션을 넣으라는 말"). 안쪽 그림자를 오른쪽으로 갈수록 드러나게 가린다. 글자 아래 */
+.sheet[data-outcome="loss"] {
+  --edge: oklch(0.6 0.22 25 / 0.7); /* 0.55 → 0.85 "색을 더 진하게" → 0.7 "투명도 조금만 더 올려" (사용자 2026-10-22) */
+}
+.sheet[data-outcome="win"] {
+  --edge: oklch(0.62 0.17 250 / 0.7);
+}
+.sheet[data-outcome="loss"]::before,
+.sheet[data-outcome="win"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 20px 3px var(--edge);
+  -webkit-mask: linear-gradient(to right, transparent 40%, #000);
+  mask: linear-gradient(to right, transparent 40%, #000);
+  pointer-events: none;
 }
 a.sheet:hover {
   transform: translateY(-2px);
@@ -87,10 +121,9 @@ a.sheet:hover {
   flex-direction: column;
   gap: var(--space-1);
 }
+/* 결과와 직업은 자리·크기를 맞바꿨다: 결과가 위에 크게, 직업이 아래 보통 (사용자 2026-10-22) */
 .role {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-weight: 600;
 }
 .meta {
   font-size: var(--text-small);
@@ -111,10 +144,17 @@ a.sheet:hover {
   font-weight: 650;
 }
 .outcome {
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+/* 승리 글씨는 파랑 (사용자 2026-10-22 "시민 승 - 승리 이것도 파란색으로"). 패배 빨강과 같은 밝기 */
+.outcome[data-outcome="win"] {
+  color: oklch(0.72 0.13 250);
 }
 .outcome[data-outcome="loss"] {
-  color: oklch(0.78 0.1 25);
+  /* 0.78/0.1 → 0.72/0.13: 너무 연하다는 의견에 한 단계만 진하게 (사용자 2026-10-22) */
+  color: oklch(0.72 0.13 25);
 }
 .skeleton {
   min-height: 84px;

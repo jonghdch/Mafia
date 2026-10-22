@@ -71,6 +71,8 @@ export interface Replay {
 
 export interface ListOptions {
   outcome?: 'win' | 'loss';
+  /** 일반 = 마피아(베이직·클래식), 스토리 = 머더 미스터리 등 (사용자 2026-10-22) */
+  kind?: 'mafia' | 'story';
   /** 이 번호보다 오래된 사건만 */
   before?: number;
   limit: number;

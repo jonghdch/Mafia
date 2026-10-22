@@ -93,6 +93,8 @@ export class SqliteReplayStore implements ReplayStore {
       where.push('p.outcome = ?');
       args.push(opts.outcome);
     }
+    if (opts.kind === 'mafia') where.push("g.mode IN ('basic', 'classic')");
+    else if (opts.kind === 'story') where.push("g.mode NOT IN ('basic', 'classic')");
     if (opts.before !== undefined) {
       where.push('g.id < ?');
       args.push(opts.before);
