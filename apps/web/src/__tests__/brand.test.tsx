@@ -4,10 +4,10 @@ import { renderApp, seedProfile } from "../test/utils";
 
 // 프로젝트(사이트) 이름 = 머피아 (사용자 2026-10-20). 게임 모드 이름 "마피아"는 그대로
 describe("brand", () => {
-  it("home heading and the browser tab say 머피아", () => {
+  it("home heading says 머-피아 (사용자 2026-10-22), the browser tab 머피아", () => {
     seedProfile();
     renderApp("/");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("머피아");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("머-피아");
     expect(document.title).toBe("머피아");
   });
 

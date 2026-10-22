@@ -93,7 +93,7 @@ export function Home() {
       </header>
 
       <main className={styles.main}>
-        <h1 className={styles.title}>머피아</h1>
+        <h1 className={styles.title}>머<span className={styles.dash}>-</span>피아</h1>
         <nav aria-label="메인 메뉴">
           <ul className={styles.menu}>
             {MENU.map((m, i) => (

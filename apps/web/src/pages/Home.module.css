@@ -1,7 +1,10 @@
+/* 임시 배경 그림 (사용자 2026-10-23 "첫 화면 배경 … 임시로 넣고"). 출처 라이선스를 몰라 저장소에 올리지 않는다(.gitignore).
+   파일이 없으면 평소 바탕색 */
 .page {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background: url("/bg/home-temp.jpg") center / cover no-repeat, var(--color-bg);
 }
 .top {
   display: flex;
@@ -25,6 +28,8 @@
   color: var(--color-text);
 }
 .main {
+  position: relative;
+  isolation: isolate;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -33,11 +38,32 @@
   gap: var(--space-7);
   padding: var(--space-6) var(--space-4);
 }
+/* 제목·메뉴 뒤 검은 원: 가운데는 진하고 가장자리로 갈수록 배경에 녹아든다. 글자가 그림에 묻히지 않게 (사용자 2026-10-23) */
+.main::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: min(1000px, 180vw); /* 760 → 1000px "영역 키우고" (사용자 2026-10-23) */
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, oklch(0 0 0 / 0.96) 0%, oklch(0 0 0 / 0.9) 45%, oklch(0 0 0 / 0.5) 75%, transparent 100%); /* 가운데 0.9 → 0.96 "가운데는 더 불투명하게" (사용자 2026-10-23) */
+  pointer-events: none;
+}
 .title {
   font-size: clamp(56px, 12vw, 104px);
   font-weight: 800;
   letter-spacing: var(--tracking-display);
   line-height: 1;
+}
+/* "머-피아"의 하이픈을 머와 피 사이, 한글 글자 높이의 가운데로 (사용자 2026-10-22 "-가 가운데에 있었으면").
+   Pretendard 800 화면 픽셀 실측으로 맞춘 값 (104px·56px 둘 다 좌우 간격 같고 세로 가운데) */
+.dash {
+  position: relative;
+  top: -0.062em;
+  left: -0.029em;
 }
 .menu {
   display: flex;
@@ -101,9 +127,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: 0 var(--space-4);
-  padding: var(--space-4) 0 var(--space-5);
+  /* 배경 그림 위 푸터는 흐리게 (사용자 2026-10-23 "푸터 부분은 블러 처리"). 블러가 화면 끝까지 닿게 여백을 안쪽으로 옮겼다 */
+  padding: var(--space-4) var(--space-4) var(--space-5);
   border-top: 1px solid var(--color-border);
+  background: oklch(0 0 0 / 0.25);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   font-size: var(--text-small);
   color: var(--color-text-faint);
 }

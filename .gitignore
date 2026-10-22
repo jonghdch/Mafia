@@ -21,3 +21,5 @@ ARCHITECTURE.md
 apps/web/public/fonts/KyoboHandwriting*
 # 그리운 경찰인권체: 파일 개작·판매 금지 라이선스, 같은 이유로 저장소 제외 (2026-10-22)
 apps/web/public/fonts/Griun_*
+# 첫 화면 임시 배경(핀터레스트, 라이선스 모름): 저장소에 올리지 않는다 (2026-10-23)
+apps/web/public/bg/
