@@ -42,7 +42,7 @@ export const GAME_MESSAGES = [
 ] as const;
 
 /** 머더 미스터리에서만 쓰는 요청. ready·unready·speak 는 GAME_MESSAGES 를 같이 쓴다 */
-export const MYSTERY_MESSAGES = ['move', 'hide', 'kill', 'reveal', 'accuse'] as const;
+export const MYSTERY_MESSAGES = ['move', 'search', 'hide', 'kill', 'reveal', 'accuse'] as const;
 
 export interface ErrorMessage {
   type: 'error';

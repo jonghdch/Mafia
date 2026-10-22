@@ -139,6 +139,41 @@ describe('mystery room', () => {
     for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);
 
+  // 새 조사 방식 (사용자 2026-10-23): 장소를 고르고 행동을 글로. 키가 없는 테스트에서는 숨은 자리 낱말로 판정한다
+  it('investigate: an action naming the hidden spot finds the clue; chat goes only to people at the same place', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const { room, host, guests, all } = await makeFull(4);
+    host.send('start');
+    await waitFor(() => all.every((c) => last(c)?.phase === 'reading'), 5000, 'reading');
+    for (const c of all) c.send('ready');
+    await waitFor(() => all.every((c) => last(c)?.phase === 'opening'), 5000, 'opening');
+    for (const c of all) c.send('ready');
+    await waitFor(() => all.every((c) => last(c)?.phase === 'investigate'), 5000, 'investigate');
+    const story = getScenario('test-mansion')!;
+    const session: any = (room as any).session;
+    const placements: Record<string, string> = session.snapshot.setup.placements;
+    const [clueId, loc] = Object.entries(placements).find(([id]) => story.clues.find((c) => c.id === id)!.round === 1)!;
+    const clue = story.clues.find((c) => c.id === clueId)!;
+    const other = story.map.locations.find((l) => l.id !== loc)!.id;
+    host.send('move', { locationId: loc });
+    guests[0]!.send('move', { locationId: loc });
+    guests[1]!.send('move', { locationId: other });
+    await waitFor(() => last(host)!.you!.here.length === 1, 5000, 'here');
+    host.send('search', { text: `${clue.spots[loc]}을 열어 본다` });
+    await waitFor(() => last(host)!.you!.searches.length === 1, 5000, 'judged');
+    expect(last(host)!.you!.searches[0]!.clue).toEqual({ id: clueId, text: clue.text });
+    expect(last(host)!.you!.triesLeft).toBe(2);
+    host.send('speak', { text: '여기 뭐가 있어요' });
+    await waitFor(() => last(guests[0]!)!.messages.some((m) => m.text === '여기 뭐가 있어요'), 5000, 'place chat');
+    await sleep(100);
+    expect(last(guests[1]!)!.messages.some((m) => m.text === '여기 뭐가 있어요')).toBe(false);
+    expect(guests[2]!.errors()).toEqual([]);
+    // 아직 장소를 안 고른 사람은 말할 곳이 없다
+    guests[2]!.send('speak', { text: '저는요?' });
+    await waitFor(() => guests[2]!.errors().includes('not_moved'));
+    for (const c of all) expect(c.errors().filter((e) => e !== 'not_moved')).toEqual([]);
+  }, 20_000);
+
   // 소개는 한 사람당 두 줄, 모두 두 줄을 쓰면 바로 조사로 (사용자 2026-10-20)
   it('opening: each person writes two intro lines; once everyone has two lines it moves on', async () => {
     setTimers({ ...FAST, secondMs: 1_000 });

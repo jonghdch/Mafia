@@ -84,6 +84,9 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   wrong_mode: "이 방에서는 할 수 없는 행동이에요.",
   already_moved: "이번 라운드에는 이미 이동했어요.",
   not_moved: "먼저 조사할 장소로 이동해 주세요.",
+  no_tries: "이번 라운드 행동을 다 썼어요.",
+  busy: "앞선 행동을 살펴보는 중이에요.",
+  search_failed: "조사가 잘 되지 않았어요. 다시 해 보세요. 행동 횟수는 그대로예요.",
   already_decided: "이번 라운드에는 이미 정했어요.",
   invalid_answer: "결정적 증거와 수법을 골라 주세요.",
 };

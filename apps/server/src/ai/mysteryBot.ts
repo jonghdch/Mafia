@@ -5,6 +5,8 @@ export type MysteryBotAction =
   | { type: 'ready' }
   | { type: 'speak'; text: string }
   | { type: 'move'; locationId: string }
+  /** 조사 행동 글. 판정은 서버가 사람과 똑같이 한다 */
+  | { type: 'search'; text: string }
   | { type: 'hide'; clueId: string | null }
   | { type: 'kill' }
   | { type: 'reveal'; clueId: string }

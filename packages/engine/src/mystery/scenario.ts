@@ -75,6 +75,11 @@ export interface Clue {
   cases?: string[];
   /** 놓일 수 있는 장소 후보. 판마다 하나를 고른다 */
   locations: string[];
+  /**
+   * 장소별로 이 단서가 숨은 자리 (예: { study: "책상 서랍 속" }). 플레이어가 글로 쓴 행동이 이 자리를 뒤져야 찾는다
+   * (사용자 2026-10-23 "맞는 곳을 뒤져야 찾음"). 플레이어에게는 보이지 않고 판정하는 AI 만 본다. locations 마다 하나씩
+   */
+  spots: Record<string, string>;
 }
 
 export interface Scenario {
@@ -146,6 +151,7 @@ export function validateScenario(s: Scenario): string[] {
     if (!Number.isInteger(cl.round) || cl.round < 1 || cl.round > s.rounds) errs.push(`clues.${cl.id}.round: 1~${s.rounds}`);
     if (cl.locations.length === 0) errs.push(`clues.${cl.id}.locations: 비어 있어요`);
     for (const l of cl.locations) if (!locIds.has(l)) errs.push(`clues.${cl.id}.locations: 없는 장소 ${l}`);
+    for (const l of cl.locations) if (!cl.spots?.[l]?.trim()) errs.push(`clues.${cl.id}.spots.${l}: 숨은 자리가 비어 있어요`);
     if (cl.pointsTo !== null && !roleIds.has(cl.pointsTo)) errs.push(`clues.${cl.id}.pointsTo: 없는 배역 ${cl.pointsTo}`);
     for (const k of cl.cases ?? []) {
       if (!s.culprits.some((c) => c.roleId === k)) errs.push(`clues.${cl.id}.cases: 범인 후보가 아닌 ${k}`);

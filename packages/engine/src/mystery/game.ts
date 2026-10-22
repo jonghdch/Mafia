@@ -19,7 +19,8 @@ export type MysteryDifficulty = 'normal' | 'hard';
 export const MYSTERY_SECONDS: Readonly<Record<Exclude<MysteryPhase, 'ended'>, number>> = {
   reading: 240,
   opening: 240,
-  investigate: 90,
+  /** 장소에서 대화하고 행동을 글로 써 2~3번 판정받는 시간 (사용자 2026-10-23 새 조사 방식, 90 → 150초) */
+  investigate: 150,
   discuss: 360,
   accuse: 180,
   revote: 90,
@@ -35,6 +36,12 @@ const CHAT_EXP_CAP = 30;
 const MAX_TEXT = 500;
 /** 오프닝 자기소개는 한 사람당 두 줄. 모두 다 쓰면 바로 조사로 (사용자 2026-10-20) */
 export const OPENING_LINES = 2;
+/** 조사 한 라운드에 할 수 있는 행동 수 (사용자 2026-10-23 "난이도에 따라 2번에서 3번") */
+export const SEARCH_TRIES: Readonly<Record<MysteryDifficulty, number>> = { normal: 3, hard: 2 };
+/** 행동 글 길이 */
+export const SEARCH_TEXT_MAX = 100;
+/** 판정 묘사 길이 (서버가 자른다) */
+export const NARRATION_MAX = 160;
 
 export interface MysteryPlayer extends PlayerSeat {
   roleId: string;
@@ -49,6 +56,20 @@ export interface MysteryMessage {
   round: number;
   playerId: string;
   text: string;
+  /** 조사 중 장소 대화: 그 라운드에 이 장소에 있던 사람만 본다 (사용자 2026-10-23). 없으면 모두 */
+  locationId?: string;
+}
+
+/** 조사 행동 하나: 플레이어가 쓴 글과 판정 결과 */
+export interface MysterySearch {
+  round: number;
+  playerId: string;
+  locationId: string;
+  text: string;
+  /** 찾은 단서. 못 찾았으면 null */
+  clueId: string | null;
+  /** 장면 묘사 (AI). 단서 문장은 이야기 파일 원문 그대로 따로 보여 준다 */
+  narration: string;
 }
 
 export interface MysteryVote {
@@ -85,6 +106,10 @@ export interface MysteryState {
   holders: Record<string, string[]>;
   /** 단서를 찾은 라운드·장소 (가진 사람별) */
   finds: { clueId: string; playerId: string; round: number; locationId: string }[];
+  /** 조사 행동 기록 (판정이 끝난 것) */
+  searches: MysterySearch[];
+  /** 지금 판정을 기다리는 행동: playerId → 글 */
+  pending: Record<string, string>;
   /** 공개된 단서 → 공개한 사람 */
   revealed: { clueId: string; by: string }[];
   /**
@@ -130,6 +155,10 @@ export type MysteryAction =
   | { type: 'timeout' }
   | { type: 'speak'; playerId: string; text: string }
   | { type: 'move'; playerId: string; locationId: string }
+  /** 이동한 뒤: 이 장소에서 할 행동을 글로 (사용자 2026-10-23). 판정은 서버가 searchResult 로 넣는다 */
+  | { type: 'search'; playerId: string; text: string }
+  /** 서버만: 판정 결과. failed = 판정하지 못함(횟수를 쓰지 않는다) */
+  | { type: 'searchResult'; playerId: string; clueId: string | null; narration: string; failed?: boolean }
   /** 범인 쪽만, 이동한 뒤. null = 숨기지 않음 */
   | { type: 'hide'; playerId: string; clueId: string | null }
   /** 머피아, 범인 쪽만, 이동한 뒤: 이번 라운드 살인 (그 장소에 단둘이면 성공) */
@@ -151,7 +180,9 @@ export type MysteryError =
   | 'invalid_answer'
   | 'wrong_mode'
   | 'dead_actor'
-  | 'chat_limit';
+  | 'chat_limit'
+  | 'no_tries'
+  | 'busy';
 
 export type MysteryActionResult = { ok: true; state: MysteryState } | { ok: false; error: MysteryError };
 
@@ -195,6 +226,8 @@ export function createMystery(config: MysteryConfig): MysteryState {
     hidden: {},
     holders: {},
     finds: [],
+    searches: [],
+    pending: {},
     revealed: [],
     alerts: [],
     messages: [],
@@ -229,6 +262,29 @@ function cluesAt(s: MysteryState, locationId: string): string[] {
     .map((c) => c.id);
 }
 
+/**
+ * 이 사람이 지금 행동으로 찾을 수 있는 단서와 숨은 자리. 서버가 판정 AI 에 이것만 넘긴다(다른 장소·정답은 넘기지 않는다).
+ * 이미 가진 단서는 빠진다
+ */
+export function searchCandidates(s: MysteryState, playerId: string): { id: string; spot: string; text: string }[] {
+  const loc = s.moves[playerId];
+  if (s.phase !== 'investigate' || !loc) return [];
+  return cluesAt(s, loc)
+    .filter((id) => !s.holders[id]?.includes(playerId))
+    .map((id) => {
+      const c = s.scenario.clues.find((x) => x.id === id)!;
+      return { id, spot: c.spots[loc] ?? '', text: c.text };
+    });
+}
+
+function triesUsed(s: MysteryState, playerId: string): number {
+  return s.searches.filter((x) => x.round === s.round && x.playerId === playerId).length;
+}
+
+function triesLeft(s: MysteryState, playerId: string): number {
+  return Math.max(0, SEARCH_TRIES[s.difficulty] - triesUsed(s, playerId));
+}
+
 /** 범인이 숨길 수 있는 단서: 그 장소에 있고 아직 아무도 안 가진 것 */
 function hideable(s: MysteryState, locationId: string): string[] {
   return cluesAt(s, locationId).filter((id) => !(s.holders[id]?.length));
@@ -253,6 +309,7 @@ function enter(s: MysteryState, phase: MysteryPhase): MysteryState {
   if (phase === 'investigate') {
     next.round = s.round + 1;
     next.moves = {};
+    next.pending = {};
     next.hideDecided = [];
     next.killers = [];
   }
@@ -263,21 +320,17 @@ function enter(s: MysteryState, phase: MysteryPhase): MysteryState {
   return next;
 }
 
-/** 조사 결과: 같은 장소에 간 사람들이 그곳 단서를 찾는다 */
+/**
+ * 조사 끝: 단서는 행동마다 이미 찾았다(searchResult). 여기서는 같은 장소에 있던 사람 기록·결정적 단서 알림·살인을 정한다.
+ * 판정을 기다리던 행동은 버린다
+ */
 function resolveInvestigation(s: MysteryState): MysteryState {
-  const holders = { ...s.holders };
-  const finds = [...s.finds];
+  const holders = s.holders;
+  const finds = s.finds;
   const visits = [...s.visits];
   for (const p of s.players) {
     const loc = s.moves[p.id];
-    if (!loc) continue;
-    visits.push({ round: s.round, playerId: p.id, locationId: loc });
-    for (const clueId of cluesAt(s, loc)) {
-      const list = holders[clueId] ?? [];
-      if (list.includes(p.id)) continue;
-      holders[clueId] = [...list, p.id];
-      finds.push({ clueId, playerId: p.id, round: s.round, locationId: loc });
-    }
+    if (loc) visits.push({ round: s.round, playerId: p.id, locationId: loc });
   }
   let alerts = s.alerts;
   if (s.round < s.scenario.rounds) {
@@ -285,7 +338,7 @@ function resolveInvestigation(s: MysteryState): MysteryState {
     const finders = [
       ...new Set(
         finds
-          .slice(s.finds.length)
+          .filter((f) => f.round === s.round)
           .filter((f) => pointsTo(f.clueId) === s.setup.culprit && !culpritSide(s, f.playerId))
           .map((f) => f.playerId),
       ),
@@ -307,7 +360,7 @@ function resolveInvestigation(s: MysteryState): MysteryState {
     const carried = Object.keys(holders).filter((id) => holders[id]!.includes(victim.id) && !revealed.some((r) => r.clueId === id));
     revealed = [...revealed, ...carried.map((clueId) => ({ clueId, by: victim.id }))];
   }
-  const next = { ...s, holders, finds, visits, alerts, players, deaths, revealed };
+  const next = { ...s, holders, finds, visits, alerts, players, deaths, revealed, pending: {} };
   // 수사 쪽 생존자가 1명 이하면 범인 쪽 승리로 바로 끝난다
   if (s.murder && players.filter((p) => p.alive && !culpritSide(s, p.id)).length <= 1) return finish(next, null);
   return enter(next, 'discuss');
@@ -418,10 +471,11 @@ function afterReady(s: MysteryState): MysteryState {
   return timeout(s);
 }
 
+/** 모두 이동하고, 행동을 다 쓰고, 범인 쪽이 정하고, 기다리는 판정이 없으면 시간 전에 끝난다 */
 function afterInvestigateStep(s: MysteryState): MysteryState {
-  const allMoved = alive(s).every((p) => p.id in s.moves);
+  const done = alive(s).every((p) => p.id in s.moves && triesLeft(s, p.id) === 0);
   const allDecided = hiders(s).every((id) => s.hideDecided.includes(id));
-  return allMoved && allDecided ? resolveInvestigation(s) : s;
+  return done && allDecided && Object.keys(s.pending).length === 0 ? resolveInvestigation(s) : s;
 }
 
 export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionResult {
@@ -440,11 +494,17 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
       return ok(afterReady({ ...s, ready }));
     }
     case 'speak': {
-      if (s.phase !== 'opening' && s.phase !== 'discuss' && s.phase !== 'accuse' && s.phase !== 'revote') return fail('wrong_phase');
+      if (s.phase !== 'opening' && s.phase !== 'investigate' && s.phase !== 'discuss' && s.phase !== 'accuse' && s.phase !== 'revote') {
+        return fail('wrong_phase');
+      }
       const text = typeof a.text === 'string' ? a.text.trim() : '';
       if (text.length < 1 || text.length > MAX_TEXT) return fail('invalid_text');
       if (s.phase === 'opening' && introLines(s, me.id) >= OPENING_LINES) return fail('chat_limit');
-      const next = { ...s, messages: [...s.messages, { round: s.round, playerId: me.id, text }] };
+      // 조사 중에는 같은 장소에 있는 사람끼리만 (사용자 2026-10-23). 장소를 고르기 전에는 말할 곳이 없다
+      const place = s.phase === 'investigate' ? s.moves[me.id] : undefined;
+      if (s.phase === 'investigate' && !place) return fail('not_moved');
+      const line: MysteryMessage = { round: s.round, playerId: me.id, text, ...(place ? { locationId: place } : {}) };
+      const next = { ...s, messages: [...s.messages, line] };
       if (s.phase === 'opening' && alive(next).every((p) => introLines(next, p.id) >= OPENING_LINES)) return ok(timeout(next));
       return ok(next);
     }
@@ -453,6 +513,33 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
       if (!s.scenario.map.locations.some((l) => l.id === a.locationId)) return fail('invalid_target');
       if (me.id in s.moves) return fail('already_moved');
       return ok(afterInvestigateStep({ ...s, moves: { ...s.moves, [me.id]: a.locationId } }));
+    }
+    case 'search': {
+      if (s.phase !== 'investigate') return fail('wrong_phase');
+      if (!s.moves[me.id]) return fail('not_moved');
+      const text = typeof a.text === 'string' ? a.text.trim() : '';
+      if (text.length < 1 || text.length > SEARCH_TEXT_MAX) return fail('invalid_text');
+      if (me.id in s.pending) return fail('busy');
+      if (triesLeft(s, me.id) === 0) return fail('no_tries');
+      return ok({ ...s, pending: { ...s.pending, [me.id]: text } });
+    }
+    case 'searchResult': {
+      if (s.phase !== 'investigate') return fail('wrong_phase');
+      const text = s.pending[me.id];
+      const loc = s.moves[me.id];
+      if (text === undefined || !loc) return fail('not_moved');
+      const { [me.id]: _, ...pending } = s.pending;
+      if (a.failed) return ok({ ...s, pending });
+      // 판정이 고른 단서가 지금 찾을 수 있는 것일 때만 준다 (그사이 숨겨졌거나 엉뚱한 id 면 못 찾은 것으로)
+      const clueId = a.clueId !== null && searchCandidates(s, me.id).some((c) => c.id === a.clueId) ? a.clueId : null;
+      const narration = String(a.narration ?? '').trim().slice(0, NARRATION_MAX);
+      const search: MysterySearch = { round: s.round, playerId: me.id, locationId: loc, text, clueId, narration };
+      let { holders, finds } = s;
+      if (clueId) {
+        holders = { ...holders, [clueId]: [...(holders[clueId] ?? []), me.id] };
+        finds = [...finds, { clueId, playerId: me.id, round: s.round, locationId: loc }];
+      }
+      return ok(afterInvestigateStep({ ...s, pending, holders, finds, searches: [...s.searches, search] }));
     }
     case 'hide': {
       if (s.phase !== 'investigate') return fail('wrong_phase');
@@ -549,6 +636,14 @@ export interface MysteryView {
     clues: MysteryClueView[];
     /** 라운드마다 내가 간 곳과 거기서 본 사람 */
     seen: { round: number; locationId: string; with: string[] }[];
+    /** 조사 중: 지금 나와 같은 장소에 있는 사람 (바로 보인다, 사용자 2026-10-23) */
+    here: string[];
+    /** 조사 중: 이번 라운드에 남은 행동 수 */
+    triesLeft: number;
+    /** 판정을 기다리는 내 행동 글. 없으면 null */
+    searching: string | null;
+    /** 내 행동과 판정 결과 (모든 라운드). 찾은 단서는 원문 그대로 */
+    searches: { round: number; locationId: string; text: string; narration: string; clue: { id: string; text: string } | null }[];
     vote: MysteryVote | null;
   } | null;
   ready: string[];
@@ -619,9 +714,29 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
           locationId: v.locationId,
           with: s.visits.filter((o) => o.round === v.round && o.locationId === v.locationId && o.playerId !== me.id).map((o) => o.playerId),
         })),
+      here: loc && s.phase === 'investigate' ? Object.keys(s.moves).filter((id) => id !== me.id && s.moves[id] === loc) : [],
+      triesLeft: s.phase === 'investigate' ? triesLeft(s, me.id) : 0,
+      searching: s.phase === 'investigate' ? (s.pending[me.id] ?? null) : null,
+      searches: s.searches
+        .filter((x) => x.playerId === me.id)
+        .map((x) => ({
+          round: x.round,
+          locationId: x.locationId,
+          text: x.text,
+          narration: x.narration,
+          clue: x.clueId ? { id: x.clueId, text: clueText(x.clueId) } : null,
+        })),
       vote: s.votes[me.id] ?? null,
     };
   }
+  // 장소 대화는 그 라운드에 그 장소에 있던 사람만 본다. 끝나면 모두 (관전자도 끝나기 전에는 못 본다)
+  const wasThere = (m: MysteryMessage) => {
+    if (!m.locationId) return true;
+    if (s.phase === 'ended') return true;
+    if (!me) return false;
+    if (m.round === s.round && s.phase === 'investigate') return s.moves[me.id] === m.locationId;
+    return s.visits.some((v) => v.round === m.round && v.playerId === me.id && v.locationId === m.locationId);
+  };
   const ended = s.phase === 'ended' && s.result;
   return {
     viewerId: me ? me.id : null,
@@ -648,7 +763,7 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
     voted: s.phase === 'accuse' || s.phase === 'revote' ? Object.keys(s.votes) : [],
     revealed: s.revealed.map((r) => ({ id: r.clueId, text: clueText(r.clueId), by: r.by })),
     alerts: s.alerts.map((a) => ({ round: a.round, playerIds: [...a.playerIds] })),
-    messages: s.messages.map((m) => ({ ...m })),
+    messages: s.messages.filter(wasThere).map((m) => ({ ...m })),
     accuse: {
       candidates: s.candidates ? [...s.candidates] : null,
       options: s.difficulty === 'hard' ? hardOptions(s.scenario) : null,

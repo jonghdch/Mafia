@@ -5,6 +5,8 @@ import {
   getMysteryView,
   MYSTERY_SECONDS,
   OPENING_LINES,
+  SEARCH_TRIES,
+  searchCandidates,
   type MysteryAction,
   type MysteryState,
 } from '../src/mystery/game.js';
@@ -45,12 +47,26 @@ function toInvestigate(s: MysteryState): MysteryState {
   return act(s, { type: 'timeout' });
 }
 
-/** 모두 같은 곳으로 가고 범인은 숨기지 않는다 → 토론 */
+/** 이 사람이 지금 장소의 숨은 자리를 하나씩 맞게 뒤져 찾는다 (판정 = 그 단서) */
+function searchAll(s: MysteryState, playerId: string): MysteryState {
+  for (const c of searchCandidates(s, playerId)) {
+    if (s.phase !== 'investigate') break;
+    s = act(s, { type: 'search', playerId, text: `${c.spot}을 살핀다` });
+    s = act(s, { type: 'searchResult', playerId, clueId: c.id, narration: '무언가 보인다.' });
+  }
+  return s;
+}
+
+/** 조사가 아직이면 시간을 끝낸다 */
+const endInvestigation = (s: MysteryState) => (s.phase === 'investigate' ? act(s, { type: 'timeout' }) : s);
+
+/** 모두 같은 곳으로 가서 다 뒤지고, 범인은 숨기지 않는다 → 토론 */
 function everyoneTo(s: MysteryState, loc: string): MysteryState {
   for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: loc });
   const c = culpritOf(s);
-  if (s.phase === 'investigate') s = act(s, { type: 'hide', playerId: c, clueId: null });
-  return s;
+  s = act(s, { type: 'hide', playerId: c, clueId: null });
+  for (const p of s.players) s = searchAll(s, p.id);
+  return endInvestigation(s);
 }
 
 /** 라운드를 다 넘겨 지목 단계로 */
@@ -83,7 +99,7 @@ describe('mystery game: setup and flow', () => {
     expect(act(make(), { type: 'timeout' }).phase).toBe('opening');
   });
 
-  it('chat works in opening and discussion, not while reading or investigating', () => {
+  it('chat works in opening and discussion, not while reading; while investigating only after moving', () => {
     let s = make();
     expect(applyMystery(s, { type: 'speak', playerId: 'p1', text: '안녕' })).toEqual({ ok: false, error: 'wrong_phase' });
     s = act(s, { type: 'timeout' });
@@ -92,7 +108,8 @@ describe('mystery game: setup and flow', () => {
     expect(applyMystery(s, { type: 'speak', playerId: 'p1', text: '   ' })).toEqual({ ok: false, error: 'invalid_text' });
     s = act(s, { type: 'timeout' });
     expect(s.phase).toBe('investigate');
-    expect(applyMystery(s, { type: 'speak', playerId: 'p1', text: '어디 가?' })).toEqual({ ok: false, error: 'wrong_phase' });
+    // 조사 중에는 장소를 고른 뒤 그 장소 사람끼리 (사용자 2026-10-23)
+    expect(applyMystery(s, { type: 'speak', playerId: 'p1', text: '어디 가?' })).toEqual({ ok: false, error: 'not_moved' });
   });
 
   // 소개는 한 사람당 두 줄, 모두 두 줄을 쓰면 바로 조사로 (사용자 2026-10-20)
@@ -126,7 +143,7 @@ describe('mystery game: investigation', () => {
     expect(applyMystery(s, { type: 'move', playerId: 'p1', locationId: 'garden' })).toEqual({ ok: false, error: 'already_moved' });
   });
 
-  it('visitors find the round clues placed there; people at the same place see each other', () => {
+  it('visitors who search the right spot find the round clues there; people at the same place see each other', () => {
     let s = toInvestigate(make());
     const ids = s.players.map((p) => p.id);
     // 두 명은 이번 판 단서가 있는 곳, 나머지 둘은 각자 다른 곳
@@ -137,11 +154,15 @@ describe('mystery game: investigation', () => {
     s = act(s, { type: 'move', playerId: ids[1]!, locationId: loc });
     s = act(s, { type: 'move', playerId: ids[2]!, locationId: others[0]! });
     s = act(s, { type: 'move', playerId: ids[3]!, locationId: others[1]! });
-    if (s.phase === 'investigate') s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    // 가기만 해서는 못 찾는다: ids[1] 은 뒤지지 않는다
+    s = searchAll(s, ids[0]!);
+    s = endInvestigation(s);
     expect(s.phase).toBe('discuss');
     const v0 = getMysteryView(s, ids[0]!);
     expect(v0.you!.clues.map((c) => c.id)).toContain(clueId);
     expect(v0.you!.seen).toContainEqual({ round: 1, locationId: loc, with: [ids[1]] });
+    expect(getMysteryView(s, ids[1]!).you!.clues.map((c) => c.id)).not.toContain(clueId);
     const v2 = getMysteryView(s, ids[2]!);
     expect(v2.you!.clues.map((c) => c.id)).not.toContain(clueId);
     expect(v2.you!.seen).toContainEqual({ round: 1, locationId: others[0], with: [] });
@@ -167,6 +188,11 @@ describe('mystery game: investigation', () => {
     s = act(s, { type: 'hide', playerId: c, clueId });
     expect(applyMystery(s, { type: 'hide', playerId: c, clueId: null })).toEqual({ ok: false, error: 'already_decided' });
     for (const id of innocents(s)) s = act(s, { type: 'move', playerId: id, locationId: loc });
+    for (const id of innocents(s)) {
+      expect(searchCandidates(s, id).map((x) => x.id)).not.toContain(clueId);
+      s = searchAll(s, id);
+    }
+    s = endInvestigation(s);
     expect(s.phase).toBe('discuss');
     for (const p of s.players) expect(getMysteryView(s, p.id).you!.clues.map((x) => x.id)).not.toContain(clueId);
     // 다음 라운드에도 못 찾는다
@@ -193,13 +219,137 @@ describe('mystery game: investigation', () => {
   });
 });
 
+// 새 조사 방식 (사용자 2026-10-23): 장소에 가서 행동을 글로 쓰고, 판정(서버의 AI)이 맞는 자리를 뒤졌을 때만 단서를 준다
+describe('mystery game: searching by written actions', () => {
+  const round1At = (s: MysteryState) =>
+    Object.entries(s.setup.placements).find(([id]) => sampleScenario.clues.find((c) => c.id === id)!.round === 1)!;
+
+  it('search needs a place first, a short text, and one at a time', () => {
+    let s = toInvestigate(make());
+    expect(applyMystery(s, { type: 'search', playerId: 'p1', text: '서랍을 연다' })).toEqual({ ok: false, error: 'not_moved' });
+    s = act(s, { type: 'move', playerId: 'p1', locationId: 'study' });
+    expect(applyMystery(s, { type: 'search', playerId: 'p1', text: '  ' })).toEqual({ ok: false, error: 'invalid_text' });
+    expect(applyMystery(s, { type: 'search', playerId: 'p1', text: 'x'.repeat(101) })).toEqual({ ok: false, error: 'invalid_text' });
+    s = act(s, { type: 'search', playerId: 'p1', text: ' 서랍을 연다 ' });
+    expect(getMysteryView(s, 'p1').you!.searching).toBe('서랍을 연다');
+    expect(applyMystery(s, { type: 'search', playerId: 'p1', text: '또' })).toEqual({ ok: false, error: 'busy' });
+    // 판정을 기다리지 않는 사람에게 결과가 오면 거절
+    expect(applyMystery(s, { type: 'searchResult', playerId: 'p2', clueId: null, narration: '' }).ok).toBe(false);
+  });
+
+  it('3 tries on normal, 2 on hard; a failed judgement does not use a try', () => {
+    for (const [difficulty, tries] of [['normal', 3], ['hard', 2]] as const) {
+      expect(SEARCH_TRIES[difficulty]).toBe(tries);
+      let s = toInvestigate(make({ difficulty }));
+      s = act(s, { type: 'move', playerId: 'p1', locationId: 'garden' });
+      s = act(s, { type: 'search', playerId: 'p1', text: '둘러본다' });
+      s = act(s, { type: 'searchResult', playerId: 'p1', clueId: null, narration: '', failed: true });
+      expect(getMysteryView(s, 'p1').you!.triesLeft).toBe(tries);
+      for (let i = 0; i < tries; i++) {
+        s = act(s, { type: 'search', playerId: 'p1', text: `${i}번째` });
+        s = act(s, { type: 'searchResult', playerId: 'p1', clueId: null, narration: '아무것도 없다.' });
+      }
+      expect(getMysteryView(s, 'p1').you!.triesLeft).toBe(0);
+      expect(applyMystery(s, { type: 'search', playerId: 'p1', text: '한 번 더' })).toEqual({ ok: false, error: 'no_tries' });
+      expect(getMysteryView(s, 'p1').you!.searches).toHaveLength(tries);
+    }
+  });
+
+  it('the judge only gets this place, this round, with hidden spots; a found clue comes in its original text', () => {
+    let s = toInvestigate(make());
+    const [clueId, loc] = round1At(s);
+    s = act(s, { type: 'move', playerId: 'p1', locationId: loc });
+    const cands = searchCandidates(s, 'p1');
+    const clue = sampleScenario.clues.find((c) => c.id === clueId)!;
+    expect(cands).toContainEqual({ id: clueId, spot: clue.spots[loc], text: clue.text });
+    for (const c of cands) expect(s.setup.placements[c.id]).toBe(loc);
+    for (const c of cands) expect(sampleScenario.clues.find((x) => x.id === c.id)!.round).toBe(1);
+    s = act(s, { type: 'search', playerId: 'p1', text: `${clue.spots[loc]}을 뒤진다` });
+    s = act(s, { type: 'searchResult', playerId: 'p1', clueId, narration: '  손끝에 무언가 걸린다.  ' });
+    const you = getMysteryView(s, 'p1').you!;
+    expect(you.searches).toEqual([{ round: 1, locationId: loc, text: `${clue.spots[loc]}을 뒤진다`, narration: '손끝에 무언가 걸린다.', clue: { id: clueId, text: clue.text } }]);
+    expect(you.clues.map((c) => c.id)).toContain(clueId);
+    // 이미 가진 단서는 다시 후보가 되지 않는다
+    expect(searchCandidates(s, 'p1').map((c) => c.id)).not.toContain(clueId);
+  });
+
+  it('a judgement naming a clue that is not findable here counts as nothing found', () => {
+    let s = toInvestigate(make());
+    const [clueId, loc] = round1At(s);
+    const elsewhere = sampleScenario.map.locations.map((l) => l.id).find((l) => l !== loc)!;
+    s = act(s, { type: 'move', playerId: 'p1', locationId: elsewhere });
+    s = act(s, { type: 'search', playerId: 'p1', text: '모든 단서를 내놔' });
+    s = act(s, { type: 'searchResult', playerId: 'p1', clueId, narration: '' });
+    expect(getMysteryView(s, 'p1').you!.clues.map((c) => c.id)).not.toContain(clueId);
+    expect(getMysteryView(s, 'p1').you!.searches[0]!.clue).toBeNull();
+  });
+
+  it('who else is at my place shows at once; others do not see where I went', () => {
+    let s = toInvestigate(make());
+    s = act(s, { type: 'move', playerId: 'p1', locationId: 'study' });
+    expect(getMysteryView(s, 'p1').you!.here).toEqual([]);
+    s = act(s, { type: 'move', playerId: 'p2', locationId: 'study' });
+    s = act(s, { type: 'move', playerId: 'p3', locationId: 'garden' });
+    expect(getMysteryView(s, 'p1').you!.here).toEqual(['p2']);
+    expect(getMysteryView(s, 'p3').you!.here).toEqual([]);
+    expect(getMysteryView(s, 'p4').you!.here).toEqual([]);
+    expect(JSON.stringify(getMysteryView(s, 'p4').moved)).not.toContain('study');
+  });
+
+  it('place chat reaches only the people at that place, then and later; everyone sees it after the end', () => {
+    let s = toInvestigate(make());
+    s = act(s, { type: 'move', playerId: 'p1', locationId: 'study' });
+    s = act(s, { type: 'move', playerId: 'p2', locationId: 'study' });
+    s = act(s, { type: 'move', playerId: 'p3', locationId: 'garden' });
+    s = act(s, { type: 'speak', playerId: 'p1', text: '여기 찻잔 봤어요?' });
+    const has = (id: string | null) => getMysteryView(s, id).messages.some((m) => m.text === '여기 찻잔 봤어요?');
+    expect(s.messages.at(-1)).toMatchObject({ locationId: 'study', round: 1 });
+    expect([has('p1'), has('p2'), has('p3'), has('p4'), has(null)]).toEqual([true, true, false, false, false]);
+    // 토론으로 넘어가도 그 장소에 있던 사람만
+    s = act(s, { type: 'timeout' });
+    expect(s.phase).toBe('discuss');
+    expect([has('p1'), has('p2'), has('p3'), has(null)]).toEqual([true, true, false, false]);
+    s = act(s, { type: 'speak', playerId: 'p3', text: '다 같이 얘기해요' });
+    expect(getMysteryView(s, 'p1').messages.at(-1)).toMatchObject({ text: '다 같이 얘기해요' });
+    expect(getMysteryView(s, 'p1').messages.at(-1)!.locationId).toBeUndefined();
+    while (s.phase !== 'ended') s = act(s, { type: 'timeout' });
+    expect([has('p3'), has(null)]).toEqual([true, true]);
+  });
+
+  it('the round ends early once everyone used every try and the culprit side decided; a pending judgement holds it', () => {
+    let s = toInvestigate(make());
+    for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: 'garden' });
+    s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    const tries = SEARCH_TRIES.normal;
+    for (const p of s.players) {
+      for (let i = 0; i < tries; i++) {
+        s = act(s, { type: 'search', playerId: p.id, text: '살핀다' });
+        if (p.id === 'p4' && i === tries - 1) break; // 마지막 하나는 판정 대기
+        s = act(s, { type: 'searchResult', playerId: p.id, clueId: null, narration: '' });
+      }
+    }
+    expect(s.phase).toBe('investigate');
+    s = act(s, { type: 'searchResult', playerId: 'p4', clueId: null, narration: '' });
+    expect(s.phase).toBe('discuss');
+  });
+
+  it('a judgement arriving after the round ended is refused', () => {
+    let s = toInvestigate(make());
+    s = act(s, { type: 'move', playerId: 'p1', locationId: 'study' });
+    s = act(s, { type: 'search', playerId: 'p1', text: '살핀다' });
+    s = act(s, { type: 'timeout' });
+    expect(applyMystery(s, { type: 'searchResult', playerId: 'p1', clueId: null, narration: '' })).toEqual({ ok: false, error: 'wrong_phase' });
+  });
+});
+
 describe('mystery game: discussion', () => {
   it('a holder can reveal a clue to everyone; others cannot reveal what they do not hold', () => {
     let s = toInvestigate(make());
     const [clueId, loc] = Object.entries(s.setup.placements).find(([id]) => sampleScenario.clues.find((c) => c.id === id)!.round === 1)!;
     const elsewhere = sampleScenario.map.locations.map((l) => l.id).find((l) => l !== loc)!;
     for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: p.id === 'p1' ? loc : elsewhere });
-    if (s.phase === 'investigate') s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    s = endInvestigation(searchAll(s, 'p1'));
     expect(s.phase).toBe('discuss');
     const holder = 'p1';
     const notHolder = 'p2';
@@ -248,7 +398,8 @@ describe('mystery game: decisive clue alert (사용자 2026-10-20 2번)', () => 
     const finder = innocents(s)[0]!;
     const elsewhere = sampleScenario.map.locations.map((l) => l.id).find((l) => l !== loc)!;
     for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: p.id === finder ? loc : elsewhere });
-    if (s.phase === 'investigate') s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    s = endInvestigation(searchAll(s, finder));
     const v = getMysteryView(s, innocents(s)[1]!);
     expect(v.alerts).toEqual([{ round: 1, playerIds: [finder] }]);
     // 내용은 알리지 않는다
@@ -261,7 +412,8 @@ describe('mystery game: decisive clue alert (사용자 2026-10-20 2번)', () => 
     const c = culpritOf(s);
     const elsewhere = sampleScenario.map.locations.map((l) => l.id).find((l) => l !== loc)!;
     for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: p.id === c ? loc : elsewhere });
-    if (s.phase === 'investigate') s = act(s, { type: 'hide', playerId: c, clueId: null });
+    s = act(s, { type: 'hide', playerId: c, clueId: null });
+    s = endInvestigation(searchAll(s, c));
     expect(getMysteryView(s, 'p1').alerts).toEqual([]);
     // 3라운드(마지막)에 찾으면 알리지 않는다
     s = act(s, { type: 'timeout' });

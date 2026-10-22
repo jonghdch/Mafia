@@ -48,6 +48,10 @@ function mview(over: Partial<MysteryView> = {}, you: Partial<NonNullable<Mystery
       hid: [],
       clues: [],
       seen: [],
+      here: [],
+      triesLeft: 0,
+      searching: null,
+      searches: [],
       vote: null,
       ...you,
     },
@@ -249,22 +253,65 @@ describe("MM_PLAY_01 players row", () => {
   });
 });
 
+// 새 조사 방식 (사용자 2026-10-23): 장소를 고르면 라운드 끝까지 그곳. 거기 있는 사람과만 대화하고,
+// 행동을 글로 써 [실행하기] → 판정(묘사 + 찾은 단서 원문)
 describe("MM_PLAY_01 investigate", () => {
-  it("draws the mansion map with one button per place; picking one sends move", async () => {
+  it("picking a place on the map asks first; [이곳으로 가기] sends move", async () => {
     const { room, user } = await open(mview({ phase: "investigate", round: 1 }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("1라운드 조사");
     const map = screen.getByRole("group", { name: "저택 지도" });
     expect(within(map).getAllByRole("button").map((b) => b.textContent)).toEqual(["서재", "응접실", "정원"]);
     await user.click(within(map).getByRole("button", { name: "서재" }));
+    expect(room.sentOf("move")).toHaveLength(0);
+    expect(within(map).getByRole("button", { name: "서재" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "서재로 가기" }));
     expect(room.sentOf("move")[0]!.payload).toEqual({ locationId: "study" });
   });
 
-  it("after moving, my place is marked and the others are disabled", async () => {
-    await open(mview({ phase: "investigate", round: 1, moved: ["h1"] }, { move: "study" }));
+  it("at a place: who is here, the action box with tries left, and [실행하기] sends search", async () => {
+    const { room, user } = await open(mview({ phase: "investigate", round: 1, moved: ["h1", "ai1"] }, { move: "study", here: ["ai1"], triesLeft: 3 }));
     const map = screen.getByRole("group", { name: "저택 지도" });
-    expect(within(map).getByRole("button", { name: "서재" })).toHaveAttribute("aria-pressed", "true");
     expect(within(map).getByRole("button", { name: "정원" })).toBeDisabled();
-    expect(screen.getByText("서재로 이동했어요. 다른 사람을 기다리는 중이에요.")).toBeInTheDocument();
+    expect(screen.getByText(/서재에 있어요/)).toHaveTextContent("함께 있는 사람: 안개");
+    const box = screen.getByRole("region", { name: "조사 행동" });
+    expect(box).toHaveTextContent("남은 행동 3/3");
+    const run = within(box).getByRole("button", { name: "실행하기" });
+    expect(run).toBeDisabled();
+    await user.type(within(box).getByRole("textbox", { name: "무엇을 할까요?" }), "책상 서랍을 열어 본다");
+    await user.click(run);
+    expect(room.sentOf("search")[0]!.payload).toEqual({ text: "책상 서랍을 열어 본다" });
+  });
+
+  it("while judging it says so; results show the scene and the found clue in its original text", async () => {
+    await open(
+      mview(
+        { phase: "investigate", round: 1, moved: ["h1"] },
+        {
+          move: "study",
+          triesLeft: 1,
+          searching: "괘종시계를 본다",
+          searches: [
+            { round: 1, locationId: "study", text: "책상 서랍을 연다", narration: "서랍 안쪽에 접힌 종이가 있다.", clue: { id: "will", text: "고쳐 쓴 유언장 초안" } },
+            { round: 1, locationId: "study", text: "카펫을 들춘다", narration: "먼지뿐이다.", clue: null },
+          ],
+        },
+      ),
+    );
+    const box = screen.getByRole("region", { name: "조사 행동" });
+    expect(box).toHaveTextContent("살펴보는 중…");
+    expect(within(box).getByRole("button", { name: "실행하기" })).toBeDisabled();
+    const results = within(box).getByRole("list", { name: "이번 라운드 행동" });
+    expect(results).toHaveTextContent("책상 서랍을 연다");
+    expect(results).toHaveTextContent("서랍 안쪽에 접힌 종이가 있다.");
+    expect(results).toHaveTextContent("고쳐 쓴 유언장 초안");
+    expect(results).toHaveTextContent("먼지뿐이다.");
+  });
+
+  it("with no tries left the input goes away", async () => {
+    await open(mview({ phase: "investigate", round: 1, moved: ["h1"] }, { move: "study", triesLeft: 0 }));
+    const box = screen.getByRole("region", { name: "조사 행동" });
+    expect(within(box).queryByRole("textbox")).toBeNull();
+    expect(box).toHaveTextContent("이번 라운드 행동을 다 썼어요.");
   });
 
   it("the culprit can hide one clue at their place or skip", async () => {
@@ -279,13 +326,25 @@ describe("MM_PLAY_01 investigate", () => {
   });
 });
 
-describe("MM_PLAY_01 investigate: earlier chat stays readable (사용자 2026-10-20)", () => {
-  it("shows the chat so far under the map, without an input", async () => {
+describe("MM_PLAY_01 investigate: place chat (사용자 2026-10-23)", () => {
+  it("before picking a place the chat is read-only", async () => {
     await open(mview({ phase: "investigate", round: 1, messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
     const chat = screen.getByRole("region", { name: "대화" });
     expect(within(chat).getByText("저는 집사예요.")).toBeInTheDocument();
-    expect(within(chat).getByText(/조사 중에는 대화를 쓸 수 없어요/)).toBeInTheDocument();
+    expect(within(chat).getByText(/장소를 고르면 거기 있는 사람과 이야기할 수 있어요/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "메시지" })).not.toBeInTheDocument();
+  });
+
+  it("at a place I talk with the people there; place lines are marked with the place", async () => {
+    const { room, user } = await open(
+      mview({ phase: "investigate", round: 1, moved: ["h1"], messages: [{ round: 1, playerId: "ai1", text: "찻잔 봤어요?", locationId: "study" }] }, { move: "study" }),
+    );
+    const chat = screen.getByRole("region", { name: "대화" });
+    expect(within(chat).getByText("찻잔 봤어요?").closest("li")).toHaveTextContent("서재");
+    expect(within(chat).getByText(/서재에 있는 사람에게만 보여요/)).toBeInTheDocument();
+    await user.type(within(chat).getByRole("textbox", { name: "메시지" }), "아직이요");
+    await user.click(within(chat).getByRole("button", { name: "보내기" }));
+    expect(room.sentOf("speak").at(-1)!.payload).toEqual({ text: "아직이요" });
   });
 });
 

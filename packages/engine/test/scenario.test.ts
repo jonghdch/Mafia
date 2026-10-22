@@ -10,6 +10,16 @@ describe('validateScenario', () => {
     expect(validateScenario(sampleScenario)).toEqual([]);
   });
 
+  // 단서는 장소마다 숨은 자리가 있어야 행동으로 찾을 수 있다 (사용자 2026-10-23)
+  it('every clue location needs a hidden spot', () => {
+    const s = clone();
+    delete s.clues[0]!.spots[s.clues[0]!.locations[0]!];
+    s.clues[1]!.spots[s.clues[1]!.locations[0]!] = '  ';
+    const errs = validateScenario(s);
+    expect(errs).toContain(`clues.${s.clues[0]!.id}.spots.${s.clues[0]!.locations[0]}: 숨은 자리가 비어 있어요`);
+    expect(errs).toContain(`clues.${s.clues[1]!.id}.spots.${s.clues[1]!.locations[0]}: 숨은 자리가 비어 있어요`);
+  });
+
   it('reports missing ids, bad rounds and unknown references', () => {
     const s = clone();
     s.rounds = 4;

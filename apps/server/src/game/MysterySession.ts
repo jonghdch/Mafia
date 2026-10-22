@@ -3,12 +3,14 @@ import {
   applyMystery,
   createMystery,
   getMysteryView,
+  searchCandidates,
   type MysteryAction,
   type MysteryConfig,
   type MysteryState,
   type MysteryView,
 } from '@mafia/engine';
 import type { MysteryBot, MysteryBotAction } from '../ai/mysteryBot.js';
+import { keywordJudge, type SearchJudge } from '../ai/searchJudge.js';
 import type { timers as TimerConfig } from '../config.js';
 import { limits } from '../config.js';
 import type { Outcome } from './GameSession.js';
@@ -18,6 +20,8 @@ export type ClientMysteryAction = MysteryBotAction | { type: 'unready' };
 
 export interface MysteryHooks {
   publish(): void;
+  /** 그 자리 사람에게만 오류 코드를 보낸다 (예: 판정 실패) */
+  notify(seatId: string, code: string): void;
   progress(p: { phase: string; day: number; deadline: number; serverNow: number; result: string }): void;
 }
 
@@ -40,6 +44,8 @@ export class MysterySession {
     private readonly hooks: MysteryHooks,
     private readonly timers: typeof TimerConfig,
     private readonly bots: Map<string, MysteryBot>,
+    /** 조사 판정. 없으면 숨은 자리 낱말 비교 */
+    private readonly judge: SearchJudge = async (i) => keywordJudge(i),
   ) {
     this.state = createMystery(config);
   }
@@ -72,7 +78,7 @@ export class MysterySession {
   }
 
   act(seatId: string, a: ClientMysteryAction): Outcome {
-    if (a.type !== 'speak') return this.apply(toEngine(seatId, a));
+    if (a.type !== 'speak') return this.dispatch(seatId, a);
     const now = Date.now();
     if (now - (this.lastSpeakAt.get(seatId) ?? -Infinity) < limits.chatIntervalMs) return { ok: false, code: 'rate_limited' };
     const r = this.apply(toEngine(seatId, a));
@@ -87,6 +93,36 @@ export class MysterySession {
     this.state = r.state;
     this.afterChange();
     return { ok: true };
+  }
+
+  /** 조사 행동이면 판정까지 돌린다 */
+  private dispatch(seatId: string, a: ClientMysteryAction): Outcome {
+    const r = this.apply(toEngine(seatId, a));
+    if (r.ok && a.type === 'search') void this.runSearch(seatId);
+    return r;
+  }
+
+  /** 판정을 받아 엔진에 넣는다. 그사이 라운드가 끝났으면 버린다. 실패하면 횟수를 쓰지 않고 다시 하라고 알린다 */
+  private async runSearch(seatId: string): Promise<void> {
+    const s = this.state;
+    const key = this.stepKey;
+    const text = s.pending[seatId];
+    const loc = s.moves[seatId];
+    if (text === undefined || !loc) return;
+    const place = s.scenario.map.locations.find((l) => l.id === loc)?.name ?? loc;
+    let verdict: Awaited<ReturnType<SearchJudge>> | null = null;
+    try {
+      verdict = await this.judge({ place, action: text, candidates: searchCandidates(s, seatId) });
+    } catch {
+      verdict = null;
+    }
+    if (this.disposed || this.stepKey !== key) return;
+    if (!verdict) {
+      this.apply({ type: 'searchResult', playerId: seatId, clueId: null, narration: '', failed: true });
+      this.hooks.notify(seatId, 'search_failed');
+      return;
+    }
+    this.apply({ type: 'searchResult', playerId: seatId, clueId: verdict.clueId, narration: verdict.narration });
   }
 
   private afterChange(): void {
@@ -164,6 +200,7 @@ function toEngine(id: string, a: ClientMysteryAction): MysteryAction {
   switch (a.type) {
     case 'ready': return { type: 'ready', playerId: id };
     case 'unready': return { type: 'unready', playerId: id };
+    case 'search': return { type: 'search', playerId: id, text: a.text };
     case 'speak': return { type: 'speak', playerId: id, text: a.text };
     case 'move': return { type: 'move', playerId: id, locationId: a.locationId };
     case 'hide': return { type: 'hide', playerId: id, clueId: a.clueId };

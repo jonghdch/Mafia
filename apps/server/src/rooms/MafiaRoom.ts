@@ -6,6 +6,7 @@ import { MysterySession, type ClientMysteryAction } from '../game/MysterySession
 import { getScenario } from '../mystery/scenarios.js';
 import { createLlmBot, STYLES, TEMPERAMENTS } from '../ai/llmBot.js';
 import { LlmError, openAiFromEnv, withBudget } from '../ai/openai.js';
+import { createSearchJudge } from '../ai/searchJudge.js';
 import { createStubBot, type Bot } from '../ai/stubBot.js';
 import { AI_NAMES, AI_NAMES_FALLBACK, DEFAULT_THEME, limits, timers } from '../config.js';
 import { GameSession, type ClientGameAction, type Outcome } from '../game/GameSession.js';
@@ -689,6 +690,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
         },
         {
           publish: () => this.publishViews(),
+          notify: (seatId, code) => {
+            const c = this.clientBySeat.get(seatId);
+            if (c) this.sendError(c, code);
+          },
           progress: (p) => {
             this.state.phase = p.phase;
             this.state.day = p.day;
@@ -699,6 +704,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
         },
         timers,
         bots,
+        searchJudge(),
       );
     } catch {
       return { ok: false, code: 'invalid_config' };
@@ -937,6 +943,9 @@ function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg: unknow
   switch (type) {
     case 'move':
       return str(o.locationId) ? { type, locationId: o.locationId as string } : null;
+    case 'search':
+      // 길이는 엔진이 다시 본다 (100자)
+      return str(o.text) ? { type, text: o.text as string } : null;
     case 'hide':
       if (o.clueId === null || o.clueId === undefined) return { type, clueId: null };
       return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
@@ -974,6 +983,22 @@ function setRoles(st: MafiaState, roles: SpecialRoles | null) {
   st.roleMafia = roles?.mafia ?? 0;
   st.roleDoctor = roles?.doctor ?? 0;
   st.rolePolice = roles?.police ?? 0;
+}
+
+/** 머더 미스터리 조사 판정. OpenAI 키가 있으면 AI(판마다 호출 상한), 없으면 숨은 자리 낱말 비교 */
+function searchJudge() {
+  const client = openAiFromEnv();
+  let warned = 0;
+  const judge = createSearchJudge(client ? withBudget(client, limits.aiCallsPerGame) : null);
+  return async (input: Parameters<typeof judge>[0]) => {
+    try {
+      return await judge(input);
+    } catch (e) {
+      // 행동 글·키는 남기지 않는다
+      if (warned++ < 5) console.warn(`search judge: ${e instanceof LlmError ? e.code : 'error'} ${(e as Error).message}`);
+      throw e;
+    }
+  };
 }
 
 /**

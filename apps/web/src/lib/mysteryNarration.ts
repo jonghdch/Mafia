@@ -6,7 +6,8 @@ import type { MysteryView } from "@mafia/engine";
  */
 export const OPENING_LINE =
   "한 사람씩 자기 배역을 소개해 주세요. 비밀은 말하지 않아도 돼요. 한 사람당 두 줄까지 쓸 수 있어요. 모두 두 줄을 쓰면 바로 조사가 시작돼요.";
-export const investigateLine = (round: number) => `${round}라운드 조사를 시작해요. 지도에서 조사할 장소를 하나 고르세요.`;
+export const investigateLine = (round: number) =>
+  `${round}라운드 조사를 시작해요. 지도에서 장소를 고르고, 거기서 무엇을 할지 글로 써 [실행하기]를 누르세요. 같은 장소에 있는 사람과만 이야기할 수 있어요.`;
 export const discussLine = (round: number) =>
   `${round}라운드 토론이에요. 찾은 단서를 공개할지 골라 이야기를 나눠 보세요. 모두 [다음으로]를 누르면 넘어가요.`;
 /** 결정적 단서를 찾은 사람만 알린다. 무엇인지는 말하지 않는다 (사용자 2026-10-20 "2번으로 하고") */

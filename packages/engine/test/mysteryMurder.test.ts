@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMystery, createMystery, getMysteryView, type MysteryAction, type MysteryState } from '../src/mystery/game.js';
+import { applyMystery, createMystery, getMysteryView, searchCandidates, type MysteryAction, type MysteryState } from '../src/mystery/game.js';
 import type { Scenario } from '../src/mystery/scenario.js';
 import { sampleScenario } from './fixtures/sampleScenario.js';
 
@@ -23,7 +23,7 @@ const innocents = (s: MysteryState) => s.players.filter((p) => p.roleId !== s.se
 const toInvestigate = (s: MysteryState) => act(act(s, { type: 'timeout' }), { type: 'timeout' });
 const LOCS = six.map.locations.map((l) => l.id);
 
-/** 범인과 `alone` 들을 loc 에, 나머지는 다른 곳에 */
+/** 범인과 `withCulprit` 들을 loc 에, 나머지는 다른 곳에. 수사 쪽은 자기 장소를 다 뒤진다. 조사 시간을 끝낸다 */
 function place(s: MysteryState, loc: string, withCulprit: string[], killer: 'kill' | 'pass' = 'kill'): MysteryState {
   const c = culpritOf(s);
   const other = LOCS.find((l) => l !== loc)!;
@@ -31,7 +31,15 @@ function place(s: MysteryState, loc: string, withCulprit: string[], killer: 'kil
     if (!p.alive) continue;
     s = act(s, { type: 'move', playerId: p.id, locationId: p.id === c || withCulprit.includes(p.id) ? loc : other });
   }
-  return s.phase === 'investigate' ? act(s, killer === 'kill' ? { type: 'kill', playerId: c } : { type: 'hide', playerId: c, clueId: null }) : s;
+  for (const p of s.players) {
+    if (!p.alive || p.id === c) continue;
+    for (const x of searchCandidates(s, p.id)) {
+      s = act(s, { type: 'search', playerId: p.id, text: `${x.spot}을 살핀다` });
+      s = act(s, { type: 'searchResult', playerId: p.id, clueId: x.id, narration: '' });
+    }
+  }
+  s = act(s, killer === 'kill' ? { type: 'kill', playerId: c } : { type: 'hide', playerId: c, clueId: null });
+  return s.phase === 'investigate' ? act(s, { type: 'timeout' }) : s;
 }
 
 describe('머피아 setup', () => {

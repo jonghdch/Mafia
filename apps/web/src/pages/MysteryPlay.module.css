@@ -205,6 +205,66 @@
   white-space: nowrap;
 }
 
+/* 조사 행동: 글로 쓴 행동과 판정 (사용자 2026-10-23) */
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.searchHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.results li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* 내가 쓴 행동 */
+.act {
+  color: var(--color-text-muted);
+}
+.act::before {
+  content: "› ";
+  color: var(--color-text-faint);
+}
+/* 판정 장면 묘사 */
+.scene {
+  font-style: italic;
+}
+/* 찾은 단서 (원문) */
+.foundCard {
+  margin-top: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: linear-gradient(160deg, oklch(0.26 0.02 60), oklch(0.2 0.012 60));
+}
+/* 장소 대화 꼬리표 */
+.placeTag {
+  display: inline-block;
+  padding: 0 6px;
+  margin-right: var(--space-1);
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+  font-size: var(--text-micro);
+  color: var(--color-text-muted);
+}
+
 /* 흔적 지우기 (범인 쪽) */
 .hide {
   display: flex;

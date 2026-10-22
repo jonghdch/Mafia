@@ -215,6 +215,8 @@ export interface RoomActions {
   persona(p: { name: string; photo: string | null } | null): void;
   /** 머더 미스터리: 조사 장소로 이동 (라운드마다 한 번) */
   move(locationId: string): void;
+  /** 머더 미스터리: 이동한 곳에서 할 행동을 글로 (서버의 AI 가 판정) */
+  search(text: string): void;
   /** 머더 미스터리 범인 쪽: 이동한 곳의 단서 하나 숨기기, null = 숨기지 않음 */
   hide(clueId: string | null): void;
   /** 머피아 범인 쪽: 이번 라운드에 살인 시도 (단서 숨기기 대신) */
@@ -332,6 +334,7 @@ export class RoomSession {
       deadChat: (text) => send("deadChat")({ text }),
       persona: (p) => send("persona")(p),
       move: (locationId) => send("move")({ locationId }),
+      search: (text) => send("search")({ text }),
       hide: (clueId) => send("hide")({ clueId }),
       kill: () => send("kill")({}),
       reveal: (clueId) => send("reveal")({ clueId }),

@@ -335,7 +335,11 @@
       "locations": [
         "study",
         "bedroom"
-      ]
+      ],
+      "spots": {
+        "study": "책상 서랍",
+        "bedroom": "침대 옆 협탁 서랍"
+      }
     },
     {
       "id": "ledger",
@@ -346,7 +350,11 @@
       "locations": [
         "parlor",
         "cellar"
-      ]
+      ],
+      "spots": {
+        "parlor": "장식장 아래 칸",
+        "cellar": "선반 위 장부 상자"
+      }
     },
     {
       "id": "medical",
@@ -357,7 +365,11 @@
       "locations": [
         "bedroom",
         "parlor"
-      ]
+      ],
+      "spots": {
+        "bedroom": "침대 밑 왕진 가방",
+        "parlor": "소파 옆 왕진 가방"
+      }
     },
     {
       "id": "window",
@@ -368,7 +380,11 @@
       "locations": [
         "study",
         "garden"
-      ]
+      ],
+      "spots": {
+        "study": "창문 걸쇠",
+        "garden": "서재 창문 바깥쪽 걸쇠"
+      }
     },
     {
       "id": "letter",
@@ -379,7 +395,11 @@
       "locations": [
         "parlor",
         "garden"
-      ]
+      ],
+      "spots": {
+        "parlor": "벽난로 재",
+        "garden": "소각용 드럼통"
+      }
     },
     {
       "id": "umbrella",
@@ -390,7 +410,11 @@
       "locations": [
         "parlor",
         "kitchen"
-      ]
+      ],
+      "spots": {
+        "parlor": "현관 쪽 우산꽂이",
+        "kitchen": "뒷문 옆 구석"
+      }
     },
     {
       "id": "clock",
@@ -400,7 +424,10 @@
       "pointsTo": null,
       "locations": [
         "study"
-      ]
+      ],
+      "spots": {
+        "study": "괘종시계"
+      }
     },
     {
       "id": "boots",
@@ -414,7 +441,11 @@
       "locations": [
         "cellar",
         "garden"
-      ]
+      ],
+      "spots": {
+        "cellar": "신발 선반",
+        "garden": "헛간 문 앞"
+      }
     },
     {
       "id": "prescription",
@@ -428,7 +459,11 @@
       "locations": [
         "kitchen",
         "parlor"
-      ]
+      ],
+      "spots": {
+        "kitchen": "식탁 위 서류철",
+        "parlor": "탁자 위 서류철"
+      }
     },
     {
       "id": "blouse",
@@ -442,7 +477,11 @@
       "locations": [
         "bedroom",
         "kitchen"
-      ]
+      ],
+      "spots": {
+        "bedroom": "빨래 바구니 밑",
+        "kitchen": "세탁실 빨래 바구니 밑"
+      }
     },
     {
       "id": "mud",
@@ -455,7 +494,10 @@
       ],
       "locations": [
         "study"
-      ]
+      ],
+      "spots": {
+        "study": "카펫 바닥"
+      }
     },
     {
       "id": "shears",
@@ -469,7 +511,11 @@
       "locations": [
         "cellar",
         "garden"
-      ]
+      ],
+      "spots": {
+        "cellar": "구석 공구함",
+        "garden": "화단 옆 공구함"
+      }
     },
     {
       "id": "glove",
@@ -482,7 +528,10 @@
       ],
       "locations": [
         "garden"
-      ]
+      ],
+      "spots": {
+        "garden": "화단"
+      }
     },
     {
       "id": "cup",
@@ -495,7 +544,10 @@
       ],
       "locations": [
         "study"
-      ]
+      ],
+      "spots": {
+        "study": "책상 위 찻잔"
+      }
     },
     {
       "id": "pills",
@@ -509,7 +561,11 @@
       "locations": [
         "kitchen",
         "cellar"
-      ]
+      ],
+      "spots": {
+        "kitchen": "찬장 안쪽",
+        "cellar": "약품 선반"
+      }
     },
     {
       "id": "keys",
@@ -523,7 +579,11 @@
       "locations": [
         "parlor",
         "bedroom"
-      ]
+      ],
+      "spots": {
+        "parlor": "외투 걸이 주머니",
+        "bedroom": "문 옆 열쇠 걸이"
+      }
     },
     {
       "id": "button",
@@ -536,7 +596,10 @@
       ],
       "locations": [
         "study"
-      ]
+      ],
+      "spots": {
+        "study": "벽난로 옆 바닥"
+      }
     },
     {
       "id": "candlestick",
@@ -549,7 +612,10 @@
       ],
       "locations": [
         "bedroom"
-      ]
+      ],
+      "spots": {
+        "bedroom": "옷장 속"
+      }
     },
     {
       "id": "backdoor",
@@ -562,7 +628,10 @@
       ],
       "locations": [
         "kitchen"
-      ]
+      ],
+      "spots": {
+        "kitchen": "뒷문 옆 메모판"
+      }
     }
   ]
 }

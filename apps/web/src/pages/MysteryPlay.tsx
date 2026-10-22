@@ -1,4 +1,4 @@
-import { OPENING_LINES, type MysteryPhase, type MysteryView } from "@mafia/engine";
+import { OPENING_LINES, SEARCH_TEXT_MAX, SEARCH_TRIES, type MysteryPhase, type MysteryView } from "@mafia/engine";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AiBadge } from "../components/AiBadge";
@@ -117,6 +117,12 @@ export function withPersonaNames(v: MysteryView, seats: Seat[]): Named {
 
 const nameOf = (v: MysteryView, id: string | null) => v.players.find((p) => p.id === id)?.name ?? "";
 const placeOf = (v: MysteryView, id: string | null) => v.story.map.locations.find((l) => l.id === id)?.name ?? "";
+/** "서재로" / "정원으로": 받침이 있으면(ㄹ 받침 빼고) 으로 */
+function toPlace(name: string): string {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  const jong = code >= 0 && code < 11172 ? code % 28 : 0;
+  return `${name}${jong === 0 || jong === 8 ? "로" : "으로"}`;
+}
 
 /** 머피아: 내가 쓰러졌나 */
 const iAmDead = (v: MysteryView) => !!v.you && v.players.find((p) => p.id === v.viewerId)?.alive === false;
@@ -194,14 +200,20 @@ function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) {
           {!spectator && <ReadyButton v={v} label="다음으로" />}
         </>
       );
-    case "investigate":
-      // 장소를 고르며 앞선 대화를 다시 볼 수 있게 (사용자 2026-10-20)
+    case "investigate": {
+      // 장소에 가면 거기 있는 사람끼리만 대화 (사용자 2026-10-23). 고르기 전에는 앞선 대화를 읽기만 (2026-10-20)
+      const at = v.you?.move ?? null;
       return (
         <>
           <Investigate v={v} spectator={spectator} />
-          <Chat v={v} canSend={false} note="조사 중에는 대화를 쓸 수 없어요." />
+          <Chat
+            v={v}
+            canSend={!spectator && !!at}
+            note={spectator ? undefined : at ? `${placeOf(v, at)}에 있는 사람에게만 보여요.` : "장소를 고르면 거기 있는 사람과 이야기할 수 있어요."}
+          />
         </>
       );
+    }
     case "discuss":
       return (
         <>
@@ -243,22 +255,33 @@ function Investigate({ v, spectator }: { v: MysteryView; spectator: boolean }) {
   const { actions } = useRoom();
   const you = v.you;
   const moved = !!you?.move;
+  // 가면 라운드 끝까지 못 옮기니 한 번 더 묻는다 (사용자 2026-10-23 "그 장소가면 턴 끝나기 전까지 못옮김")
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [v.round]);
   return (
     <>
       <p className={ui.hint} role="status">
         {spectator
-          ? "참가자들이 조사할 장소를 고르는 중이에요."
+          ? "참가자들이 장소를 골라 조사하는 중이에요."
           : moved
-            ? `${placeOf(v, you!.move)}로 이동했어요. 다른 사람을 기다리는 중이에요.`
-            : "조사할 장소를 하나 고르세요. 이동하면 이번 라운드에는 바꿀 수 없어요."}
+            ? `${placeOf(v, you!.move)}에 있어요. ${you!.here.length ? `함께 있는 사람: ${you!.here.map((id) => nameOf(v, id)).join(", ")}` : "아직 아무도 없어요."}`
+            : "조사할 장소를 하나 고르세요. 가면 이번 라운드가 끝날 때까지 옮길 수 없어요."}
       </p>
       <MansionMap
         image={v.story.map.image}
         locations={v.story.map.locations}
-        selected={you?.move ?? null}
+        selected={you?.move ?? picked}
         locked={spectator || moved}
-        onPick={actions.move}
+        onPick={setPicked}
       />
+      {!spectator && !moved && picked && (
+        <div className={styles.readyRow}>
+          <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => actions.move(picked)}>
+            {toPlace(placeOf(v, picked))} 가기
+          </button>
+        </div>
+      )}
+      {you && moved && <SearchBox v={v} />}
       {/* 범인 쪽만: 이동한 곳의 단서 하나를 숨길 수 있다 (사용자 2026-10-20 "단서 숨기기").
           머피아면 숨기기 대신 살인도 고를 수 있다 (사용자 2026-10-20 "라운드마다 가능") */}
       {you && (you.culprit || you.accomplice) && moved && !you.hideDecided && (
@@ -293,6 +316,71 @@ function Investigate({ v, spectator }: { v: MysteryView; spectator: boolean }) {
       )}
       {you?.killing && <p className={ui.hint} role="status">이번 라운드에 살인을 시도해요. 조사가 끝나면 결과가 나와요.</p>}
     </>
+  );
+}
+
+/** 이 장소에서 할 행동을 글로 쓰고 [실행하기] → AI 판정. 결과는 장면 묘사 + 찾은 단서 원문 (사용자 2026-10-23) */
+function SearchBox({ v }: { v: MysteryView }) {
+  const { actions } = useRoom();
+  const you = v.you!;
+  const [text, setText] = useState("");
+  const total = SEARCH_TRIES[v.difficulty];
+  const done = you.searches.filter((x) => x.round === v.round);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || you.searching !== null) return;
+    actions.search(t);
+    setText("");
+  };
+  return (
+    <section className={styles.search} aria-labelledby="mm-search">
+      <div className={styles.searchHead}>
+        <h2 id="mm-search" className={styles.h2}>조사 행동</h2>
+        <span className={ui.hint}>남은 행동 {you.triesLeft}/{total}</span>
+      </div>
+      {done.length > 0 && (
+        <ol className={styles.results} aria-label="이번 라운드 행동">
+          {done.map((x, i) => (
+            <li key={i}>
+              <p className={styles.act}>{x.text}</p>
+              {x.narration && <p className={styles.scene}>{x.narration}</p>}
+              {x.clue && (
+                <div className={styles.foundCard}>
+                  <p className={styles.clueLabel}>단서 발견</p>
+                  <p>{x.clue.text}</p>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {you.searching !== null && (
+        <p className={ui.hint} role="status">
+          살펴보는 중… <span className={styles.act}>{you.searching}</span>
+        </p>
+      )}
+      {you.triesLeft === 0 && you.searching === null ? (
+        <p className={ui.hint}>이번 라운드 행동을 다 썼어요. 같은 장소 사람과 이야기하며 기다려요.</p>
+      ) : (
+        you.triesLeft > 0 && (
+          <form className={styles.chatForm} onSubmit={submit}>
+            <input
+              className={ui.input}
+              aria-label="무엇을 할까요?"
+              value={text}
+              maxLength={SEARCH_TEXT_MAX}
+              autoComplete="off"
+              placeholder="무엇을 할까요? 예: 책상 서랍을 열어 본다"
+              onChange={(e) => setText(e.target.value)}
+            />
+            <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={!text.trim() || you.searching !== null}>
+              실행하기
+            </button>
+          </form>
+        )
+      )}
+    </section>
   );
 }
 
@@ -356,7 +444,7 @@ function Chat({ v, canSend, note }: { v: MysteryView; canSend: boolean; note?: s
   // 오프닝 자기소개는 한 사람당 두 줄 (사용자 2026-10-20)
   const intro = v.phase === "opening" && v.you !== null;
   // 사회자 줄(진행 멘트)을 생긴 순서대로 대화 사이에 넣는다
-  const items: { key: string; narr: boolean; who?: string; text: string }[] = [];
+  const items: { key: string; narr: boolean; who?: string; text: string; place?: string }[] = [];
   const narr = [...state.narration].sort((a, b) => a.at - b.at || a.id - b.id);
   const flush = (upTo: number) => {
     while (narr.length && narr[0]!.at <= upTo) {
@@ -366,7 +454,7 @@ function Chat({ v, canSend, note }: { v: MysteryView; canSend: boolean; note?: s
   };
   v.messages.forEach((m, i) => {
     flush(i);
-    items.push({ key: `m${i}`, narr: false, who: nameOf(v, m.playerId), text: m.text });
+    items.push({ key: `m${i}`, narr: false, who: nameOf(v, m.playerId), text: m.text, ...(m.locationId ? { place: placeOf(v, m.locationId) } : {}) });
   });
   flush(Infinity);
   useEffect(() => {
@@ -391,6 +479,8 @@ function Chat({ v, canSend, note }: { v: MysteryView; canSend: boolean; note?: s
             </li>
           ) : (
             <li key={it.key}>
+              {/* 조사 중 장소 대화는 어디서 한 말인지 붙인다 */}
+              {it.place && <span className={styles.placeTag}>{it.place}</span>}
               <strong>{it.who}</strong> {it.text}
             </li>
           ),
