@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { searchCandidates, type MysteryView } from '@mafia/engine';
 import type { JsonRequest, LlmClient } from '../src/ai/openai.js';
+import { createMysteryBot, SEARCH_LINES } from '../src/ai/mysteryBot.js';
 import { createSearchJudge, keywordJudge, type SearchJudge } from '../src/ai/searchJudge.js';
 import { MysterySession } from '../src/game/MysterySession.js';
 import { timers } from '../src/config.js';
@@ -111,5 +112,30 @@ describe('MysterySession search flow', () => {
     expect(you.triesLeft).toBe(3);
     expect(you.searching).toBeNull();
     s.dispose();
+  });
+});
+
+describe('mystery stub bot searching', () => {
+  const base = (you: Partial<NonNullable<MysteryView['you']>>): MysteryView =>
+    ({
+      viewerId: 'b',
+      phase: 'investigate',
+      round: 1,
+      ready: [],
+      moved: ['b'],
+      voted: [],
+      players: [{ id: 'b', name: 'b', isAI: true, alive: true, role: { id: 'cook', name: '요리사', profile: '' } }],
+      story: { map: { locations: [{ id: 'study', name: '서재', x: 0, y: 0 }] } },
+      you: { culprit: false, accomplice: false, canKill: false, hideDecided: false, hideOptions: [], triesLeft: 3, searching: null, searches: [], ...you },
+    }) as unknown as MysteryView;
+
+  it('writes one untried common spot at a time and stops while judging or out of tries', () => {
+    const bot = createMysteryBot(() => 0);
+    const first = bot.decide(base({})) as { type: string; text: string };
+    expect(first).toEqual({ type: 'search', text: SEARCH_LINES[0] });
+    const next = bot.decide(base({ searches: [{ round: 1, locationId: 'study', text: SEARCH_LINES[0]!, narration: '', clue: null }] })) as { text: string };
+    expect(next.text).toBe(SEARCH_LINES[1]);
+    expect(bot.decide(base({ searching: SEARCH_LINES[0]! }))).toBeNull();
+    expect(bot.decide(base({ triesLeft: 0 }))).toBeNull();
   });
 });

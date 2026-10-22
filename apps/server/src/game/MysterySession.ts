@@ -123,6 +123,15 @@ export class MysterySession {
       return;
     }
     this.apply({ type: 'searchResult', playerId: seatId, clueId: verdict.clueId, narration: verdict.narration });
+    // 봇이면 결과를 보고 다음 행동을 이어 간다
+    const bot = this.bots.get(seatId);
+    if (bot && this.stepKey === key) {
+      const t = setTimeout(() => {
+        this.botTimers.delete(t);
+        if (!this.disposed && this.stepKey === key) this.runBot(bot, seatId, key);
+      }, this.timers.aiActMs);
+      this.botTimers.add(t);
+    }
   }
 
   private afterChange(): void {
@@ -181,7 +190,7 @@ export class MysterySession {
       const actions = Array.isArray(d) ? d : [d];
       for (const a of actions) {
         if (this.disposed || this.stepKey !== key) return;
-        this.apply(toEngine(seatId, a));
+        this.dispatch(seatId, a);
       }
       // 소개 줄은 한 번에 몰아 쓰지 않고 사이를 둔다
       if (this.state.phase === 'opening' && actions.some((a) => a.type === 'speak')) {

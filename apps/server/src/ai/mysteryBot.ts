@@ -23,6 +23,25 @@ export interface MysteryBot {
 type Rand = () => number;
 const pick = <T>(items: readonly T[], rand: Rand): T | undefined => items[Math.floor(rand() * items.length)];
 
+/**
+ * 조사 행동: 봇은 숨은 자리를 모르니 저택에 흔한 자리를 골라 뒤진다 (사용자 2026-10-23 새 조사 방식).
+ * 맞는 자리면 사람처럼 찾고, 아니면 못 찾는다
+ */
+export const SEARCH_LINES = [
+  '책상 서랍을 열어 본다',
+  '선반 위를 훑어본다',
+  '바닥을 쭈그려 앉아 살핀다',
+  '상자 안을 들여다본다',
+  '침대 밑을 살핀다',
+  '찬장 안쪽을 본다',
+  '화단 흙을 살핀다',
+  '공구함을 열어 본다',
+  '벽난로 옆을 살핀다',
+  '탁자 위 서류를 넘겨 본다',
+  '옷장 속을 뒤진다',
+  '창문 걸쇠를 살핀다',
+];
+
 const DISCUSS = ['저는 그 시간에 다른 곳에 있었어요.', '이 단서, 좀 이상하지 않아요?', '누가 서재 근처에 갔었죠?', '조금 더 들어 봐요.'];
 
 export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
@@ -50,6 +69,12 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
           if ((you.culprit || you.accomplice) && !you.hideDecided) {
             const clue = rand() < 0.5 ? pick(you.hideOptions, rand) : undefined;
             return { type: 'hide', clueId: clue?.id ?? null };
+          }
+          // 한 번에 하나씩. 결과가 오면 서버가 다시 묻는다
+          if (you.triesLeft > 0 && you.searching === null) {
+            const tried = new Set(you.searches.filter((x) => x.round === v.round).map((x) => x.text));
+            const text = pick(SEARCH_LINES.filter((t) => !tried.has(t)), rand);
+            return text ? { type: 'search', text } : null;
           }
           return null;
         }

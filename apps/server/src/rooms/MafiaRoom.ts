@@ -422,8 +422,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const denied = this.requireHost(client);
     if (denied) return denied;
     if (this.session) return { ok: false, code: 'game_started' };
-    // 머더 미스터리는 사람만. 테스트 이야기도 예외 없다 (사용자 2026-10-23 "머더미스터리에 ai 못넣게 해")
-    if (this.scenario) return { ok: false, code: 'ai_not_allowed' };
+    // 머더 미스터리도 AI 를 넣을 수 있다 (사용자 2026-10-23 "머더 미스터리에 ai 넣을 수 있게 해봐", 같은 날 막았던 것을 되돌림)
     const n = typeof msg === 'number' ? msg : (msg as { count?: unknown } | undefined)?.count;
     const humans = this.humans.size;
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || humans + n > this.state.capacity) {

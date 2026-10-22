@@ -238,8 +238,7 @@ export function RoomLobby() {
                   </li>
                 );
               }
-              // 머더 미스터리는 사람만이라 방장에게도 + AI 가 없다 (사용자 2026-10-23 "머더미스터리에 ai 못넣게 해")
-              return isHost && !mystery ? (
+              return isHost ? (
                 <li key={key}>
                   {/* 방장은 빈자리를 눌러 AI를 넣는다 */}
                   <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="빈자리에 AI 넣기" onClick={() => setAi(aiCount + 1)}>

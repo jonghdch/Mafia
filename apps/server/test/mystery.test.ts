@@ -111,12 +111,20 @@ describe('mystery room', () => {
     expect(room.state.mode).toBe('mystery');
   });
 
-  it('refuses AI seats, even for the test story (사용자 2026-10-23 "머더미스터리에 ai 못넣게 해")', async () => {
+  // 머더 미스터리도 AI 를 넣을 수 있다 (사용자 2026-10-23 "머더 미스터리에 ai 넣을 수 있게 해봐")
+  it('AI seats are allowed; the game runs to the end and AI seats search by written actions too', async () => {
     const { room, host } = await makeRoom();
-    host.send('setAiSeats', 1);
-    await waitFor(() => host.errors().includes('ai_not_allowed'));
-    expect(room.state.seats.length).toBe(1);
-  });
+    host.send('setAiSeats', 3);
+    await waitFor(() => room.state.seats.length === 4);
+    host.send('start');
+    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    await drive(host);
+    expect(last(host)!.result!.scores).toHaveLength(4);
+    const bots = (room.state.seats.toJSON() as any[]).filter((x) => x.isAI).map((x) => x.id);
+    const searches: { playerId: string; text: string }[] = (room as any).session.snapshot.searches;
+    expect(searches.some((x) => bots.includes(x.playerId))).toBe(true);
+    expect(host.errors()).toEqual([]);
+  }, 20_000);
 
   it('four people play from reading to the ending with private views', async () => {
     const { room, host, all } = await makeFull(4);
