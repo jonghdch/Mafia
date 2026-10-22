@@ -31,8 +31,8 @@ describe('lineup: mafia', () => {
     return { s, progress };
   }
 
-  it('the default is 30 seconds', () => {
-    expect(defaults.lineupMs).toBe(30_000);
+  it('the default is 20 seconds (사용자 2026-10-23)', () => {
+    expect(defaults.lineupMs).toBe(20_000);
   });
 
   it('everyone ready → lineup for lineupMs (actions refused), then the first night starts', () => {

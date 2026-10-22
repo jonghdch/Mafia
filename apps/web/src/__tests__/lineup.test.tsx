@@ -18,7 +18,7 @@ const EIGHT = [
   seat("ai5", "솔잎", { isAI: true }),
   seat("ai6", "달무리", { isAI: true }),
 ];
-const lineup = { phase: "lineup", day: 0, get deadline() { return Date.now() + 30_000; } };
+const lineup = { phase: "lineup", day: 0, get deadline() { return Date.now() + 20_000; } }; // 참가자 소개 20초 (사용자 2026-10-23)
 
 async function mafia(opts: { spectator?: boolean; phase?: Record<string, unknown> } = {}) {
   const room = new FakeRoom({ seats: EIGHT, status: "playing", ...(opts.phase ?? lineup) });
@@ -46,7 +46,7 @@ describe("GAME_LINEUP_01 mafia", () => {
     // 내 카드 아래 "나" 표시는 없앴다 (사용자 2026-10-23 "나 표시 지워"). 화면 읽기용 이름에만 남긴다
     expect(within(grid).queryByText("나")).toBeNull();
     const timer = screen.getByLabelText("남은 시간");
-    expect(timer).toHaveTextContent(/0:(30|2\d)/);
+    expect(timer).toHaveTextContent(/0:(20|1\d)/);
     // 머리줄 = 제목 | 시간 | 나가기 (1fr auto 1fr) — 시간이 가운데 칸
     const head = timer.parentElement!;
     expect(head).toHaveClass("header");

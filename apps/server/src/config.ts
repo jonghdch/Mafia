@@ -6,8 +6,8 @@
 export const timers = {
   /** role_reveal -> `timeout` */
   roleRevealMs: 30_000, // 직업 확인·페르소나 고르기 30초 (사용자 2026-10-21)
-  /** 직업 확인(대본 읽기)이 끝난 뒤 첫 밤(오프닝) 전 참가자 소개 (사용자 2026-10-23 "30초간"). 0 이면 건너뜀 */
-  lineupMs: 30_000,
+  /** 직업 확인(대본 읽기)이 끝난 뒤 첫 밤(오프닝) 전 참가자 소개 (사용자 2026-10-23 "30초간" → 20초). 0 이면 건너뜀 */
+  lineupMs: 20_000, // 30초 → 20초 (사용자 2026-10-23 "참가자 목록 화면 대기 시간 20초로 해")
   /** morning -> `startDay` */
   morningMs: 6_000,
   /** vote -> `resolveVote` (earlier when every alive seat has voted). 고정 */
