@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword, verifyPassword } from '../src/profile.js';
+import { hashPassword, parseAiPersona, verifyPassword } from '../src/profile.js';
+
+describe('AI clone persona', () => {
+  it('keeps the model-only character fields and enforces the web length limits', () => {
+    expect(parseAiPersona({ name: ' 고양이 ', photo: '', intro: ' 밤의 정찰자 ', personality: ' 새침한 반말 ' })).toEqual({
+      name: '고양이',
+      photo: '',
+      intro: '밤의 정찰자',
+      personality: '새침한 반말',
+    });
+    expect(parseAiPersona({ name: '고양이', photo: '', intro: '가'.repeat(41), personality: '' })).toBeUndefined();
+    expect(parseAiPersona({ name: '고양이', photo: '', intro: '', personality: '가'.repeat(201) })).toBeUndefined();
+    expect(parseAiPersona({ name: '고양이', photo: '', intro: 1, personality: '' })).toBeUndefined();
+  });
+});
 
 describe('room password check', () => {
   it('accepts the right pin and rejects wrong or non-string input', () => {

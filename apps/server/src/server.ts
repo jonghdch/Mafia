@@ -96,7 +96,7 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
   });
 }
 
-/** Build (not start) the game server. No `.env` loading: configuration is `PORT` from the process env only. */
+/** Build (not start) the game server. `.env` is loaded by index.ts only, so tests never see a key. */
 export function createServer(opts: { replays?: ReplayStore } = {}) {
   if (opts.replays) setReplayStore(opts.replays);
   return defineServer({

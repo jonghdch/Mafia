@@ -201,7 +201,7 @@ describe('lobby controls', () => {
     expect(left).toEqual([ais[0]!.id, ais[2]!.id]);
   });
 
-  it('host dresses an AI seat in a persona (name·photo); null puts the AI back; only the host, only AI, only in the lobby', async () => {
+  it('host dresses an AI seat in a persona (name·photo·character); the private character stays off synced state', async () => {
     // 사용자 2026-10-21 "클론에 페르소나를 입힌다는 설정이야. 방장만이 자신의 페르소나를 입힐 수 있어"
     const { room, host } = await makeRoom({ capacity: 6 });
     const guest = await join(ts, room.roomId, profile('손님'));
@@ -221,11 +221,15 @@ describe('lobby controls', () => {
     host.send('aiPersona', { seatId: a!.id, persona: { name: '손님', photo } });
     await waitFor(() => host.errors().includes('name_taken'));
 
-    host.send('aiPersona', { seatId: a!.id, persona: { name: '검은 고양이', photo, intro: '비밀' } });
+    host.send('aiPersona', {
+      seatId: a!.id,
+      persona: { name: '검은 고양이', photo, intro: '밤의 정찰자', personality: '말이 짧고 새침하다' },
+    });
     await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!.nickname === '검은 고양이');
     let seat = (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!;
     expect(seat).toMatchObject({ nickname: '검은 고양이', photo, isAI: true, aiName: base });
-    expect(JSON.stringify(seat)).not.toContain('비밀');
+    expect(JSON.stringify(seat)).not.toMatch(/밤의 정찰자|말이 짧고 새침하다/);
+    expect((room as any).aiPersonas.get(a!.id)).toEqual({ intro: '밤의 정찰자', personality: '말이 짧고 새침하다' });
     // 같은 이름을 다른 AI에 또 입히지 못한다
     host.send('aiPersona', { seatId: b!.id, persona: { name: '검은 고양이', photo } });
     await waitFor(() => host.errors().filter((c) => c === 'name_taken').length === 2);
@@ -234,6 +238,7 @@ describe('lobby controls', () => {
     await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!.nickname === base);
     seat = (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!;
     expect(seat.photo).toBe('');
+    expect((room as any).aiPersonas.has(a!.id)).toBe(false);
   });
 
   it('a persona with a real-size photo (up to the 100KB limit) does not drop the connection (bug 2026-10-21)', async () => {

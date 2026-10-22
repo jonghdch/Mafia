@@ -9,15 +9,44 @@ export type BotAction =
   | { type: 'speak'; text: string }
   | { type: 'suspect'; targetId: string | null }
   | { type: 'castVote'; targetId: string | null }
-  | { type: 'finalVote'; approve: boolean };
+  | { type: 'finalVote'; approve: boolean }
+  /** 밤에 마피아 동료에게 한 줄 (밤마다 한 번) */
+  | { type: 'mafiaChat'; text: string };
+
+/** 봇을 왜 불렀는지. 대화에 반응하는 봇은 'chat' 때 말할지 스스로 정한다 */
+export interface BotContext {
+  /** 'step' = 단계 시작, 'chat' = 새 공개 발언, 'pulse' = 잠잠한 대화를 스스로 다시 봄, 'mafiaChat' = 마피아 동료의 밤 대화 */
+  trigger: 'step' | 'chat' | 'pulse' | 'mafiaChat';
+  /** 이번 판 마피아 대화 (살아 있는 마피아만 받는다) */
+  mafiaChat?: { from: string; text: string; day: number }[];
+  /** 'chat' 일 때 봇을 깨운 공개 발언. toMe = 봇 이름이 들어 있다 */
+  line?: { from: string; text: string; toMe: boolean };
+}
+
+/** 대화형 봇마다 다른 참여 성향. 세션이 반응 확률·줄 수·속도에 쓴다 */
+export interface BotPace {
+  /** 이름이 안 나온 사람 말 / AI 말에 반응해 볼 확률 */
+  reactChance: number;
+  reactChanceToAi: number;
+  /** 대화 단계 하나에서 말하는 최대 줄 수 */
+  linesPerStep: number;
+  /** 읽고 생각하는 시간 (ms, 이 범위에서 무작위) */
+  readMs: [number, number];
+  /** 한 글자 치는 시간 (ms). 말을 올리기 전에 글자 수만큼 기다린다 */
+  typeMsPerChar: number;
+}
 
 /**
- * Seam for the future LLM bot. It receives ONLY the seat's own `getPlayerView`
- * (never the full state) and is asked once per step (phase / day), so it can say
- * at most one line per chat phase. It may answer with several actions (e.g. a mark and a line).
+ * A bot receives ONLY the seat's own `getPlayerView` (never the full state). It is asked once
+ * per step (phase / day); bots that set `reactsToChat` are asked again when new public lines
+ * arrive (the session caps how often). It may answer with several actions (e.g. a mark and a line).
  */
 export interface Bot {
-  decide(view: PlayerView): BotAction | BotAction[] | null | Promise<BotAction | BotAction[] | null>;
+  /** true = 대화 단계에서 새 발언마다 다시 불러 달라 (LLM 봇) */
+  readonly reactsToChat?: boolean;
+  /** 대화형 봇의 참여 성향. 없으면 config 기본값 */
+  readonly pace?: BotPace;
+  decide(view: PlayerView, ctx?: BotContext): BotAction | BotAction[] | null | Promise<BotAction | BotAction[] | null>;
 }
 
 export type Rand = () => number;

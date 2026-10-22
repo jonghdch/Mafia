@@ -73,7 +73,12 @@ export function AiPersonaDialog({ seatId, onClose }: { seatId: string | null; on
   ];
   const picked = characters.find((x) => x.id === value) ?? null;
   const select = () => {
-    actions.aiPersona(seat.id, picked ? { name: picked.name, photo: picked.photo ?? "" } : null);
+    actions.aiPersona(
+      seat.id,
+      picked
+        ? { name: picked.name, photo: picked.photo ?? "", intro: picked.intro, personality: picked.personality }
+        : null,
+    );
     // 고르면 버튼이 사라진다. 초점이 창 밖으로 빠지면 Esc 가 안 먹으니 가운데 카드로 옮긴다
     bodyRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
   };

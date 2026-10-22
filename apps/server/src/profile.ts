@@ -39,6 +39,25 @@ export function parsePersona(raw: unknown): { name: string; photo: string } | nu
   return { name, photo };
 }
 
+export interface AiPersona {
+  name: string;
+  photo: string;
+  intro: string;
+  personality: string;
+}
+
+/** AI 클론용 페르소나. 이름·사진은 공개하고 소개·성격은 서버에서 모델 프롬프트에만 쓴다. */
+export function parseAiPersona(raw: unknown): AiPersona | null | undefined {
+  const visible = parsePersona(raw);
+  if (visible === null || visible === undefined) return visible;
+  const o = raw as Record<string, unknown>;
+  const intro = o.intro === undefined ? '' : typeof o.intro === 'string' ? o.intro.trim() : null;
+  const personality = o.personality === undefined ? '' : typeof o.personality === 'string' ? o.personality.trim() : null;
+  if (intro === null || personality === null) return undefined;
+  if ([...intro].length > limits.personaIntroMax || [...personality].length > limits.personaPersonalityMax) return undefined;
+  return { ...visible, intro, personality };
+}
+
 // A 4-digit pin has 10^4 values, so a slow KDF adds nothing (it can be brute-forced offline either
 // way) and only blocks the event loop.
 const digest = (salt: Buffer, password: string) => createHash('sha256').update(salt).update(password).digest();

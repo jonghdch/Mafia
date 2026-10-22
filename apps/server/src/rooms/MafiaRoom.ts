@@ -4,10 +4,12 @@ import { ConfigError, DEFAULT_TIMES, MURDER_MIN_PLAYERS, isValidTimes, rolesFit,
 import { createMysteryBot, type MysteryBot } from '../ai/mysteryBot.js';
 import { MysterySession, type ClientMysteryAction } from '../game/MysterySession.js';
 import { getScenario } from '../mystery/scenarios.js';
+import { createLlmBot, STYLES, TEMPERAMENTS } from '../ai/llmBot.js';
+import { LlmError, openAiFromEnv, withBudget } from '../ai/openai.js';
 import { createStubBot, type Bot } from '../ai/stubBot.js';
 import { AI_NAMES, AI_NAMES_FALLBACK, DEFAULT_THEME, limits, timers } from '../config.js';
 import { GameSession, type ClientGameAction, type Outcome } from '../game/GameSession.js';
-import { cleanText, hashPassword, parsePersona, isValidPassword, parseProfile, verifyPassword, type Profile } from '../profile.js';
+import { cleanText, hashPassword, parseAiPersona, parsePersona, isValidPassword, parseProfile, verifyPassword, type AiPersona, type Profile } from '../profile.js';
 import {
   AUTH_ERROR_NUMBER,
   GAME_MESSAGES,
@@ -66,6 +68,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private closing = false;
   private spectatorCounter = 0;
   private aiCounter = 0;
+  /** 클라이언트 동기화 상태에 놓지 않는, AI 자리별 LLM 캐릭터 설정 */
+  private readonly aiPersonas = new Map<string, Pick<AiPersona, 'intro' | 'personality'>>();
   private session: GameSession | MysterySession | undefined;
   /** 머더 미스터리 방의 이야기. 마피아 방이면 null */
   private scenario: Scenario | null = null;
@@ -384,14 +388,15 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const seatId = (msg as { seatId?: unknown } | undefined)?.seatId;
     const i = this.state.seats.findIndex((s) => s.id === seatId);
     if (i < 0 || !this.state.seats[i]!.isAI) return { ok: false, code: 'not_ai' };
+    this.aiPersonas.delete(seatId as string);
     this.state.seats.splice(i, 1);
     this.refresh();
     return { ok: true };
   }
 
   /**
-   * 대기실에서 방장이 AI 자리에 자기 페르소나의 이름·사진을 입힌다. null = 원래 AI 로 (사용자 2026-10-21
-   * "클론에 페르소나를 입힌다는 설정이야. 방장만이 자신의 페르소나를 입힐 수 있어"). 소개·성격은 받지 않는다.
+   * 대기실에서 방장이 AI 자리에 자기 페르소나를 입힌다. null = 원래 AI 로.
+   * 이름·사진은 공개 자리에, 소개·성격은 서버 전용 맵에 보관해 해당 클론의 LLM 프롬프트에만 넣는다.
    */
   private setAiPersona(client: Client, msg: unknown): Outcome {
     const denied = this.requireHost(client);
@@ -400,13 +405,15 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const o = (msg && typeof msg === 'object' ? msg : {}) as Record<string, unknown>;
     const seat = this.state.seats.find((s) => s.id === o.seatId);
     if (!seat || !seat.isAI) return { ok: false, code: 'not_ai' };
-    const persona = parsePersona(o.persona);
+    const persona = parseAiPersona(o.persona);
     if (persona === undefined) return { ok: false, code: 'invalid_payload' };
     const name = persona?.name ?? seat.aiName;
     // 한 방에서 같은 이름이 둘이면 누가 누군지 모른다
     if (this.state.seats.some((s) => s.id !== seat.id && s.nickname === name)) return { ok: false, code: 'name_taken' };
     seat.nickname = name;
     seat.photo = persona?.photo ?? '';
+    if (persona) this.aiPersonas.set(seat.id, { intro: persona.intro, personality: persona.personality });
+    else this.aiPersonas.delete(seat.id);
     return { ok: true };
   }
 
@@ -425,6 +432,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     while (current > n) {
       for (let i = this.state.seats.length - 1; i >= 0; i--) {
         if (this.state.seats[i]!.isAI) {
+          this.aiPersonas.delete(this.state.seats[i]!.id);
           this.state.seats.splice(i, 1);
           break;
         }
@@ -610,13 +618,14 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const bots = new Map<string, Bot>();
     const names = new Map<string, string>();
     const roles = currentRoles(this.state);
+    const makeBot = aiFactory();
     const config: GameConfig = {
       mode: this.state.mode as GameMode,
       ...(roles ? { roles } : {}),
       seed: randomInt(0, 2 ** 32),
       players: this.state.seats.map((s) => {
         names.set(s.id, s.nickname);
-        if (s.isAI) bots.set(s.id, createStubBot());
+        if (s.isAI) bots.set(s.id, makeBot(this.aiPersonas.get(s.id)));
         return { id: s.id, name: s.nickname, isAI: s.isAI };
       }),
     };
@@ -965,4 +974,33 @@ function setRoles(st: MafiaState, roles: SpecialRoles | null) {
   st.roleMafia = roles?.mafia ?? 0;
   st.roleDoctor = roles?.doctor ?? 0;
   st.rolePolice = roles?.police ?? 0;
+}
+
+/**
+ * 이번 판의 AI 를 만드는 함수. OpenAI 키가 있으면 LLM 봇(판마다 호출 상한, 성격은 겹치지 않게 무작위),
+ * 없으면 임시 봇. 키는 저장소 루트 `.env` 의 OPENAI_API_KEY (index.ts 가 읽는다).
+ */
+function aiFactory(): (persona?: Pick<AiPersona, 'intro' | 'personality'>) => Bot {
+  const client = openAiFromEnv();
+  if (!client) return () => createStubBot();
+  const budget = withBudget(client, limits.aiCallsPerGame);
+  const styles = [...STYLES].sort(() => Math.random() - 0.5);
+  const temperaments = [...TEMPERAMENTS].sort(() => Math.random() - 0.5);
+  let n = 0;
+  let warned = 0;
+  const onError = (e: unknown) => {
+    // 키·대화는 남기지 않는다. 같은 판에서 너무 많이 찍지 않게 몇 번만
+    if (warned++ < 5) console.warn(`ai: ${e instanceof LlmError ? e.code : 'error'} ${(e as Error).message}`);
+  };
+  return (persona) => {
+    const i = n++;
+    return createLlmBot({
+      client: budget,
+      style: styles[i % styles.length]!,
+      temperament: temperaments[i % temperaments.length]!,
+      persona,
+      fallback: createStubBot(),
+      onError,
+    });
+  };
 }

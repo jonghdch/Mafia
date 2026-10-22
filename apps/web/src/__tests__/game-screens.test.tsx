@@ -328,7 +328,7 @@ describe("lobby", () => {
 
   describe("AI에 페르소나 입히기 (사용자 2026-10-21)", () => {
     const characters = [
-      { id: "c1", name: "검은 고양이", intro: "", personality: "", photo: "data:image/png;base64,AAAA" },
+      { id: "c1", name: "검은 고양이", intro: "밤마다 지붕을 돌아다닌다", personality: "말이 짧고 새침하다", photo: "data:image/png;base64,AAAA" },
       { id: "c2", name: "한서린", intro: "", personality: "", photo: null },
     ];
 
@@ -360,8 +360,15 @@ describe("lobby", () => {
       // 서버가 입혔다고 알려 오면 가운데가 지금 입은 카드가 되어 버튼이 사라진다
       act(() => room.setState({ seats: [seat("h1", "민지"), seat("ai1", "검은 고양이", { isAI: true, aiName: "안개", photo: "data:image/png;base64,AAAA" })] }));
       expect(within(dialog).queryByRole("button", { name: "선택하기" })).not.toBeInTheDocument();
-      // 이름·사진만 보낸다
-      expect(room.sentOf("aiPersona").at(-1)!.payload).toEqual({ seatId: "ai1", persona: { name: "검은 고양이", photo: "data:image/png;base64,AAAA" } });
+      expect(room.sentOf("aiPersona").at(-1)!.payload).toEqual({
+        seatId: "ai1",
+        persona: {
+          name: "검은 고양이",
+          photo: "data:image/png;base64,AAAA",
+          intro: "밤마다 지붕을 돌아다닌다",
+          personality: "말이 짧고 새침하다",
+        },
+      });
     });
 
     it("the centred persona card flips to its back when pressed; side cards and the AI's own card don't flip", async () => {

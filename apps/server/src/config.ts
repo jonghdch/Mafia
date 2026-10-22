@@ -29,6 +29,15 @@ export const timers = {
   aiSpeakMs: 1_000,
   /** AI: 대화 단계에서 말·표시 시점을 흩뿌리는 최대 폭 (단계 길이의 60% 이내) */
   aiSpeakJitterMs: 15_000,
+  /** AI: 새 공개 발언을 보고 반응하기까지 — 성향이 없는 봇의 기본값 (LLM 봇은 성향의 readMs) */
+  aiReactMs: 4_000,
+  /** AI: 반응 시점을 흩뿌리는 폭 (기본값) */
+  aiReactJitterMs: 5_000,
+  /** AI: 한 AI 가 연달아 말할 때 최소 간격 */
+  aiLineGapMs: 10_000,
+  /** AI: 새 말이 없어도 자유 대화를 스스로 다시 보는 간격 */
+  aiPulseMinMs: 18_000,
+  aiPulseMaxMs: 35_000,
 };
 
 export const limits = {
@@ -39,6 +48,9 @@ export const limits = {
   messageMaxBytes: 100 * 1024 + 16 * 1024,
   /** 페르소나 이름 (웹 LIMITS.charNameMax 와 같게) */
   personaNameMax: 12,
+  /** 클론의 LLM 프롬프트에 넣는 페르소나 설명 (웹 LIMITS 와 같게) */
+  personaIntroMax: 40,
+  personaPersonalityMax: 200,
   chatMin: 1,
   chatMax: 200,
   lobbyChatKeep: 100,
@@ -49,6 +61,12 @@ export const limits = {
   capacityMax: 8,
   /** 한 방의 관전자 수 (사용자 2026-10-20) */
   spectatorMax: 2, // 관전 자리 2개 고정 (사용자 2026-10-21)
+  /** 성향이 없는 대화형 봇의 기본값: 단계당 최대 줄 수, 이름이 안 나온 말에 반응할 확률 (사람 말 / AI 말). LLM 봇은 성향(TEMPERAMENTS)을 쓴다 */
+  aiLinesPerStep: 3,
+  aiReactChance: 0.3,
+  aiReactChanceToAi: 0.12,
+  /** 한 판에서 AI 전체가 OpenAI 를 부르는 최대 횟수 */
+  aiCallsPerGame: 600,
 };
 
 export const DEFAULT_THEME = 'fog-village';

@@ -183,8 +183,8 @@ export interface RoomActions {
   setAiSeats(count: number): void;
   /** 대기실에서 고른 AI 한 자리를 뺀다 */
   removeAi(seatId: string): void;
-  /** 방장이 대기실에서 AI 자리에 내 페르소나의 이름·사진을 입힌다. null = 원래 AI 로 */
-  aiPersona(seatId: string, persona: { name: string; photo: string } | null): void;
+  /** 방장이 AI 자리에 내 페르소나를 입힌다. 소개·성격은 동기화하지 않고 해당 클론의 LLM 프롬프트에만 쓴다. */
+  aiPersona(seatId: string, persona: { name: string; photo: string; intro: string; personality: string } | null): void;
   /** 방장이 대기실에서 방 설정을 고친다. 보낸 값만 바뀐다 */
   setRoom(settings: RoomSettings): void;
   /** 방장이 대기실에서 밤·낮 길이(초)를 바꾼다. 보낸 쪽만 바뀐다 */

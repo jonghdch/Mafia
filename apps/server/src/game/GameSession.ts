@@ -11,7 +11,7 @@ import {
   type PlayerView,
   type RoomTimes,
 } from '@mafia/engine';
-import type { Bot, BotAction } from '../ai/stubBot.js';
+import type { Bot, BotAction, BotContext, BotPace } from '../ai/stubBot.js';
 import type { timers as TimerConfig } from '../config.js';
 import type { PrivateChatLine } from '../protocol.js';
 import type { ReplayLogEntry, ReplayPlayer } from '../replay/types.js';
@@ -70,6 +70,15 @@ export class GameSession {
   private log: ReplayLogEntry[] = [];
   private deaths = new Map<string, { diedDay: number; death: 'executed' | 'killed' }>();
   private endedFired = false;
+  /** 대화에 반응하는 봇: 이번 단계에서 말한 줄 수, 부르는 중인 봇, 반응 예약 */
+  private botLines = new Map<string, number>();
+  private botBusy = new Set<string>();
+  /** 예약된 봇 -> 깨울 때 넘길 맥락 (기다리는 사이 새 말이 오면 최신 것으로 바꾼다) */
+  private botQueued = new Map<string, BotContext>();
+  /** 다음 능동적 재판단 타이머. 새 판단을 했으면 간격을 다시 잰다. */
+  private botPulse = new Map<string, ReturnType<typeof setTimeout>>();
+  /** 부르는 중에 이름이 불린 봇: 끝나면 그 말로 한 번 더 부른다 */
+  private botMissed = new Map<string, BotContext>();
 
   constructor(
     config: GameConfig,
@@ -118,7 +127,10 @@ export class GameSession {
     const now = Date.now();
     if (now - (this.lastSpeakAt.get(seatId) ?? -Infinity) < limits.chatIntervalMs) return { ok: false, code: 'rate_limited' };
     const r = this.apply(toEngine(seatId, a));
-    if (r.ok) this.lastSpeakAt.set(seatId, now);
+    if (r.ok) {
+      this.lastSpeakAt.set(seatId, now);
+      this.scheduleReactions(seatId, a.text);
+    }
     return r;
   }
 
@@ -136,6 +148,11 @@ export class GameSession {
     this.trim(this.mafiaChat);
     const to = this.state.players.filter((x) => x.alive && x.role === 'mafia').map((x) => x.id);
     this.hooks.deliverChat('mafia', to, line);
+    // 마피아 봇은 동료 말을 듣고 대상을 다시 고를 수 있다
+    for (const id of to) {
+      const bot = this.bots.get(id);
+      if (id !== seatId && bot?.reactsToChat) this.queueBot(bot, id, { trigger: 'mafiaChat' }, this.timers.aiActMs);
+    }
     return { ok: true };
   }
 
@@ -244,6 +261,10 @@ export class GameSession {
     if (entering) {
       this.stepKey = key;
       if (s.phase === 'night') this.mafiaChatUsed.clear();
+      this.botLines.clear();
+      this.botQueued.clear();
+      this.botMissed.clear();
+      this.botPulse.clear();
       this.armTimer();
     }
     this.hooks.publish(s);
@@ -338,10 +359,95 @@ export class GameSession {
       const t = setTimeout(() => {
         this.aiTimers.delete(t);
         if (this.disposed || this.stepKey !== key) return;
-        void this.runBot(bot, p.id, key);
+        void this.runBot(bot, p.id, key, { trigger: 'step' });
       }, this.botDelay(s.phase));
       this.aiTimers.add(t);
     }
+  }
+
+  /**
+   * 새 공개 발언에 대화형 봇이 반응한다 (사용자 2026-10-21 "능동적으로 심리전을 하고 사람들과 상호작용").
+   * 이름이 불린 봇은 꼭, 나머지는 확률로 다시 부른다. 봇마다 단계당 줄 수 상한이 있고, 부르는 중이면 겹쳐 부르지 않는다.
+   */
+  private scheduleReactions(speakerId: string, text: string): void {
+    const s = this.state;
+    if (s.phase !== 'free_talk' && s.phase !== 'discussion') return;
+    const fromBot = this.bots.has(speakerId);
+    const from = this.nicknames.get(speakerId) ?? speakerId;
+    for (const p of s.players) {
+      const bot = this.bots.get(p.id);
+      if (!bot?.reactsToChat || !p.alive || p.id === speakerId) continue;
+      const pace = this.paceOf(bot);
+      const toMe = text.includes(this.nicknames.get(p.id) ?? p.name);
+      if ((this.botLines.get(p.id) ?? 0) >= lineCap(pace, toMe)) continue;
+      // 봇마다 자기 성향으로 끼어들지 정한다 (이름이 불리면 꼭)
+      if (!toMe && Math.random() >= (fromBot ? pace.reactChanceToAi : pace.reactChance)) continue;
+      const ctx: BotContext = { trigger: 'chat', line: { from, text, toMe } };
+      if (this.botBusy.has(p.id)) {
+        if (toMe) this.botMissed.set(p.id, ctx);
+        continue;
+      }
+      this.queueBot(bot, p.id, ctx, between(pace.readMs));
+    }
+  }
+
+  /** 봇의 참여 성향. 없으면 config 기본값 */
+  private paceOf(bot: Bot): BotPace {
+    return (
+      bot.pace ?? {
+        reactChance: limits.aiReactChance,
+        reactChanceToAi: limits.aiReactChanceToAi,
+        linesPerStep: limits.aiLinesPerStep,
+        readMs: [this.timers.aiReactMs, this.timers.aiReactMs + this.timers.aiReactJitterMs],
+        typeMsPerChar: 0,
+      }
+    );
+  }
+
+  /** 봇 한 번 부르기를 예약한다. 이미 예약됐으면 맥락만 최신 말로 바꾸고(이름이 불린 말이 우선), 부르는 중이면 건너뛴다 */
+  private queueBot(bot: Bot, seatId: string, ctx: BotContext, delay: number): void {
+    if (this.botBusy.has(seatId)) return;
+    const queued = this.botQueued.get(seatId);
+    if (queued) {
+      if (ctx.line && (ctx.line.toMe || !queued.line?.toMe)) this.botQueued.set(seatId, ctx);
+      return;
+    }
+    this.botQueued.set(seatId, ctx);
+    const key = this.stepKey;
+    const fire = (ms: number) => {
+      const t = setTimeout(() => {
+        this.aiTimers.delete(t);
+        if (this.disposed || this.stepKey !== key) return this.botQueued.delete(seatId);
+        // 같은 봇이 연달아 말하지 않게, 부르기 직전에 마지막 발언과의 간격을 다시 본다 (기다리는 사이 말했을 수 있다)
+        const latest = this.botQueued.get(seatId) ?? ctx;
+        const wait = latest.trigger === 'chat' ? this.timers.aiLineGapMs - (Date.now() - (this.lastSpeakAt.get(seatId) ?? -Infinity)) : 0;
+        if (wait > 0) return fire(wait);
+        this.botQueued.delete(seatId);
+        if (this.botBusy.has(seatId)) return;
+        void this.runBot(bot, seatId, key, latest);
+      }, ms);
+      this.aiTimers.add(t);
+    };
+    fire(delay);
+  }
+
+  /** 사람처럼 치는 시간을 기다린다. 단계가 바뀌거나 세션이 끝나면 false */
+  private typing(ms: number, key: string): Promise<boolean> {
+    if (ms <= 0) return Promise.resolve(this.stepKey === key && !this.disposed);
+    return new Promise((resolve) => {
+      const t = setTimeout(() => {
+        this.aiTimers.delete(t);
+        resolve(this.stepKey === key && !this.disposed);
+      }, ms);
+      this.aiTimers.add(t);
+    });
+  }
+
+  /** 마피아 봇에게 이번 판 마피아 대화를 붙여 준다 */
+  private contextFor(seatId: string, ctx: BotContext): BotContext {
+    const p = this.state.players.find((x) => x.id === seatId);
+    if (!p || p.role !== 'mafia' || !p.alive) return ctx;
+    return { ...ctx, mafiaChat: this.mafiaChat.map((m) => ({ from: m.line.nickname, text: m.line.text, day: m.line.day })) };
   }
 
   /** 대화 단계는 말하는 때를 흩뿌린다 (모두 같은 순간에 말하지 않게). 그 밖의 단계는 짧게 */
@@ -358,19 +464,83 @@ export class GameSession {
     }
   }
 
-  private async runBot(bot: Bot, seatId: string, key: string): Promise<void> {
+  private async runBot(bot: Bot, seatId: string, key: string, ctx: BotContext): Promise<void> {
+    // 생각하고 치는 동안은 "부르는 중" — 그사이 온 반응 요청은 겹쳐 부르지 않는다
+    this.botBusy.add(seatId);
+    try {
+      await this.runBotOnce(bot, seatId, key, ctx);
+    } finally {
+      this.botBusy.delete(seatId);
+    }
+    // 부르는 사이 이름이 불렸으면 그 말로 한 번 더
+    const missed = this.botMissed.get(seatId);
+    if (missed && this.stepKey === key && !this.disposed) {
+      this.botMissed.delete(seatId);
+      this.queueBot(bot, seatId, missed, between(this.paceOf(bot).readMs));
+    }
+    this.schedulePulse(bot, seatId, key);
+  }
+
+  /** 사람이 먼저 말하지 않아도 AI 가 자유 대화 중 스스로 다시 상황을 판단한다. */
+  private schedulePulse(bot: Bot, seatId: string, key: string): void {
+    const phase = this.state.phase;
+    if (
+      this.disposed || this.stepKey !== key ||
+      (phase !== 'free_talk' && phase !== 'discussion') ||
+      (this.botLines.get(seatId) ?? 0) >= this.paceOf(bot).linesPerStep
+    ) return;
+    const old = this.botPulse.get(seatId);
+    if (old) {
+      clearTimeout(old);
+      this.aiTimers.delete(old);
+    }
+    const t = setTimeout(() => {
+      this.aiTimers.delete(t);
+      this.botPulse.delete(seatId);
+      if (!this.disposed && this.stepKey === key) this.queueBot(bot, seatId, { trigger: 'pulse' }, 0);
+    }, between([this.timers.aiPulseMinMs, this.timers.aiPulseMaxMs]));
+    this.botPulse.set(seatId, t);
+    this.aiTimers.add(t);
+  }
+
+  private async runBotOnce(bot: Bot, seatId: string, key: string, ctx: BotContext): Promise<void> {
     let decision: BotAction | BotAction[] | null = null;
     try {
-      decision = await bot.decide(getPlayerView(this.state, seatId));
+      decision = await bot.decide(getPlayerView(this.state, seatId), this.contextFor(seatId, ctx));
     } catch {
       return; // a failing bot behaves like a timed-out seat
     }
     if (!decision || this.disposed || this.stepKey !== key) return;
     for (const a of Array.isArray(decision) ? decision : [decision]) {
       if (this.stepKey !== key) return; // 앞의 행동이 단계를 넘겼다
+      if (a.type === 'mafiaChat') {
+        this.mafiaSay(seatId, a.text);
+        continue;
+      }
+      if (a.type === 'speak' && bot.reactsToChat) {
+        const pace = this.paceOf(bot);
+        if ((this.botLines.get(seatId) ?? 0) >= lineCap(pace, !!ctx.line?.toMe)) continue;
+        // 글자 수만큼 치되, 한 응답을 여러 채팅으로 나눴을 때도 1초 도배 방지 간격을 지킨다
+        const typed = Math.min(6_000, [...a.text].length * pace.typeMsPerChar);
+        const sinceLast = Date.now() - (this.lastSpeakAt.get(seatId) ?? -Infinity);
+        const rateLimitWait = Math.max(0, limits.chatIntervalMs - sinceLast);
+        if (!(await this.typing(Math.max(typed, rateLimitWait), key))) return;
+        if (this.act(seatId, a).ok) this.botLines.set(seatId, (this.botLines.get(seatId) ?? 0) + 1);
+        continue;
+      }
       this.act(seatId, a);
     }
   }
+}
+
+/** 이름이 불려 대답하는 말은 성향의 줄 수를 넘어 2줄까지 더 (사용자 2026-10-21 "올라온 채팅을 읽고 대답") */
+const REPLY_EXTRA_LINES = 2;
+function lineCap(pace: BotPace, toMe: boolean): number {
+  return pace.linesPerStep + (toMe ? REPLY_EXTRA_LINES : 0);
+}
+
+function between([min, max]: [number, number]): number {
+  return min + Math.random() * (max - min);
 }
 
 function toEngine(id: string, a: ClientGameAction): Action {
