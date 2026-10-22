@@ -1,5 +1,5 @@
 import type { MysteryView } from "@mafia/engine";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { EXP_KEY } from "../lib/exp";
@@ -194,6 +194,23 @@ describe("MM_PLAY_01 story, map and player cards on demand (사용자 2026-10-20
     const map = within(dlg).getByRole("group", { name: "저택 지도" });
     expect(within(map).getByRole("button", { name: "응접실" })).toHaveAttribute("aria-pressed", "true");
     expect(within(map).getByRole("button", { name: "서재" })).toBeDisabled();
+  });
+
+  // 세 창 모두 닫을 길이 Esc 뿐이었다 (사용자 2026-10-22 "팝업 안꺼지는데"). [닫기] 단추와 바깥 누르기로 닫힌다
+  it.each([
+    ["사건 개요", "사건 개요"],
+    ["지도", "지도"],
+    ["규칙", "게임 규칙"],
+  ])("[%s] closes with its 닫기 button and with an outside click", async (button, title) => {
+    const { user } = await open(mview({ phase: "discuss", round: 1 }));
+    await user.click(screen.getByRole("button", { name: button }));
+    await user.click(within(screen.getByRole("dialog", { name: title })).getByRole("button", { name: "닫기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: button }));
+    const overlay = screen.getByRole("dialog", { name: title }).parentElement!;
+    await user.click(overlay);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).not.toBeInTheDocument());
   });
 
   it("clicking a player opens their persona card", async () => {

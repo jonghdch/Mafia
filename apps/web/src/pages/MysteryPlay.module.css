@@ -140,6 +140,12 @@
 .lead {
   color: var(--color-text-muted);
 }
+/* 사건 개요·지도·규칙 창 아래 [닫기] */
+.sheetClose {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}
 .readyRow {
   display: flex;
   align-items: center;

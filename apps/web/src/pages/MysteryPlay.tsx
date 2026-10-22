@@ -70,17 +70,21 @@ export function MysteryPlay() {
         </div>
       </header>
       <Players v={named} onOpen={setCardOf} />
-      <Dialog open={sheet === "story"} onClose={() => setSheet(null)} title="사건 개요">
+      {/* 읽기만 하는 창이라 바깥을 눌러도, [닫기]로도 닫힌다. 전에는 Esc 뿐이었다 (사용자 2026-10-22 "팝업 안꺼지는데") */}
+      <Dialog dismissible open={sheet === "story"} onClose={() => setSheet(null)} title="사건 개요">
         <p className={styles.intro}>{v.story.intro}</p>
+        <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
-      <Dialog wide open={sheet === "map"} onClose={() => setSheet(null)} title="지도">
+      <Dialog dismissible wide open={sheet === "map"} onClose={() => setSheet(null)} title="지도">
         <div className={styles.mapSheet}>
           <MansionMap image={v.story.map.image} locations={v.story.map.locations} selected={lastPlace(v)} locked />
           <p className={ui.hint}>{lastPlace(v) ? `강조된 곳이 내가 마지막으로 간 장소예요.` : "아직 간 곳이 없어요."}</p>
         </div>
+        <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
-      <Dialog open={sheet === "rules"} onClose={() => setSheet(null)} title="게임 규칙">
+      <Dialog dismissible open={sheet === "rules"} onClose={() => setSheet(null)} title="게임 규칙">
         <MysteryRules />
+        <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
       <FoundClues v={v} />
       <PlayerCardDialog target={cardOf} roomCode={state.code ?? undefined} onClose={() => setCardOf(null)} />
@@ -716,6 +720,14 @@ function Ending({ v }: { v: MysteryView }) {
           isHost && <button type="button" className={`${ui.button} ${ui.primary}`} onClick={actions.backToLobby}>대기실로</button>
         )}
       </div>
+    </div>
+  );
+}
+
+function SheetClose({ onClose }: { onClose: () => void }) {
+  return (
+    <div className={styles.sheetClose}>
+      <button type="button" className={`${ui.button} ${ui.primary}`} onClick={onClose}>닫기</button>
     </div>
   );
 }
