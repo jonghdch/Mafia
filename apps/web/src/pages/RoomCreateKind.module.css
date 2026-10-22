@@ -2,10 +2,15 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5); /* 16 → 24px (사용자 2026-10-22 "갭을 조금만 늘려줘") */
   /* 머리줄 아래 남은 화면 높이에서 세로 가운데 (사용자 2026-10-20) */
   align-content: center;
   min-height: calc(100dvh - 160px);
+  /* 카드를 조금 키운다: 본문 폭(560px)보다 넓게 648px(카드 312px 두 장 + 간격 24px), 좁은 화면은 양옆 16px 여백 (사용자 2026-10-22 "이전보다는 크게 지금보다는 작게") */
+  position: relative;
+  left: 50%;
+  width: min(648px, calc(100vw - 32px));
+  translate: -50% 0;
 }
 .card {
   position: relative;
