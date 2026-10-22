@@ -65,9 +65,13 @@ export function MysteryPlay() {
           {remaining === null || v.phase === "ended" ? "" : formatTime(remaining)}
         </span>
         <div className={styles.headRight}>
-          {/* 언제든 다시 보기: 처음 이야기, 지도 (사용자 2026-10-20) */}
-          <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => setSheet("story")}>사건 개요</button>
-          <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => setSheet("map")}>지도</button>
+          {/* 언제든 다시 보기: 처음 이야기, 지도 (사용자 2026-10-20). 참가자는 사건 파일에 둘 다 있어서 관전자에게만 (Claude 판단, 2026-10-23) */}
+          {!v.you && (
+            <>
+              <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => setSheet("story")}>사건 개요</button>
+              <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => setSheet("map")}>지도</button>
+            </>
+          )}
           <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => setSheet("rules")}>규칙</button>
           {spectator || v.phase === "ended" ? <SpectatorLeave /> : <LeaveButton />}
         </div>
