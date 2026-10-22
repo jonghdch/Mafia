@@ -20,6 +20,37 @@
     linear-gradient(90deg, var(--color-border) 1px, transparent 1px) 0 0 / 40px 40px;
 }
 
+/* 장소에 간 뒤의 방 그림: 지도보다 낮은 틀, 왼쪽 아래 이름표 (사용자 2026-10-23) */
+.room {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: oklch(0.16 0.006 60);
+}
+.roomImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.roomName {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: oklch(0.16 0.006 20 / 0.88);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
 /* 평면도 색: 어두운 화면에서 낡은 설계도처럼, 거의 무채색에 따뜻한 기만 */
 .grounds { fill: oklch(0.17 0.008 60); }
 .lawn { fill: oklch(0.24 0.035 145); }

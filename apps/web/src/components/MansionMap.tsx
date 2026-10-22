@@ -53,12 +53,52 @@ export function MansionMap({ image, locations, selected, locked, onPick, display
 }
 
 /**
+ * 장소에 간 뒤 지도 대신 보여 주는 그 방 그림 (사용자 2026-10-23 "지도 사라지고 그 장소 이미지").
+ * 이야기 파일에 방 그림(image)이 있으면 그것을, 없으면 평면도에서 그 방만 잘라 보여 준다. 방 이름표를 단다.
+ */
+export function RoomView({ mapImage, location }: { mapImage?: string; location: MapLocation }) {
+  const crop = mapImage === "test-mansion" ? TEST_MANSION_ROOMS[location.id] : undefined;
+  return (
+    <figure className={styles.room} aria-label={`${location.name} 모습`}>
+      {location.image ? (
+        <img className={styles.roomImg} src={location.image} alt="" />
+      ) : crop ? (
+        <TestMansionPlan viewBox={crop} slice />
+      ) : (
+        <div className={styles.plain} aria-hidden="true" />
+      )}
+      <figcaption className={styles.roomName}>{location.name}</figcaption>
+    </figure>
+  );
+}
+
+/**
+ * 테스트 저택 평면도에서 방마다 잘라 낼 영역(viewBox, 벽 두께만큼 여유). 장소 id 기준.
+ * 평면도가 이 코드 안 그림이라 자를 영역도 여기 둔다 (Claude 판단: 이야기 파일에는 그림 주소만)
+ */
+const TEST_MANSION_ROOMS: Record<string, string> = {
+  study: "30 30 320 220",
+  parlor: "330 30 340 280",
+  bedroom: "650 30 320 220",
+  kitchen: "30 230 320 240",
+  cellar: "650 230 320 240",
+  garden: "20 470 960 220",
+};
+
+/**
  * 테스트 저택 평면도 (Claude 가 임의로 그림, 사용자 2026-10-20 "지도도 임의로 디자인해서").
  * 1000×700 기준: 위층 없는 단층 — 서재·응접실·침실 / 주방·현관·창고 / 아래 정원.
+ * viewBox 를 주면 그 영역만 보인다(방 그림). slice = 틀을 꽉 채우고 넘치는 쪽을 자른다.
  */
-function TestMansionPlan() {
+function TestMansionPlan({ viewBox = "0 0 1000 700", slice = false }: { viewBox?: string; slice?: boolean }) {
   return (
-    <svg className={styles.plan} viewBox="0 0 1000 700" aria-hidden="true" focusable="false">
+    <svg
+      className={styles.plan}
+      viewBox={viewBox}
+      preserveAspectRatio={slice ? "xMidYMid slice" : undefined}
+      aria-hidden="true"
+      focusable="false"
+    >
       <defs>
         <pattern id="mm-floor" width="24" height="24" patternUnits="userSpaceOnUse">
           <rect width="24" height="24" className={styles.floor} />

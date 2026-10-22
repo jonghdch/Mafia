@@ -20,6 +20,16 @@ describe('validateScenario', () => {
     expect(errs).toContain(`clues.${s.clues[1]!.id}.spots.${s.clues[1]!.locations[0]}: 숨은 자리가 비어 있어요`);
   });
 
+  // 장소에 가면 지도 대신 그 방 그림 (사용자 2026-10-23). 그림 주소는 선택, 쓰면 / 나 https:// 만
+  it('a location image is optional; when set it must be a site path or https', () => {
+    const s = clone();
+    s.map.locations[0]!.image = '/rooms/study.webp';
+    s.map.locations[1]!.image = 'https://example.com/a.png';
+    expect(validateScenario(s)).toEqual([]);
+    s.map.locations[1]!.image = 'javascript:alert(1)';
+    expect(validateScenario(s)).toContain(`map.locations.${s.map.locations[1]!.id}.image: "/" 나 https:// 로 시작하는 주소만`);
+  });
+
   it('reports missing ids, bad rounds and unknown references', () => {
     const s = clone();
     s.rounds = 4;

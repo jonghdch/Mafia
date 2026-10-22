@@ -148,6 +148,27 @@
   width: 100%;
   margin: 0 auto;
 }
+/* 조사 중 장소에 간 뒤 두 칸이라 조금 넓게 (사용자 2026-10-23) */
+.bodyWide {
+  max-width: 1180px;
+}
+.roomCols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.roomCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+@media (max-width: 840px) {
+  .roomCols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .main {
   display: flex;
   flex-direction: column;

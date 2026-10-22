@@ -11,6 +11,11 @@ export interface MapLocation {
   /** 지도 그림 위 위치(%, 왼쪽 위가 0,0) */
   x: number;
   y: number;
+  /**
+   * 그 장소에 갔을 때 보여 줄 방 그림 주소 (선택, "/" 로 시작하는 경로 또는 https). 없으면 평면도에서 그 방만 잘라 보여 준다
+   * (사용자 2026-10-23 "지도 사라지고 그 장소 이미지")
+   */
+  image?: string;
 }
 
 export interface RoleGoal {
@@ -125,6 +130,9 @@ export function validateScenario(s: Scenario): string[] {
   dupes(s.map.locations.map((l) => l.id)).forEach((d) => errs.push(`map.locations: 겹치는 id ${d}`));
   dupes(s.clues.map((c) => c.id)).forEach((d) => errs.push(`clues: 겹치는 id ${d}`));
   if (s.map.locations.length < 2) errs.push('map.locations: 장소는 2곳 이상');
+  for (const l of s.map.locations) {
+    if (l.image !== undefined && !/^(\/|https:\/\/)\S+$/.test(l.image)) errs.push(`map.locations.${l.id}.image: "/" 나 https:// 로 시작하는 주소만`);
+  }
 
   const required = s.roles.filter((r) => !r.optional).length;
   if (s.players.min > s.players.max) errs.push('players: min 이 max 보다 커요');

@@ -7,7 +7,7 @@ import { Dialog } from "../components/Dialog";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
 import { Lineup } from "../components/Lineup";
-import { MansionMap } from "../components/MansionMap";
+import { MansionMap, RoomView } from "../components/MansionMap";
 import { MysteryRules } from "../components/MysteryRules";
 import { PlayerCardDialog, type CardTarget } from "../components/PlayerCardDialog";
 import { SpectatorLeave } from "../components/SpectatorLeave";
@@ -121,7 +121,7 @@ export function MysteryPlay() {
       <FoundClues v={v} />
       <PlayerCardDialog target={cardOf} roomCode={state.code ?? undefined} onClose={() => setCardOf(null)} />
       {/* 오른쪽 칸(내 단서·공개된 단서)은 사건 파일·머리줄 창으로 옮겨 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
-      <div className={styles.body}>
+      <div className={`${styles.body} ${inRoom(v) ? styles.bodyWide : ""}`}>
         <main className={styles.main}>
           {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} />}
           <ErrorLine error={state.lastError} />
@@ -151,6 +151,9 @@ function toPlace(name: string): string {
   const jong = code >= 0 && code < 11172 ? code % 28 : 0;
   return `${name}${jong === 0 || jong === 8 ? "로" : "으로"}`;
 }
+
+/** 조사 단계에서 장소에 간 뒤: 방 그림 + 행동 | 장소 대화 두 칸 (사용자 2026-10-23) */
+const inRoom = (v: MysteryView) => v.phase === "investigate" && !!v.you?.move;
 
 /** 머피아: 내가 쓰러졌나 */
 const iAmDead = (v: MysteryView) => !!v.you && v.players.find((p) => p.id === v.viewerId)?.alive === false;
@@ -235,14 +238,29 @@ function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) {
     case "investigate": {
       // 장소에 가면 거기 있는 사람끼리만 대화 (사용자 2026-10-23). 고르기 전에는 앞선 대화를 읽기만 (2026-10-20)
       const at = v.you?.move ?? null;
+      const chat = (
+        <Chat
+          v={v}
+          canSend={!spectator && !!at}
+          note={spectator ? undefined : at ? `${placeOf(v, at)}에 있는 사람에게만 보여요.` : "장소를 고르면 거기 있는 사람과 이야기할 수 있어요."}
+        />
+      );
+      // 간 뒤에는 넓은 화면에서 두 칸: 왼쪽 = 방 그림·행동·범인 칸, 오른쪽 = 장소 대화. 840px 이하는 위아래로 (사용자 2026-10-23).
+      // 고르기 전에는 지도가 폭을 다 써야 눌러 보기 편해서 한 줄 그대로 (Claude 판단)
+      if (inRoom(v)) {
+        return (
+          <div className={styles.roomCols}>
+            <div className={styles.roomCol}>
+              <Investigate v={v} spectator={spectator} />
+            </div>
+            <div className={styles.roomCol}>{chat}</div>
+          </div>
+        );
+      }
       return (
         <>
           <Investigate v={v} spectator={spectator} />
-          <Chat
-            v={v}
-            canSend={!spectator && !!at}
-            note={spectator ? undefined : at ? `${placeOf(v, at)}에 있는 사람에게만 보여요.` : "장소를 고르면 거기 있는 사람과 이야기할 수 있어요."}
-          />
+          {chat}
         </>
       );
     }
@@ -290,8 +308,11 @@ function Investigate({ v, spectator }: { v: MysteryView; spectator: boolean }) {
   // 가면 라운드 끝까지 못 옮기니 한 번 더 묻는다 (사용자 2026-10-23 "그 장소가면 턴 끝나기 전까지 못옮김")
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [v.round]);
+  const here = moved ? v.story.map.locations.find((l) => l.id === you!.move) : undefined;
   return (
     <>
+      {/* 간 뒤에는 지도를 거두고 그 방 그림만 (사용자 2026-10-23 "지도 사라지고 그 장소 이미지") */}
+      {here && <RoomView mapImage={v.story.map.image} location={here} />}
       <p className={ui.hint} role="status">
         {spectator
           ? "참가자들이 장소를 골라 조사하는 중이에요."
@@ -299,13 +320,15 @@ function Investigate({ v, spectator }: { v: MysteryView; spectator: boolean }) {
             ? `${placeOf(v, you!.move)}에 있어요. ${you!.here.length ? `함께 있는 사람: ${you!.here.map((id) => nameOf(v, id)).join(", ")}` : "아직 아무도 없어요."}`
             : "조사할 장소를 하나 고르세요. 가면 이번 라운드가 끝날 때까지 옮길 수 없어요."}
       </p>
-      <MansionMap
-        image={v.story.map.image}
-        locations={v.story.map.locations}
-        selected={you?.move ?? picked}
-        locked={spectator || moved}
-        onPick={setPicked}
-      />
+      {!here && (
+        <MansionMap
+          image={v.story.map.image}
+          locations={v.story.map.locations}
+          selected={picked}
+          locked={spectator}
+          onPick={setPicked}
+        />
+      )}
       {!spectator && !moved && picked && (
         <div className={styles.readyRow}>
           <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => actions.move(picked)}>
