@@ -10,18 +10,28 @@ interface Props {
   /** 이동을 못 하는 때(이미 이동했거나 조사 단계가 아님) */
   locked: boolean;
   onPick?(locationId: string): void;
+  /** 보기만 하는 지도(사건 파일): 장소는 버튼이 아닌 이름표, 누를 것이 없다 (사용자 2026-10-23 "아무런 행동도 할 수 없는 지도일 뿐") */
+  display?: boolean;
 }
 
 /**
  * 머더 미스터리 지도. 그림은 장식이고, 장소는 이야기 파일의 x·y(%) 위치에 놓인 실제 버튼이다.
  * 그림 안에는 글자를 넣지 않는다 — 장소 이름은 버튼이 단다 (MM_PLAY_01).
  */
-export function MansionMap({ image, locations, selected, locked, onPick }: Props) {
+export function MansionMap({ image, locations, selected, locked, onPick, display = false }: Props) {
   return (
     <div className={styles.map} role="group" aria-label="저택 지도">
       {image === "test-mansion" ? <TestMansionPlan /> : <div className={styles.plain} aria-hidden="true" />}
       {locations.map((l) => {
         const mine = selected === l.id;
+        if (display) {
+          return (
+            <span key={l.id} className={`${styles.pin} ${styles.label}`} style={{ left: `${l.x}%`, top: `${l.y}%` }} data-here={mine || undefined}>
+              {l.name}
+              {mine && <span className="sr-only"> (내가 마지막으로 간 곳)</span>}
+            </span>
+          );
+        }
         return (
           <button
             key={l.id}

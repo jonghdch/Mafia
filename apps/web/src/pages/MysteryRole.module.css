@@ -105,3 +105,15 @@
     transition: none;
   }
 }
+
+/* [다음]은 오른쪽 아래, [이전]은 왼쪽 아래 */
+.stepNav {
+  display: flex;
+  justify-content: flex-end;
+}
+.stepNav[data-start] {
+  justify-content: flex-start;
+}
+.next {
+  min-width: 120px;
+}

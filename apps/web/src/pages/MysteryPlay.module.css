@@ -28,17 +28,64 @@
 .headRight {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-2);
 }
+/* 좁은 화면: 버튼 줄을 제목 아래 한 줄로 내려 제목이 세 줄로 접히지 않게 (Claude 판단, 사건 파일 버튼 추가 때) */
+@media (max-width: 639px) {
+  .header {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+  .headRight {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
+    gap: var(--space-1);
+  }
+}
+/* 사건 파일 버튼: 서류철 아이콘 + 짧은 이름 (사용자 2026-10-23 "작은 버튼") */
+.caseBtn {
+  padding-inline: var(--space-3);
+}
+.countBadge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
 
 /* 참가자 줄: 이름 + 배역(모두 공개) + 이번 단계 완료 표시 */
+/* 참가자 줄 + 오른쪽 끝 [사건 파일] (사용자 2026-10-23 "이 줄에서 우측 정렬") */
+.playersRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
 .players {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  min-width: 0;
+}
+/* [공개된 단서] [사건 파일]: 줄이 접히면 마지막 줄 오른쪽 끝에 남는다 */
+.rowActions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
 }
 .player {
   display: inline-flex;
@@ -93,13 +140,11 @@
   color: oklch(0.75 0.12 150);
 }
 
+/* 오른쪽 칸을 없애 본문 한 줄. 너무 넓으면 읽기 힘들어 960px 까지 (Claude 판단) */
 .body {
   flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--space-5);
   padding: var(--space-5) var(--space-4);
-  max-width: 1200px;
+  max-width: 960px;
   width: 100%;
   margin: 0 auto;
 }
@@ -108,16 +153,6 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-}
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-@media (max-width: 879px) {
-  .body {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .card {
@@ -326,55 +361,9 @@
 }
 
 /* 오른쪽 칸 */
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--card-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-}
-.panelTitle {
-  font-size: var(--text-small);
-  font-weight: 650;
-  color: var(--color-text-muted);
-}
-.roleName {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: var(--tracking-display);
-}
-.small,
-.keywords {
+.small {
   font-size: var(--text-small);
   color: var(--color-text-muted);
-}
-.label {
-  margin-top: var(--space-2);
-  font-size: var(--text-micro);
-  color: var(--color-text-faint);
-}
-.secret {
-  font-size: var(--text-small);
-}
-.goals {
-  font-size: var(--text-small);
-  padding-left: var(--space-4);
-  list-style: disc;
-}
-.goals li[data-done] {
-  color: oklch(0.75 0.12 150);
-}
-.culprit {
-  margin-top: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-input);
-}
-.culpritTitle {
-  font-weight: 700;
-  color: var(--color-accent-hover);
 }
 .timeline {
   font-size: var(--text-small);
@@ -398,10 +387,6 @@
   display: block;
   font-size: var(--text-micro);
   color: var(--color-text-faint);
-}
-.seen {
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
 }
 
 /* 엔딩 */

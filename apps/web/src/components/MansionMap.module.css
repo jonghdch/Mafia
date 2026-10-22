@@ -76,6 +76,17 @@
   border-color: var(--color-accent-hover);
   color: var(--color-on-accent);
 }
+/* 보기만 하는 지도의 이름표: 누를 수 없다. 내가 마지막으로 간 곳만 강조 */
+.label {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+.label[data-here] {
+  background: var(--color-accent);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
 .pin:disabled {
   cursor: default;
   color: var(--color-text-faint);

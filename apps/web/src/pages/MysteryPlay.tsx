@@ -1,13 +1,13 @@
 import { OPENING_LINES, SEARCH_TEXT_MAX, SEARCH_TRIES, type MysteryPhase, type MysteryView } from "@mafia/engine";
-import { Check } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Check, FileSearch, FolderOpen } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AiBadge } from "../components/AiBadge";
+import { CaseFile } from "../components/CaseFile";
 import { Dialog } from "../components/Dialog";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
 import { MansionMap } from "../components/MansionMap";
 import { MysteryRules } from "../components/MysteryRules";
-import { RoleHelp } from "../components/RoleHelp";
 import { PlayerCardDialog, type CardTarget } from "../components/PlayerCardDialog";
 import { SpectatorLeave } from "../components/SpectatorLeave";
 import ui from "../components/ui.module.css";
@@ -34,10 +34,10 @@ export function phaseTitle(phase: MysteryPhase, round: number): string {
 
 /** MM_PLAY_01 머더 미스터리 게임. 서버가 내게 준 보기(mview)만 그린다 */
 export function MysteryPlay() {
-  const { state } = useRoom();
+  const { state, actions } = useRoom();
   const raw = state.mystery;
   const remaining = useCountdown(state.deadline, state.clockOffset);
-  const [sheet, setSheet] = useState<"story" | "map" | "rules" | null>(null);
+  const [sheet, setSheet] = useState<"story" | "map" | "rules" | "case" | "revealed" | null>(null);
   const [cardOf, setCardOf] = useState<CardTarget | null>(null);
   if (!raw) {
     return (
@@ -69,7 +69,27 @@ export function MysteryPlay() {
           {spectator || v.phase === "ended" ? <SpectatorLeave /> : <LeaveButton />}
         </div>
       </header>
-      <Players v={named} onOpen={setCardOf} />
+      <Players
+        v={named}
+        onOpen={setCardOf}
+        extra={
+          // 참가자 줄 오른쪽 끝에 [공개된 단서] [사건 파일] (사용자 2026-10-23 "이 줄에서 우측 정렬", "공개된 단서도 사건 파일이랑 같은 줄에").
+          // 공개된 단서는 모두가 보는 것이라 관전자도 연다. 관전자는 배역이 없어 사건 파일은 없다
+          <div className={styles.rowActions}>
+            <button type="button" className={`${ui.button} ${ui.ghost} ${styles.caseBtn}`} onClick={() => setSheet("revealed")}>
+              <FileSearch size={16} aria-hidden="true" />
+              공개된 단서
+              {v.revealed.length > 0 && <span className={styles.countBadge}>{v.revealed.length}</span>}
+            </button>
+            {v.you && (
+              <button type="button" className={`${ui.button} ${ui.ghost} ${styles.caseBtn}`} onClick={() => setSheet("case")}>
+                <FolderOpen size={16} aria-hidden="true" />
+                사건 파일
+              </button>
+            )}
+          </div>
+        }
+      />
       {/* 읽기만 하는 창이라 바깥을 눌러도, [닫기]로도 닫힌다. 전에는 Esc 뿐이었다 (사용자 2026-10-22 "팝업 안꺼지는데") */}
       <Dialog dismissible open={sheet === "story"} onClose={() => setSheet(null)} title="사건 개요">
         <p className={styles.intro}>{v.story.intro}</p>
@@ -86,18 +106,19 @@ export function MysteryPlay() {
         <MysteryRules />
         <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
+      <CaseFile v={named} open={sheet === "case"} onClose={() => setSheet(null)} onReveal={actions.reveal} />
+      <Dialog dismissible open={sheet === "revealed"} onClose={() => setSheet(null)} title="공개된 단서">
+        <Revealed v={v} />
+        <SheetClose onClose={() => setSheet(null)} />
+      </Dialog>
       <FoundClues v={v} />
       <PlayerCardDialog target={cardOf} roomCode={state.code ?? undefined} onClose={() => setCardOf(null)} />
+      {/* 오른쪽 칸(내 단서·공개된 단서)은 사건 파일·머리줄 창으로 옮겨 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
       <div className={styles.body}>
         <main className={styles.main}>
           {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} />}
           <ErrorLine error={state.lastError} />
         </main>
-        <aside className={styles.side}>
-          {v.you && <MyRole v={v} />}
-          {v.you && <MyClues v={v} />}
-          <Revealed v={v} />
-        </aside>
       </div>
     </div>
   );
@@ -141,36 +162,39 @@ function lastPlace(v: MysteryView): string | null {
 }
 
 /** 참가자 칩을 누르면 그 사람의 페르소나 카드 (사용자 2026-10-20) */
-function Players({ v, onOpen }: { v: Named; onOpen(t: CardTarget): void }) {
+function Players({ v, onOpen, extra }: { v: Named; onOpen(t: CardTarget): void; extra?: ReactNode }) {
   const done = new Set(doneIds(v));
   return (
-    <ul className={styles.players} aria-label="참가자">
-      {v.players.map((p) => (
-        <li key={p.id}>
-          <button
-            type="button"
-            className={styles.player}
-            data-me={p.id === v.viewerId || undefined}
-            data-dead={!p.alive || undefined}
-            aria-label={`${p.name} 프로필 카드`}
-            onClick={() => onOpen({ id: p.id, name: p.name, photo: p.photo || null, isAI: p.isAI, mine: p.id === v.viewerId })}
-          >
-            {p.isAI && <AiBadge />}
-            {/* 배역 · 이름 순서 (사용자 2026-10-20 "이름이랑 직업 위치 바꿔") */}
-            <span className={styles.pRole}>{p.role.name}</span>
-            <span className={styles.pName}>{p.name}</span>
-            {p.name !== p.nick && <span className={styles.pNick}>({p.nick})</span>}
-            {!p.alive && <span className={styles.deadTag}>사망</span>}
-            {done.has(p.id) && (
-              <span className={styles.done}>
-                <Check size={14} aria-hidden="true" />
-                <span className="sr-only">완료</span>
-              </span>
-            )}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div className={styles.playersRow}>
+      <ul className={styles.players} aria-label="참가자">
+        {v.players.map((p) => (
+          <li key={p.id}>
+            <button
+              type="button"
+              className={styles.player}
+              data-me={p.id === v.viewerId || undefined}
+              data-dead={!p.alive || undefined}
+              aria-label={`${p.name} 프로필 카드`}
+              onClick={() => onOpen({ id: p.id, name: p.name, photo: p.photo || null, isAI: p.isAI, mine: p.id === v.viewerId })}
+            >
+              {p.isAI && <AiBadge />}
+              {/* 배역 · 이름 순서 (사용자 2026-10-20 "이름이랑 직업 위치 바꿔") */}
+              <span className={styles.pRole}>{p.role.name}</span>
+              <span className={styles.pName}>{p.name}</span>
+              {p.name !== p.nick && <span className={styles.pNick}>({p.nick})</span>}
+              {!p.alive && <span className={styles.deadTag}>사망</span>}
+              {done.has(p.id) && (
+                <span className={styles.done}>
+                  <Check size={14} aria-hidden="true" />
+                  <span className="sr-only">완료</span>
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {extra}
+    </div>
   );
 }
 
@@ -567,97 +591,9 @@ function Accuse({ v }: { v: MysteryView }) {
   );
 }
 
-function MyRole({ v }: { v: MysteryView }) {
-  const you = v.you!;
-  const me = v.players.find((p) => p.id === v.viewerId);
-  return (
-    <section className={styles.panel} aria-labelledby="mm-role">
-      <h2 id="mm-role" className={styles.panelTitle}>내 배역</h2>
-      <p className={styles.roleName}>{me?.role.name}</p>
-      <p className={styles.small}>{me?.role.profile}</p>
-      {you.keywords.length > 0 && <p className={styles.keywords}>{you.keywords.join(" · ")}</p>}
-      <p className={styles.label}>비밀 · 나만 보여요</p>
-      <p className={styles.secret}>{you.secret}</p>
-      {you.goals.length > 0 && (
-        <>
-          <p className={styles.label}>개인 목표</p>
-          <ul className={styles.goals}>
-            {you.goals.map((g) => (
-              <li key={g.id} data-done={g.done || undefined}>
-                {g.done ? "달성 · " : ""}
-                {g.text}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <RoleHelp talk={you.talk} ask={you.ask} />
-      {you.case && (
-        <div className={styles.culprit}>
-          <p className={styles.culpritTitle}>{you.culprit ? "당신이 범인이에요" : "당신은 공범이에요"}</p>
-          <p className={styles.label}>동기</p>
-          <p className={styles.small}>{you.case.motive}</p>
-          <p className={styles.label}>수법</p>
-          <p className={styles.small}>{you.case.method}</p>
-          <p className={styles.label}>그날 밤</p>
-          <ol className={styles.timeline}>
-            {you.case.timeline.map((t) => <li key={t}>{t}</li>)}
-          </ol>
-          <RoleHelp talk={[]} ask={[]} cover={you.case.cover} />
-          {you.hid.length > 0 && <p className={styles.small}>숨긴 단서: {you.hid.map((h) => h.text).join(", ")}</p>}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function MyClues({ v }: { v: MysteryView }) {
-  const { actions } = useRoom();
-  const you = v.you!;
-  const canReveal = v.phase === "discuss" || v.phase === "accuse" || v.phase === "revote";
-  return (
-    <section className={styles.panel} aria-labelledby="mm-clues">
-      <h2 id="mm-clues" className={styles.panelTitle}>내 단서</h2>
-      {you.clues.length === 0 ? (
-        <p className={styles.small}>아직 찾은 단서가 없어요.</p>
-      ) : (
-        <ul className={styles.clues}>
-          {you.clues.map((c) => (
-            <li key={c.id}>
-              <p>{c.text}</p>
-              <p className={styles.meta}>
-                {c.round}라운드 · {placeOf(v, c.locationId)}
-                {c.revealed && " · 공개함"}
-              </p>
-              {!c.revealed && canReveal && (
-                <button type="button" className={`${ui.button} ${styles.small}`} aria-label={`${c.text} 공개`} onClick={() => actions.reveal(c.id)}>
-                  공개
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {you.seen.length > 0 && (
-        <>
-          <p className={styles.label}>내가 간 곳 · 거기서 본 사람</p>
-          <ul className={styles.seen}>
-            {you.seen.map((s) => (
-              <li key={s.round}>
-                {s.round}라운드 {placeOf(v, s.locationId)} · {s.with.length ? s.with.map((id) => nameOf(v, id)).join(", ") : "아무도 없었어요"}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
 function Revealed({ v }: { v: MysteryView }) {
   return (
-    <section className={styles.panel} aria-labelledby="mm-public">
-      <h2 id="mm-public" className={styles.panelTitle}>공개된 단서</h2>
+    <section aria-label="공개된 단서 목록">
       {v.revealed.length === 0 ? (
         <p className={styles.small}>아직 공개된 단서가 없어요.</p>
       ) : (

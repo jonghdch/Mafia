@@ -1,0 +1,378 @@
+/* 사건 파일 = 크라프트지 서류철 안에 끼운 타자 친 종이 한 장 (사용자 2026-10-23 사건 자료 파일 레퍼런스).
+   서류철 질감은 프로필·사건 일지와 같은 folder-texture, 종이는 사건 일지 보기(.paper)와 같은 종이 사진 */
+.folder {
+  --kraft: oklch(0.6 0.07 70);
+  --paper-ink: oklch(0.26 0.012 60);
+  --paper-faint: oklch(0.46 0.012 60);
+  --paper-line: oklch(0.3 0.02 60 / 0.2);
+  --stamp-red: oklch(0.5 0.18 25);
+  --type: ui-monospace, "SFMono-Regular", Menlo, Consolas, var(--p-font);
+  position: relative;
+  /* 종이(A4 세로)가 화면 높이 안에 들어오게 폭을 정한다: 높이 = 폭 × √2 + 탭·넘기기 줄 */
+  width: min(460px, calc(100vw - 2 * var(--space-4) - var(--side)), calc((100dvh - 190px) / 1.4142 + 2 * var(--space-4)));
+  min-width: min(300px, calc(100vw - 2 * var(--space-4)));
+  margin-top: 24px;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background:
+    linear-gradient(var(--kraft), var(--kraft)),
+    url("../assets/folder-texture.jpg") center / 200px auto,
+    var(--kraft);
+  background-blend-mode: multiply, normal;
+  border-radius: 4px 10px 10px 10px;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 14px 36px oklch(0 0 0 / 0.5);
+}
+/* 서류철 탭: 위 왼쪽에 "사건 파일" */
+
+/* 서류철 + 양옆 넘기기 버튼 (사용자 2026-10-23 "종이 넘김 버튼은 밖에 왼쪽 오른쪽 있게 해").
+   넓은 화면은 서류철 바깥 가운데 높이, 좁은 화면(560px 미만)은 서류철 가장자리에 겹쳐 가로 스크롤이 없다 */
+.stage {
+  --side: calc(2 * (44px + var(--space-3)));
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.flip {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+@media (max-width: 559px) {
+  .stage {
+    --side: 0px;
+    gap: 0;
+  }
+  .flip {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    width: 36px;
+    height: 36px;
+    transform: translateY(-50%);
+    box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 4px 10px oklch(0 0 0 / 0.4);
+  }
+  .flip:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .flipPrev {
+    left: -6px;
+  }
+  .flipNext {
+    right: -6px;
+  }
+}
+/* 서류철 탭 두 개: 사건 파일 / 단서. 고른 탭은 서류철과 같은 색으로 붙어 있고, 다른 탭은 어둡게 살짝 뒤에 */
+.tabs {
+  position: absolute;
+  top: -26px;
+  left: 0;
+  display: flex;
+  gap: 2px;
+}
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: 6px 10px 0 0;
+  font-family: var(--type);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: oklch(0.24 0.03 60);
+  background:
+    linear-gradient(var(--kraft), var(--kraft)),
+    url("../assets/folder-texture.jpg") center / 200px auto,
+    var(--kraft);
+  background-blend-mode: multiply, normal;
+  cursor: pointer;
+}
+.tab[aria-selected="false"] {
+  top: 3px;
+  filter: brightness(0.72);
+  box-shadow: inset 0 -3px 4px oklch(0 0 0 / 0.25);
+}
+.tab[aria-selected="false"]:hover {
+  filter: brightness(0.82);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.tabCount {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: oklch(0.24 0.03 60 / 0.2);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  letter-spacing: 0;
+}
+.zoomClose {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+/* 종이 한 장 */
+.sheet {
+  position: relative;
+  isolation: isolate;
+  /* 실제 종이 비율 A4 세로 210 × 297 (사용자 2026-10-23 "종이 사이즈를 실제 종이 비율로"). 넘치면 종이 안에서 스크롤 */
+  aspect-ratio: 210 / 297;
+  overflow-y: auto;
+  word-break: keep-all;
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--paper-ink);
+  /* RoleHelp 같은 공용 부품도 종이 위 색으로 */
+  --color-text-faint: var(--paper-faint);
+  --color-border-strong: var(--paper-line);
+  --color-accent-hover: var(--stamp-red);
+  background:
+    linear-gradient(oklch(0.92 0.01 85), oklch(0.92 0.01 85)),
+    url("../assets/paper-texture-v.jpg") top center / 100% auto repeat-y,
+    oklch(0.86 0.008 85);
+  background-blend-mode: multiply, normal;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 4px 12px oklch(0 0 0 / 0.2);
+  line-height: var(--leading-body);
+  animation: sheet-in var(--duration-in) ease-out;
+}
+/* 종이 안 내용은 줄어들지 않고, 넘치면 종이 안에서 스크롤 (지도가 눌려 잘리지 않게) */
+.sheet > * {
+  flex-shrink: 0;
+}
+/* 바랜 가장자리 */
+.sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 24px 4px oklch(0.45 0.05 65 / 0.3);
+  pointer-events: none;
+}
+.sheet[data-dir="next"] {
+  --from: 16px;
+}
+.sheet[data-dir="prev"] {
+  --from: -16px;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 0));
+  }
+}
+
+.sheetWrap {
+  position: relative;
+}
+/* 종이 위 클립 */
+.clip {
+  position: absolute;
+  z-index: 1;
+  top: -14px;
+  left: 28px;
+  width: 14px;
+  height: 44px;
+  border: 2px solid oklch(0.78 0.005 250);
+  border-radius: 8px;
+  box-shadow: 0 1px 1px oklch(0 0 0 / 0.3);
+}
+.clip::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 8px;
+  bottom: 2px;
+  border: 2px solid oklch(0.78 0.005 250);
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+}
+
+/* 검은 머리띠: CASE FILE · No. 01 */
+.sheetHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--type);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: oklch(0.92 0.01 85);
+  background: oklch(0.2 0.01 60);
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--paper-ink);
+}
+.pageTitle {
+  font-size: 20px;
+  font-weight: 700;
+}
+/* 고무 도장 */
+.stamp {
+  flex-shrink: 0;
+  padding: 2px var(--space-2);
+  font-family: var(--type);
+  font-size: var(--text-small);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--stamp-red);
+  border: 2px solid var(--stamp-red);
+  border-radius: 3px;
+  transform: rotate(-6deg);
+  opacity: 0.85;
+}
+
+/* 타자 친 칸: 이름표 아래 밑줄 친 값 */
+.fields {
+  display: flex;
+  flex-direction: column;
+}
+/* 고정폭 글씨는 영문(CASE FILE·No.·도장)에만. 한글은 고정폭에서 글자 사이가 벌어져 읽기 힘들다 */
+.fields dt {
+  margin-top: var(--space-3);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--paper-faint);
+}
+.fields dd {
+  margin: 0;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--paper-line);
+}
+.roleName {
+  font-size: 24px;
+  font-weight: 700;
+}
+.note {
+  font-size: var(--text-micro);
+  letter-spacing: 0.04em;
+  color: var(--paper-faint);
+}
+.typed {
+  white-space: pre-line;
+}
+.goals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.goals li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.box {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border: 1.5px solid var(--paper-ink);
+  border-radius: 2px;
+}
+.goals li[data-done] .box {
+  color: var(--stamp-red);
+}
+.doneTag {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-1);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  color: var(--stamp-red);
+  border: 1.5px solid var(--stamp-red);
+  border-radius: 2px;
+}
+/* 보기만 하는 지도: 종이 폭에 맞춘다 */
+.map {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+  margin-top: var(--space-2);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.35);
+}
+/* 단서 원문은 조금 크게 */
+.clue {
+  margin-top: var(--space-2);
+  font-size: 17px;
+  line-height: 1.7;
+}
+.revealRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+.culprit {
+  font-weight: 700;
+  color: var(--stamp-red);
+}
+.timeline {
+  list-style: decimal;
+  padding-left: var(--space-4);
+}
+
+/* 넘기기 · 닫기 */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.map:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pageNo {
+  min-width: 48px;
+  text-align: center;
+  font-family: var(--type);
+  font-size: var(--text-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: oklch(0.22 0.03 60);
+}
+.close {
+  margin-left: auto;
+}
+
+@media (max-width: 479px) {
+  .sheet {
+    padding: var(--space-5) var(--space-4) var(--space-5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}

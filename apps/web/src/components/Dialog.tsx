@@ -70,7 +70,8 @@ export function Dialog({ open, onClose, title, children, bare = false, wide = fa
     if (!open) return;
     const onDocKey = (e: globalThis.KeyboardEvent) => {
       const panel = panelRef.current;
-      if (e.key !== "Tab" || !panel || panel.contains(document.activeElement)) return;
+      // 위에 겹친 창(사건 파일 위 지도 확대 등)이 이미 Tab 을 처리했으면 건드리지 않는다
+      if (e.key !== "Tab" || e.defaultPrevented || !panel || panel.contains(document.activeElement)) return;
       e.preventDefault();
       const list = focusables(panel);
       (e.shiftKey ? list[list.length - 1] : list[0] ?? panel)?.focus();
