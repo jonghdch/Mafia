@@ -80,7 +80,7 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   unknown_player: "알 수 없는 플레이어예요.",
   spectator: "관전 중에는 할 수 없어요.",
   // 머더 미스터리
-  ai_not_allowed: "이 이야기는 사람만 참여할 수 있어요.",
+  ai_not_allowed: "머더 미스터리는 사람만 참여할 수 있어요.",
   wrong_mode: "이 방에서는 할 수 없는 행동이에요.",
   already_moved: "이번 라운드에는 이미 이동했어요.",
   not_moved: "먼저 조사할 장소로 이동해 주세요.",

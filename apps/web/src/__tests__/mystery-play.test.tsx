@@ -482,6 +482,19 @@ describe("머피아 (사용자 2026-10-20)", () => {
     expect(screen.getByText(/6명 이상 모여야/)).toBeInTheDocument();
   });
 
+  // 머더 미스터리는 사람만 (사용자 2026-10-23 "머더미스터리에 ai 못넣게 해"): 방장에게도 빈자리에 + AI 가 없다
+  it("the host cannot add AI to a mystery room's empty seats", async () => {
+    seedProfile();
+    const room = new FakeRoom({ kind: "mystery", story: "테스트 저택", match: "team", difficulty: "normal", minPlayers: 4, capacity: 4, seats: [seat("h1", "민지")] });
+    const session = new RoomSession();
+    await session.adopt(room);
+    room.emit("you", { seatId: "h1" });
+    renderApp("/r/ABCD", session);
+    expect(await screen.findAllByText("빈자리")).toHaveLength(3 + 2);
+    expect(screen.queryByRole("button", { name: "빈자리에 AI 넣기" })).not.toBeInTheDocument();
+    expect(screen.queryByText("+ AI")).not.toBeInTheDocument();
+  });
+
   it("the culprit can choose a kill instead of hiding a clue", async () => {
     const { room } = await open(
       mview({ phase: "investigate", round: 1, murder: true }, { culprit: true, move: "study", hideOptions: [{ id: "cup", text: "쓴 찻잔" }], canKill: true }),

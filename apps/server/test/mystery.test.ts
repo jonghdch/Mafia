@@ -29,6 +29,43 @@ async function makeRoom(over: Record<string, unknown> = {}) {
 const mviews = (c: TestClient) => c.of('mview') as MysteryView[];
 const last = (c: TestClient) => mviews(c).at(-1);
 
+/** 머더 미스터리는 사람만 (사용자 2026-10-23). 방장 + 손님 (n-1) 명으로 자리를 채운다 */
+async function makeFull(n: number, over: Record<string, unknown> = {}) {
+  const { room, host } = await makeRoom(over);
+  const opts = { ...base, ...over };
+  const guests: TestClient[] = [];
+  for (let i = 1; i < n; i++) guests.push(await join(ts, room.roomId, { ...opts, ...profile(`손님${i}`) }));
+  await waitFor(() => room.state.seats.length === n);
+  return { room, host, guests, all: [host, ...guests] };
+}
+
+/** 사람 자리 하나를 매 단계 간단히 움직인다: 준비 · 서재로 이동 · (범인 쪽이면) 숨기지 않기 또는 살인 · 첫 후보 지목 */
+async function drive(c: TestClient, { kill = false } = {}) {
+  let key = '';
+  for (;;) {
+    const v = last(c);
+    if (v?.phase === 'ended') return;
+    if (v) {
+      const me = v.players.find((p) => p.id === v.viewerId)!;
+      const k = `${v.phase}|${v.round}|${v.moved.length}|${v.you?.hideDecided}|${me.alive}`;
+      if (k !== key && me.alive) {
+        key = k;
+        if (v.phase === 'reading' || v.phase === 'opening' || v.phase === 'discuss') c.send('ready');
+        if (v.phase === 'investigate' && !v.moved.includes(me.id)) c.send('move', { locationId: 'study' });
+        if (v.phase === 'investigate' && v.moved.includes(me.id)) {
+          if (kill && v.you!.canKill) c.send('kill');
+          else if ((v.you!.culprit || v.you!.accomplice) && !v.you!.hideDecided) c.send('hide', { clueId: null });
+        }
+        if ((v.phase === 'accuse' || v.phase === 'revote') && !v.voted.includes(me.id)) {
+          const pool = (v.accuse.candidates ?? v.players.filter((p) => p.alive).map((p) => p.id)).filter((id) => id !== me.id);
+          c.send('accuse', { targetId: pool[0] });
+        }
+      }
+    }
+    await sleep(20);
+  }
+}
+
 describe('setRoom on a mystery room', () => {
   it('capacity stays inside the story range and times cannot be set', async () => {
     const { room, host } = await makeRoom();
@@ -74,12 +111,17 @@ describe('mystery room', () => {
     expect(room.state.mode).toBe('mystery');
   });
 
-  it('a test story allows AI seats; the game runs from reading to the ending with private views', async () => {
+  it('refuses AI seats, even for the test story (사용자 2026-10-23 "머더미스터리에 ai 못넣게 해")', async () => {
     const { room, host } = await makeRoom();
-    host.send('setAiSeats', 3);
-    await waitFor(() => room.state.seats.length === 4);
+    host.send('setAiSeats', 1);
+    await waitFor(() => host.errors().includes('ai_not_allowed'));
+    expect(room.state.seats.length).toBe(1);
+  });
+
+  it('four people play from reading to the ending with private views', async () => {
+    const { room, host, all } = await makeFull(4);
     host.send('start');
-    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    await waitFor(() => all.every((c) => last(c)?.phase === 'reading'), 5000, 'reading');
     const first = last(host)!;
     expect(first.you).not.toBeNull();
     // 내 보기에 남의 비밀은 없다
@@ -89,70 +131,47 @@ describe('mystery room', () => {
     // 마피아 view 는 오지 않는다
     expect(host.of('view')).toEqual([]);
 
-    // 사람 자리는 매 단계에서 간단히 움직인다
-    let key = '';
-    for (;;) {
-      const v = last(host)!;
-      if (v.phase === 'ended') break;
-      const k = `${v.phase}|${v.round}|${v.moved.length}|${v.you?.hideDecided}`;
-      if (k !== key) {
-        key = k;
-        if (v.phase === 'reading' || v.phase === 'opening' || v.phase === 'discuss') host.send('ready');
-        if (v.phase === 'investigate' && !v.moved.includes(v.viewerId!)) host.send('move', { locationId: 'study' });
-        if (v.phase === 'investigate' && v.moved.includes(v.viewerId!) && (v.you!.culprit || v.you!.accomplice) && !v.you!.hideDecided) {
-          host.send('hide', { clueId: null });
-        }
-        if ((v.phase === 'accuse' || v.phase === 'revote') && !v.voted.includes(v.viewerId!)) {
-          const pool = (v.accuse.candidates ?? v.players.map((p) => p.id)).filter((id) => id !== v.viewerId);
-          host.send('accuse', { targetId: pool[0] });
-        }
-      }
-      await sleep(20);
-    }
+    await Promise.all(all.map((c) => drive(c)));
     const end = last(host)!;
     expect(end.result).not.toBeNull();
     expect(end.result!.scores).toHaveLength(4);
     expect(room.state.phase).toBe('ended');
-    expect(host.errors()).toEqual([]);
+    for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);
 
   // 소개는 한 사람당 두 줄, 모두 두 줄을 쓰면 바로 조사로 (사용자 2026-10-20)
-  it('opening: AI seats write two intro lines each and wait; once everyone has two lines it moves on', async () => {
-    setTimers({ ...FAST, secondMs: 1_000, aiSpeakMs: 50 });
-    const { room, host } = await makeRoom();
-    host.send('setAiSeats', 3);
-    await waitFor(() => room.state.seats.length === 4);
+  it('opening: each person writes two intro lines; once everyone has two lines it moves on', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const { host, all } = await makeFull(4);
     host.send('start');
-    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
-    host.send('ready');
+    await waitFor(() => all.every((c) => last(c)?.phase === 'reading'), 5000, 'reading');
+    for (const c of all) c.send('ready');
     await waitFor(() => last(host)?.phase === 'opening', 5000, 'opening');
-    const bots = last(host)!.players.filter((p) => p.isAI).map((p) => p.id);
-    await waitFor(() => bots.every((id) => last(host)!.messages.filter((m) => m.playerId === id).length === 2), 5000, 'bot intros');
-    expect(last(host)!.phase).toBe('opening');
-    host.send('speak', { text: '안녕하세요' });
-    await waitFor(() => last(host)!.you!.introLeft === 1, 5000, 'first line');
+    for (const c of all) c.send('speak', { text: '안녕하세요' });
+    await waitFor(() => all.every((c) => last(c)!.you!.introLeft === 1), 5000, 'first lines');
     await sleep(1100);
-    host.send('speak', { text: '잘 부탁해요' });
+    const [lastOne, ...rest] = all;
+    for (const c of rest) c.send('speak', { text: '잘 부탁해요' });
+    await waitFor(() => rest.every((c) => last(c)!.you!.introLeft === 0), 5000, 'second lines');
+    // 한 사람이 남았으니 아직 소개 중
+    expect(last(host)!.phase).toBe('opening');
+    lastOne!.send('speak', { text: '잘 부탁해요' });
     await waitFor(() => last(host)?.phase === 'investigate', 5000, 'auto advance');
-    expect(host.errors()).toEqual([]);
+    for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);
 
   it('mafia-only messages are refused in a mystery game', async () => {
-    const { room, host } = await makeRoom();
-    host.send('setAiSeats', 3);
-    await waitFor(() => room.state.seats.length === 4);
+    const { host, guests } = await makeFull(4);
     host.send('start');
     await waitFor(() => last(host)?.phase === 'reading');
-    host.send('mafiaTarget', { targetId: 'ai1' });
+    host.send('mafiaTarget', { targetId: guests[0]!.seatId() });
     host.send('setTimes', { nightSec: 30 });
     await waitFor(() => host.errors().length >= 2);
     expect(host.errors()).toEqual(['wrong_mode', 'game_started']);
   });
 
   it('persona: during reading a player sets a persona name/photo that everyone sees on the seat; only then', async () => {
-    const { room, host } = await makeRoom();
-    host.send('setAiSeats', 3);
-    await waitFor(() => room.state.seats.length === 4);
+    const { host } = await makeFull(4);
     host.send('persona', { name: '에이다' });
     await waitFor(() => host.errors().length === 1);
     expect(host.errors()).toEqual(['not_in_game']);
@@ -187,39 +206,18 @@ describe('mystery room', () => {
 
   it('머피아: needs capacity 6+, sets the minimum to 6, and a full game with kills runs to the end', async () => {
     await expect(ts.createRoom('mafia', { ...base, murder: true, capacity: 5 })).rejects.toThrow();
-    const { room, host } = await makeRoom({ murder: true, capacity: 6 });
+    const { room, host, all } = await makeFull(5, { murder: true, capacity: 6 });
     await waitFor(() => room.state.murder === true);
     expect(room.state.minPlayers).toBe(6);
-    host.send('setAiSeats', 4);
-    await waitFor(() => room.state.seats.length === 5);
     host.send('start');
     await waitFor(() => host.errors().includes('not_enough_players'));
-    host.send('setAiSeats', 5);
+    all.push(await join(ts, room.roomId, { ...base, murder: true, capacity: 6, ...profile('손님5') }));
     await waitFor(() => room.state.seats.length === 6);
     host.send('start');
-    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    await waitFor(() => all.every((c) => last(c)?.phase === 'reading'), 5000, 'reading');
     expect(last(host)!.murder).toBe(true);
-    // 사람 자리는 매 단계 간단히: 준비·서재로 이동·(범인이면) 살인 시도·첫 후보 지목
-    let key = '';
-    for (;;) {
-      const v = last(host)!;
-      if (v.phase === 'ended') break;
-      const me = v.players.find((p) => p.id === v.viewerId)!;
-      const k = `${v.phase}|${v.round}|${v.moved.length}|${v.you?.hideDecided}|${me.alive}`;
-      if (k !== key && me.alive) {
-        key = k;
-        if (v.phase === 'reading' || v.phase === 'opening' || v.phase === 'discuss') host.send('ready');
-        if (v.phase === 'investigate' && !v.moved.includes(me.id)) host.send('move', { locationId: 'study' });
-        if (v.phase === 'investigate' && v.you!.canKill) host.send('kill');
-        if ((v.phase === 'accuse' || v.phase === 'revote') && !v.voted.includes(me.id)) {
-          const pool = (v.accuse.candidates ?? v.players.filter((p) => p.alive).map((p) => p.id)).filter((id) => id !== me.id);
-          host.send('accuse', { targetId: pool[0] });
-        }
-      }
-      if (!me.alive && v.phase === 'discuss') host.send('ready');
-      await sleep(20);
-    }
+    await Promise.all(all.map((c) => drive(c, { kill: true })));
     expect(last(host)!.result).not.toBeNull();
-    expect(host.errors().filter((e) => e !== 'not_enough_players' && e !== 'dead_actor')).toEqual([]);
+    for (const c of all) expect(c.errors().filter((e) => e !== 'not_enough_players' && e !== 'dead_actor')).toEqual([]);
   }, 30_000);
 });
