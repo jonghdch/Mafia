@@ -85,6 +85,7 @@ const ended = mview({
     ],
     culpritRoleId: "butler",
     motive: "횡령이 들킬까 봐",
+    weapon: "수면제를 탄 차",
     method: "수면제를 탄 차",
     timeline: ["21:30 주방"],
     ending: "범인은 집사였다.",
@@ -151,10 +152,19 @@ describe("MM_ROLE_01 reading: role + persona (사용자 2026-10-20)", () => {
   });
 
   it("the culprit is told so, with the case", async () => {
-    await open(mview({}, { culprit: true, case: { motive: "유산이 줄어서", method: "촛대", timeline: ["22:00 서재"], cover: [] } }));
+    await open(mview({}, { culprit: true, case: { motive: "유산이 줄어서", weapon: "촛대", method: "서재에서 다투다 내려쳤다", timeline: ["22:00 서재"], cover: [] } }));
     const mine = screen.getByRole("region", { name: "당신의 배역" });
     expect(within(mine).getByText("당신이 범인이에요")).toBeInTheDocument();
     expect(within(mine).getByText("유산이 줄어서")).toBeInTheDocument();
+    // 동기 → 범행 도구 → 수법 (사용자 2026-10-23)
+    const terms = within(mine).getAllByRole("term").map((t) => t.textContent);
+    expect(terms.slice(terms.indexOf("동기"), terms.indexOf("동기") + 3)).toEqual(["동기", "범행 도구", "수법"]);
+    expect(within(mine).getByText("촛대")).toBeInTheDocument();
+  });
+
+  it("an innocent's role card has no 범행 도구", async () => {
+    await open(mview());
+    expect(within(screen.getByRole("region", { name: "당신의 배역" })).queryByText("범행 도구")).toBeNull();
   });
 
   it("spectators only wait", async () => {
@@ -465,7 +475,7 @@ describe("atmosphere and help (사용자 2026-10-20)", () => {
   });
 
   it("the culprit gets a cover story", async () => {
-    await open(mview({}, { culprit: true, case: { motive: "m", method: "x", timeline: [], cover: ["창고에 있었다고 말한다."] } }));
+    await open(mview({}, { culprit: true, case: { motive: "m", weapon: "w", method: "x", timeline: [], cover: ["창고에 있었다고 말한다."] } }));
     expect(within(screen.getByRole("region", { name: "당신의 배역" })).getByText("창고에 있었다고 말한다.")).toBeInTheDocument();
   });
 

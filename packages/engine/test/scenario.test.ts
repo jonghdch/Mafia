@@ -36,6 +36,12 @@ describe('validateScenario', () => {
     expect(errs).toContain('culprits.cook: 범인 후보(side=candidate) 배역이 아니에요');
   });
 
+  it('each culprit case needs a weapon (범행 도구, 사용자 2026-10-23)', () => {
+    const s = clone();
+    s.culprits[0]!.weapon = '  ';
+    expect(validateScenario(s)).toContain(`culprits.${s.culprits[0]!.roleId}.weapon: 비어 있어요`);
+  });
+
   it('needs 2~3 culprit cases and at least two clues pointing to each culprit', () => {
     const s = clone();
     s.clues = s.clues.filter((c) => c.id !== 'cup');

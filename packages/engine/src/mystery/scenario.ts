@@ -51,6 +51,8 @@ export interface CulpritCase {
   /** 이 사건에서 공범이 되는 배역 (선택) */
   accompliceRoleId?: string;
   motive: string;
+  /** 범행 도구 (사용자 2026-10-23 "배역 설명에 동기랑 수법 사이에 범행도구 넣어") */
+  weapon: string;
   method: string;
   timeline: string[];
   /** 엔딩 해설 기본 문장 (AI 가 실패하면 이대로) */
@@ -138,6 +140,7 @@ export function validateScenario(s: Scenario): string[] {
     if (c.accompliceRoleId !== undefined && s.roles.find((r) => r.id === c.accompliceRoleId)?.side !== 'accomplice') {
       errs.push(`culprits.${c.roleId}.accompliceRoleId: 공범(side=accomplice) 배역이 아니에요`);
     }
+    if (!c.weapon?.trim()) errs.push(`culprits.${c.roleId}.weapon: 비어 있어요`);
     const n = cluesFor(s, c.roleId).filter((cl) => cl.pointsTo === c.roleId).length;
     if (n < MIN_CULPRIT_CLUES) errs.push(`culprits.${c.roleId}: 범인을 가리키는 단서가 ${MIN_CULPRIT_CLUES}개 이상 필요해요 (지금 ${n}개)`);
     if (c.hard) {

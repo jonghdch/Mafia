@@ -620,7 +620,7 @@ export interface MysteryView {
     culprit: boolean;
     accomplice: boolean;
     /** 범인 쪽만: 이번 사건 */
-    case?: { motive: string; method: string; timeline: string[]; cover: string[] };
+    case?: { motive: string; weapon: string; method: string; timeline: string[]; cover: string[] };
     move: string | null;
     /** 범인 쪽만, 이동한 뒤: 숨길 수 있는 단서 */
     hideOptions: { id: string; text: string }[];
@@ -659,6 +659,7 @@ export interface MysteryView {
   result: (MysteryResult & {
     culpritRoleId: string;
     motive: string;
+    weapon: string;
     method: string;
     timeline: string[];
     ending: string;
@@ -689,7 +690,7 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
       ask: [...(role.ask ?? [])],
       culprit: me.roleId === c.roleId,
       accomplice: c.accompliceRoleId !== undefined && me.roleId === c.accompliceRoleId,
-      ...(side ? { case: { motive: c.motive, method: c.method, timeline: [...c.timeline], cover: [...(c.cover ?? [])] } } : {}),
+      ...(side ? { case: { motive: c.motive, weapon: c.weapon, method: c.method, timeline: [...c.timeline], cover: [...(c.cover ?? [])] } } : {}),
       move: s.phase === 'investigate' ? loc : null,
       hideOptions:
         side && s.phase === 'investigate' && loc && !s.hideDecided.includes(me.id)
@@ -775,6 +776,7 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
           scores: s.result!.scores.map((x) => ({ ...x, goals: [...x.goals] })),
           culpritRoleId: c.roleId,
           motive: c.motive,
+          weapon: c.weapon,
           method: c.method,
           timeline: [...c.timeline],
           ending: c.ending,

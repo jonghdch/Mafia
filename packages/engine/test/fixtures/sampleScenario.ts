@@ -31,6 +31,7 @@ export const sampleScenario: Scenario = {
     {
       roleId: 'gardener',
       motive: '해고에 앙심을 품었다.',
+      weapon: '정원 가위',
       cover: ['그 시간엔 창고에서 가위를 갈고 있었다고 말한다.'],
       method: '정원 가위로 위협하다 밀쳤다.',
       timeline: ['21:00 정원 → 서재', '21:10 서재 → 창고'],
@@ -43,6 +44,7 @@ export const sampleScenario: Scenario = {
     {
       roleId: 'butler',
       motive: '횡령이 들킬까 봐 두려웠다.',
+      weapon: '수면제',
       method: '찻잔에 수면제를 탔다.',
       timeline: ['20:30 주방 → 서재'],
       ending: '범인은 집사였다.',

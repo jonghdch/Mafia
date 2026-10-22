@@ -107,6 +107,9 @@ function PlayerRole({ v }: { v: MysteryView }) {
             <dl className={styles.facts}>
               <dt>동기</dt>
               <dd>{you.case.motive}</dd>
+              {/* 동기와 수법 사이 (사용자 2026-10-23 "배역 설명에 동기랑 수법 사이에 범행도구 넣어") */}
+              <dt>범행 도구</dt>
+              <dd>{you.case.weapon}</dd>
               <dt>수법</dt>
               <dd>{you.case.method}</dd>
               <dt>그날 밤</dt>
