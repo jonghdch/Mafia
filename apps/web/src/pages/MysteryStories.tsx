@@ -8,12 +8,13 @@ import styles from "./MysteryStories.module.css";
 export function MysteryStories() {
   const scenarios = useScenarios();
   const groups = scenarios.status === "ok" ? groupByTheme(scenarios.list) : [];
+  // 제목·오류 문구 = 스토리 (사용자 2026-10-23 "이야기 고르기 … 말고 스토리 고르기로")
   return (
-    <PageShell title="이야기 고르기" back={{ to: "/create", label: "모드 고르기" }}>
+    <PageShell title="스토리 고르기" back={{ to: "/create", label: "모드 고르기" }}>
       {scenarios.status === "loading" ? (
         <p className={styles.empty} role="status">불러오는 중…</p>
       ) : scenarios.status === "error" ? (
-        <p className={styles.empty} role="alert">이야기를 불러오지 못했어요</p>
+        <p className={styles.empty} role="alert">스토리를 불러오지 못했어요</p>
       ) : groups.length === 0 ? (
         <p className={styles.empty}>아직 열린 이야기가 없어요</p>
       ) : (

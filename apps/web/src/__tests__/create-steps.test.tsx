@@ -63,7 +63,7 @@ describe("room create: murder mystery stories", () => {
     const cap = screen.getByRole("group", { name: "인원" });
     expect(within(cap).getAllByRole("radio").map((r) => r.getAttribute("value"))).toEqual(["5", "6", "7"]);
     expect(screen.getByRole("button", { name: "방 만들기" })).toBeEnabled();
-    expect(screen.getByRole("link", { name: /뒤로|이야기 고르기/ })).toHaveAttribute("href", "/create/mystery");
+    expect(screen.getByRole("link", { name: /뒤로|스토리 고르기/ })).toHaveAttribute("href", "/create/mystery");
   });
 
   it("the host picks team/solo and difficulty; 어려움 only when the story has evidence choices (사용자 2026-10-20)", async () => {
@@ -105,7 +105,7 @@ describe("room create: murder mystery stories", () => {
     vi.spyOn(scenarios, "fetchScenarios").mockRejectedValue(new Error("down"));
     seedProfile();
     renderApp("/create/mystery");
-    expect(await screen.findByText("이야기를 불러오지 못했어요")).toBeInTheDocument();
+    expect(await screen.findByText("스토리를 불러오지 못했어요")).toBeInTheDocument();
   });
 
   it("a test story is marked 테스트 on its card", async () => {

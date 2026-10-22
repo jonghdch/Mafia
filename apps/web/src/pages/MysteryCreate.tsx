@@ -21,7 +21,8 @@ type Match = "team" | "solo";
 /** 어려움 = 범인 지목 뒤 결정적 증거·수법까지 맞혀야 이긴다(디셉션 규칙) */
 type Difficulty = "normal" | "hard";
 
-const back = { to: "/create/mystery", label: "이야기 고르기" };
+// 뒤로 링크·오류 문구 = 스토리 (사용자 2026-10-23 "이야기 고르기 … 말고 스토리 고르기로")
+const back = { to: "/create/mystery", label: "스토리 고르기" };
 
 /** 방 만들기 3단계(머더 미스터리): 고른 이야기로 방 설정 (사용자 2026-10-20). 이야기 목록은 서버에서 받는다 */
 export function MysteryCreate() {
@@ -33,7 +34,7 @@ export function MysteryCreate() {
         {scenarios.status === "loading" ? (
           <p className={ui.hint} role="status">불러오는 중…</p>
         ) : (
-          <p className={ui.error} role="alert">이야기를 불러오지 못했어요</p>
+          <p className={ui.error} role="alert">스토리를 불러오지 못했어요</p>
         )}
       </PageShell>
     );
