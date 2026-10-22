@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { PageShell } from "../components/PageShell";
+import { LoadingScreen } from "../components/LoadingScreen";
+import { useDocTitle } from "../components/PageShell";
 import { loadToken, reconnect } from "../lib/net";
 import { useRoom } from "../lib/RoomContext";
 import { GamePlay } from "./GamePlay";
@@ -38,13 +39,8 @@ export function RoomGate() {
       .finally(() => setResuming(false));
   }, [attached, code, session]);
 
-  if (resuming || (attached && state.connection === "connecting")) {
-    return (
-      <PageShell title={`방 ${code}`}>
-        <p role="status">다시 접속하는 중이에요…</p>
-      </PageShell>
-    );
-  }
+  // 접속·동기화를 기다리는 동안은 LOADING_01 (사용자 2026-10-23 "로딩 화면도 만들어줘")
+  if (resuming || (attached && state.connection === "connecting")) return <RoomLoading code={code} label="다시 접속하는 중이에요" />;
 
   if (!attached) return <RoomJoin code={code} />;
 
@@ -55,13 +51,7 @@ export function RoomGate() {
       <RoomError code="lost" onRetry={() => session.reset()} />
     );
   }
-  if (!state.synced) {
-    return (
-      <PageShell title={`방 ${code}`}>
-        <p role="status">방 정보를 불러오는 중이에요…</p>
-      </PageShell>
-    );
-  }
+  if (!state.synced) return <RoomLoading code={code} label="방 정보를 불러오는 중이에요" />;
 
   return (
     <>
@@ -80,14 +70,13 @@ export function RoomScreen() {
   // 머더 미스터리는 한 화면이 단계를 바꿔 그린다 (MM_PLAY_01)
   if (state.kind === "mystery") return <MysteryPlay />;
   const view = state.view;
-  if (!view) {
-    return (
-      <PageShell title="게임">
-        <p role="status">게임 정보를 받는 중이에요…</p>
-      </PageShell>
-    );
-  }
+  if (!view) return <RoomLoading code={state.code ?? ""} label="게임 정보를 받는 중이에요" />;
   if (view.phase === "role_reveal") return <GameRole />;
   if (view.phase === "ended") return <GameResult />;
   return <GamePlay />;
+}
+
+function RoomLoading({ code, label }: { code: string; label: string }) {
+  useDocTitle(`방 ${code}`);
+  return <LoadingScreen label={label} />;
 }

@@ -1,0 +1,72 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  background: var(--color-bg);
+  animation: fade-in var(--duration-in) ease-out;
+}
+/* 홈 제목(HOME_MAIN_01)과 같은 글꼴·굵기, 크기만 작게 */
+.title {
+  font-size: clamp(40px, 8vw, 64px);
+  font-weight: 800;
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
+}
+/* 하이픈 위치 보정은 Home.module.css .dash 와 같은 값 (em 단위라 크기가 달라도 맞는다) */
+.dash {
+  position: relative;
+  top: -0.062em;
+  left: -0.029em;
+}
+/* 얇은 막대가 왼쪽에서 오른쪽으로 흐른다 */
+.track {
+  position: relative;
+  width: 120px;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-border);
+  border-radius: 1px;
+}
+.bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: var(--color-accent);
+  border-radius: 1px;
+  animation: slide 1.1s ease-in-out infinite;
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* 움직임 줄이기: 막대는 가운데에 멈춰 있고 나타날 때도 바로 */
+.screen[data-reduced-motion="true"],
+.screen[data-reduced-motion="true"] .bar {
+  animation: none;
+}
+.screen[data-reduced-motion="true"] .bar {
+  left: 30%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen,
+  .bar {
+    animation: none;
+  }
+  .bar {
+    left: 30%;
+  }
+}
