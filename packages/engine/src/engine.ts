@@ -46,6 +46,7 @@ export function createGame(config: GameConfig): GameState {
     role: roles[i]!,
     alive: true,
     death: null,
+    deathDay: null,
   }));
   return {
     mode,
@@ -58,6 +59,7 @@ export function createGame(config: GameConfig): GameState {
     ready: [],
     night: emptyNight(),
     investigations: [],
+    nightActionHistory: [],
     lastNightResult: null,
     messages: [],
     suspicion: {},
@@ -250,9 +252,21 @@ function resolveNight(state: GameState): GameState {
   const pt = state.night.policeTarget && police ? find(state, state.night.policeTarget) : undefined;
   if (pt) investigations.push({ day: state.day, targetId: pt.id, isMafia: pt.role === 'mafia' });
 
-  const players = state.players.map((p) => (p.id === killed ? { ...p, alive: false, death: 'killed' as const } : p));
+  const nightActionHistory = [...state.nightActionHistory];
+  for (const m of state.players) {
+    const targetId = m.alive && m.role === 'mafia' ? state.night.mafiaPicks[m.id] : undefined;
+    if (targetId) nightActionHistory.push({ day: state.day, actorId: m.id, type: 'attack', targetId });
+  }
+  const doctor = state.players.find((p) => p.alive && p.role === 'doctor');
+  if (doctor && state.night.doctorTarget) {
+    nightActionHistory.push({ day: state.day, actorId: doctor.id, type: 'protect', targetId: state.night.doctorTarget });
+  }
+
+  const players = state.players.map((p) =>
+    p.id === killed ? { ...p, alive: false, death: 'killed' as const, deathDay: state.day } : p,
+  );
   return enterNextPhaseAfterEndCheck(
-    { ...state, rng, players, investigations, night: emptyNight(), lastNightResult: { killed, saved } },
+    { ...state, rng, players, investigations, nightActionHistory, night: emptyNight(), lastNightResult: { killed, saved } },
     'morning',
   );
 }
@@ -318,7 +332,9 @@ function resolveFinalVote(state: GameState): GameState {
 
 /** 낮의 끝: 처형 반영 -> 승리 판정 -> 마지막 날이면 무승부 -> 다음 밤 */
 function endDay(state: GameState, executed: string | null): GameState {
-  const players = state.players.map((p) => (p.id === executed ? { ...p, alive: false, death: 'executed' as const } : p));
+  const players = state.players.map((p) =>
+    p.id === executed ? { ...p, alive: false, death: 'executed' as const, deathDay: state.day } : p,
+  );
   const base: GameState = { ...state, players, suspicion: {} };
   const winner = winCheck(players);
   if (winner) return { ...base, phase: 'ended', result: winner };

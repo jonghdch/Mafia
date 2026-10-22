@@ -47,6 +47,8 @@ export interface PlayerState extends PlayerSeat {
   alive: boolean;
   /** 죽은 이유. 처형된 직업은 베이직에서만 바로 공개한다 */
   death: 'killed' | 'executed' | null;
+  /** 사망·처형된 일차. 생존 중이면 null */
+  deathDay: number | null;
 }
 
 export interface ChatMessage {
@@ -83,6 +85,14 @@ export interface Investigation {
   isMafia: boolean;
 }
 
+/** 마피아·의사가 실제로 확정한 개인 밤 행동 기록 */
+export interface NightActionRecord {
+  day: number;
+  actorId: string;
+  type: 'attack' | 'protect';
+  targetId: string;
+}
+
 export interface NightActions {
   /** mafiaId -> targetId */
   mafiaPicks: Record<string, string>;
@@ -108,6 +118,7 @@ export interface GameState {
   ready: string[];
   night: NightActions;
   investigations: Investigation[];
+  nightActionHistory: NightActionRecord[];
   lastNightResult: NightResult | null;
   messages: ChatMessage[];
   /** 의심 표시 (클래식 토론, 표가 아님): markerId -> targetId. 매일 비운다 */
@@ -175,6 +186,10 @@ export interface PublicPlayer {
   name: string;
   isAI: boolean;
   alive: boolean;
+  /** 공개 사망 일차. 이전 클라이언트 fixture와의 호환을 위해 optional */
+  deathDay?: number | null;
+  /** 공개 사망 원인. 직업 공개 여부와 무관하다 */
+  death?: 'killed' | 'executed' | null;
   /** present once the game has ended, or right after a basic-mode execution */
   role?: Role;
 }
@@ -188,9 +203,13 @@ export interface PlayerView {
     teammates?: string[];
     /** own investigation results (police only) */
     investigations?: Investigation[];
+    /** own resolved mafia/doctor choices only */
+    nightActions?: Array<Omit<NightActionRecord, 'actorId'>>;
   } | null;
   players: PublicPlayer[];
   mode: GameMode;
+  /** 이 판의 공개 직업 구성. 누가 무슨 직업인지는 포함하지 않는다. */
+  roleCounts?: Record<Role, number>;
   phase: Phase;
   day: number;
   messages: ChatMessage[];

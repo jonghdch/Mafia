@@ -8,10 +8,14 @@ function build(state: GameState, viewerId: string | null): PlayerView {
     name: p.name,
     isAI: p.isAI,
     alive: p.alive,
+    deathDay: p.deathDay,
+    death: p.death,
     // 베이직은 처형된 사람의 직업을 바로 공개한다. 밤에 죽은 사람과 클래식 처형자는 끝날 때까지 비공개
     ...(ended || (state.mode === 'basic' && p.death === 'executed') ? { role: p.role } : {}),
   }));
   const suspicion: Record<string, number> = {};
+  const roleCounts = { mafia: 0, doctor: 0, police: 0, citizen: 0 };
+  for (const p of state.players) roleCounts[p.role]++;
   if (state.phase === 'discussion') {
     for (const target of Object.values(state.suspicion)) suspicion[target] = (suspicion[target] ?? 0) + 1;
   }
@@ -24,10 +28,18 @@ function build(state: GameState, viewerId: string | null): PlayerView {
             ? { teammates: state.players.filter((p) => p.role === 'mafia' && p.id !== me.id).map((p) => p.id) }
             : {}),
           ...(me.role === 'police' ? { investigations: state.investigations.map((i) => ({ ...i })) } : {}),
+          ...(() => {
+            if (me.role !== 'mafia' && me.role !== 'doctor') return {};
+            const nightActions = state.nightActionHistory
+              .filter((a) => a.actorId === me.id)
+              .map(({ actorId: _actorId, ...a }) => ({ ...a }));
+            return nightActions.length ? { nightActions } : {};
+          })(),
         }
       : null,
     players,
     mode: state.mode,
+    roleCounts,
     phase: state.phase,
     day: state.day,
     messages: state.messages.map((m) => ({ ...m })),

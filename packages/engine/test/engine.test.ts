@@ -189,7 +189,8 @@ describe('night resolution', () => {
     s = toMorning(s, v);
     expect(s.phase).toBe('morning');
     expect(s.lastNightResult).toEqual({ killed: v, saved: false });
-    expect(s.players.find((p) => p.id === v)!.alive).toBe(false);
+    expect(s.players.find((p) => p.id === v)).toMatchObject({ alive: false, death: 'killed', deathDay: 1 });
+    expect(getPublicView(s).players.find((p) => p.id === v)).toMatchObject({ alive: false, death: 'killed', deathDay: 1 });
   });
   it('mafia can change their pick', () => {
     let s = toNight(mk(8, 2));
@@ -266,6 +267,32 @@ describe('night resolution', () => {
     s = go(s, { type: 'policeInvestigate', actorId: one(s, 'police'), targetId: c });
     s = toMorning(s);
     expect(s.investigations[0]?.isMafia).toBe(false);
+  });
+  it('keeps a police result when that target dies in the same night', () => {
+    let s = toNight(mk(8, 7));
+    const police = one(s, 'police');
+    const target = one(s, 'citizen');
+    s = go(s, { type: 'policeInvestigate', actorId: police, targetId: target });
+    s = toMorning(s, target);
+    expect(getPlayerView(s, police).you?.investigations).toEqual([{ day: 1, targetId: target, isMafia: false }]);
+    expect(getPlayerView(s, police).players.find((p) => p.id === target)).toMatchObject({
+      alive: false,
+      death: 'killed',
+      deathDay: 1,
+    });
+  });
+  it('keeps dated mafia and doctor choices private to each actor', () => {
+    let s = toNight(mk(8, 7));
+    const mafia = one(s, 'mafia');
+    const doctor = one(s, 'doctor');
+    const attackTarget = one(s, 'citizen');
+    s = go(s, { type: 'mafiaTarget', actorId: mafia, targetId: attackTarget });
+    s = go(s, { type: 'doctorProtect', actorId: doctor, targetId: doctor });
+    s = go(s, { type: 'resolveNight' });
+    expect(getPlayerView(s, mafia).you?.nightActions).toEqual([{ day: 1, type: 'attack', targetId: attackTarget }]);
+    expect(getPlayerView(s, doctor).you?.nightActions).toEqual([{ day: 1, type: 'protect', targetId: doctor }]);
+    expect(getPlayerView(s, one(s, 'citizen')).you?.nightActions).toBeUndefined();
+    expect(JSON.stringify(getPublicView(s))).not.toContain('nightActions');
   });
 });
 
