@@ -15,7 +15,7 @@ describe("brand", () => {
     seedProfile();
     renderApp("/create");
     expect(document.title).toBe("방 만들기 · 머피아");
-    // 모드 카드의 "마피아"는 게임 모드라 바꾸지 않는다
-    expect(screen.getByRole("link", { name: "마피아" })).toBeInTheDocument();
+    // 모드 카드는 일반 / 스토리 (사용자 2026-10-22)
+    expect(screen.getByRole("link", { name: "일반" })).toBeInTheDocument();
   });
 });

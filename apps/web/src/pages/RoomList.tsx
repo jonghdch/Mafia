@@ -66,10 +66,10 @@ function useRoomList() {
   return { load, retry };
 }
 
-/** 모드 칸: 마피아 방은 "마피아 · 클래식", 머더 미스터리 방은 "머더 · 이야기 제목" */
+/** 모드 칸: 일반(마피아) 방은 "일반 · 클래식", 스토리(머더 미스터리) 방은 "스토리 · 이야기 제목" (사용자 2026-10-22 "일반·스토리로") */
 function modeCell(r: RoomListing): string {
-  if (r.kind === "mystery" || r.mode === "mystery") return r.story ? `머더 · ${r.story}` : "머더 미스터리";
-  return `마피아 · ${modeLabel(r.mode)}`;
+  if (r.kind === "mystery" || r.mode === "mystery") return r.story ? `스토리 · ${r.story}` : "스토리";
+  return `일반 · ${modeLabel(r.mode)}`;
 }
 
 export function RoomList() {
@@ -127,7 +127,7 @@ export function RoomList() {
           <select id="f-mode" className={`${ui.input} ${styles.select}`} value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value={ALL}>전체</option>
             {MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
-            <option value="mystery">머더 미스터리</option>
+            <option value="mystery">스토리</option>
           </select>
         </div>
         <label className={ui.check}>
@@ -194,7 +194,7 @@ export function RoomList() {
                     )}
                     {r.name}
                   </th>
-                  {/* 테마 칸은 없앴다(테마 잠김). 모드 = "마피아 · 클래식" / "머더 · 이야기 제목" (사용자 2026-10-21) */}
+                  {/* 테마 칸은 없앴다(테마 잠김). 모드 = "일반 · 클래식" / "스토리 · 이야기 제목" (사용자 2026-10-21, 이름 2026-10-22) */}
                   <td>{modeCell(r)}</td>
                   <td className={styles.num}>
                     {r.players} / {r.capacity}

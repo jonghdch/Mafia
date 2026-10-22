@@ -15,12 +15,12 @@ afterEach(() => {
 });
 
 describe("room create: step 1 picks the kind", () => {
-  it("shows two picture cards, 마피아 and 머더 미스터리", async () => {
+  it("shows two picture cards, 일반 and 스토리 (사용자 2026-10-22)", async () => {
     seedProfile();
     renderApp("/create");
     const cards = screen.getByRole("list", { name: "모드 고르기" });
     const links = within(cards).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["마피아", "머더 미스터리"]);
+    expect(links.map((l) => l.textContent)).toEqual(["일반", "스토리"]);
     expect(links[0]).toHaveAttribute("href", "/create/mafia");
     expect(links[1]).toHaveAttribute("href", "/create/mystery");
   });
@@ -29,7 +29,7 @@ describe("room create: step 1 picks the kind", () => {
     const user = userEvent.setup();
     seedProfile();
     renderApp("/create");
-    await user.click(screen.getByRole("link", { name: "마피아" }));
+    await user.click(screen.getByRole("link", { name: "일반" }));
     expect(loc()).toBe("/create/mafia");
     expect(screen.getByRole("group", { name: "마피아 모드" })).toBeInTheDocument();
   });

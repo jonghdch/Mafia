@@ -461,7 +461,7 @@ describe("머피아 (사용자 2026-10-20)", () => {
     await session.adopt(room);
     room.emit("you", { seatId: "h1" });
     renderApp("/r/ABCD", session);
-    expect(await screen.findByText(/머더 미스터리 · 테스트 저택 · 팀전 · 보통 · 머피아/)).toBeInTheDocument();
+    expect(await screen.findByText(/스토리 · 테스트 저택 · 팀전 · 보통 · 머피아/)).toBeInTheDocument();
     expect(screen.getByText(/6명 이상 모여야/)).toBeInTheDocument();
   });
 
