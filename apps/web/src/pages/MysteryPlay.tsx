@@ -154,7 +154,8 @@ const DEAD_NOTE = "쓰러진 사람은 이동·대화·지목을 할 수 없어�
 
 /** 이번 단계에 할 일을 마쳤나 (준비·이동·지목) */
 function doneIds(v: MysteryView): string[] {
-  if (v.phase === "investigate") return v.moved;
+  // 조사 = [조사 마치기]를 누른 사람 (사용자 2026-10-23). 전에는 이동만 해도 ✓
+  if (v.phase === "investigate") return v.ready;
   if (v.phase === "accuse" || v.phase === "revote") return v.voted;
   return v.ready;
 }
@@ -353,6 +354,7 @@ function SearchBox({ v }: { v: MysteryView }) {
   const [text, setText] = useState("");
   const total = SEARCH_TRIES[v.difficulty];
   const done = you.searches.filter((x) => x.round === v.round);
+  const ready = v.viewerId !== null && v.ready.includes(v.viewerId);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const t = text.trim();
@@ -390,7 +392,8 @@ function SearchBox({ v }: { v: MysteryView }) {
       {you.triesLeft === 0 && you.searching === null ? (
         <p className={ui.hint}>이번 라운드 행동을 다 썼어요. 같은 장소 사람과 이야기하며 기다려요.</p>
       ) : (
-        you.triesLeft > 0 && (
+        you.triesLeft > 0 &&
+        !ready && (
           <form className={styles.chatForm} onSubmit={submit}>
             <input
               className={ui.input}
@@ -407,6 +410,21 @@ function SearchBox({ v }: { v: MysteryView }) {
           </form>
         )
       )}
+      {/* 조사 마치기: 이동한 뒤 언제든. 모두 마치면 시간 전에 토론으로 (사용자 2026-10-23 "세번째 행동하면 결과 확인하기도 전에 꺼지는데") */}
+      <div className={styles.finishRow}>
+        {ready ? (
+          <>
+            <span className={ui.hint} role="status">조사를 마쳤어요. 다른 사람을 기다리는 중이에요…</span>
+            <button type="button" className={ui.button} onClick={actions.unready}>
+              취소
+            </button>
+          </>
+        ) : (
+          <button type="button" className={`${ui.button} ${you.triesLeft === 0 ? ui.primary : ""}`} onClick={actions.ready}>
+            조사 마치기
+          </button>
+        )}
+      </div>
     </section>
   );
 }

@@ -316,21 +316,39 @@ describe('mystery game: searching by written actions', () => {
     expect([has('p3'), has(null)]).toEqual([true, true]);
   });
 
-  it('the round ends early once everyone used every try and the culprit side decided; a pending judgement holds it', () => {
+  // 버그: AI 가 금방 행동을 다 써서, 사람의 마지막 판정이 오자마자 라운드가 끝나 결과를 못 봤다 (사용자 2026-10-23 "세번째 행동하면 결과 확인하기도 전에 꺼지는데")
+  it('using every try does NOT end the round; the last result stays on screen', () => {
     let s = toInvestigate(make());
     for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: 'garden' });
     s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
-    const tries = SEARCH_TRIES.normal;
     for (const p of s.players) {
-      for (let i = 0; i < tries; i++) {
+      for (let i = 0; i < SEARCH_TRIES.normal; i++) {
         s = act(s, { type: 'search', playerId: p.id, text: '살핀다' });
-        if (p.id === 'p4' && i === tries - 1) break; // 마지막 하나는 판정 대기
-        s = act(s, { type: 'searchResult', playerId: p.id, clueId: null, narration: '' });
+        s = act(s, { type: 'searchResult', playerId: p.id, clueId: null, narration: '아무것도 없다.' });
       }
     }
     expect(s.phase).toBe('investigate');
+    expect(getMysteryView(s, 'p4').you!.searches.at(-1)!.narration).toBe('아무것도 없다.');
+  });
+
+  it('[조사 마치기]: the round ends early once everyone alive moved and pressed ready, the culprit side decided and no judgement is pending', () => {
+    let s = toInvestigate(make());
+    // 이동 전에는 마칠 수 없다
+    expect(applyMystery(s, { type: 'ready', playerId: 'p1' })).toEqual({ ok: false, error: 'not_moved' });
+    for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: 'garden' });
+    // 행동이 남아 있어도 마칠 수 있다, 취소도 된다
+    s = act(s, { type: 'ready', playerId: 'p1' });
+    s = act(s, { type: 'unready', playerId: 'p1' });
+    expect(s.ready).not.toContain('p1');
+    s = act(s, { type: 'search', playerId: 'p4', text: '살핀다' });
+    for (const p of s.players) s = act(s, { type: 'ready', playerId: p.id });
+    // 범인 쪽이 아직 안 정했고, p4 의 판정이 남아 있다
+    expect(s.phase).toBe('investigate');
+    s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
+    expect(s.phase).toBe('investigate');
     s = act(s, { type: 'searchResult', playerId: 'p4', clueId: null, narration: '' });
     expect(s.phase).toBe('discuss');
+    expect(s.ready).toEqual([]);
   });
 
   it('a judgement arriving after the round ended is refused', () => {

@@ -370,6 +370,29 @@ describe("MM_PLAY_01 investigate", () => {
     expect(results).toHaveTextContent("먼지뿐이다.");
   });
 
+  // 버그 수정: 행동을 다 써도 라운드가 바로 끝나지 않고, 모두 [조사 마치기]를 눌러야 일찍 끝난다 (사용자 2026-10-23)
+  it("[조사 마치기] shows after moving (even with tries left) and sends ready; when finished it can be undone", async () => {
+    const { room, user } = await open(mview({ phase: "investigate", round: 1, moved: ["h1"] }, { move: "study", triesLeft: 2 }));
+    const box = screen.getByRole("region", { name: "조사 행동" });
+    expect(within(box).getByRole("textbox", { name: "무엇을 할까요?" })).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "조사 마치기" }));
+    expect(room.sentOf("ready")).toHaveLength(1);
+    act(() => room.emit("mview", mview({ phase: "investigate", round: 1, moved: ["h1"], ready: ["h1"] }, { move: "study", triesLeft: 2 })));
+    const after = screen.getByRole("region", { name: "조사 행동" });
+    expect(within(after).getByText("조사를 마쳤어요. 다른 사람을 기다리는 중이에요…")).toBeInTheDocument();
+    expect(within(after).queryByRole("textbox", { name: "무엇을 할까요?" })).toBeNull();
+    // 참가자 줄 ✓ = 조사를 마친 사람
+    expect(screen.getByRole("button", { name: /민지 프로필 카드/ })).toHaveTextContent("완료");
+    await user.click(within(after).getByRole("button", { name: "취소" }));
+    expect(room.sentOf("unready")).toHaveLength(1);
+  });
+
+  it("no [조사 마치기] before moving; moving alone is not a ✓", async () => {
+    await open(mview({ phase: "investigate", round: 1, moved: ["ai1"] }));
+    expect(screen.queryByRole("button", { name: "조사 마치기" })).toBeNull();
+    expect(screen.getByRole("button", { name: /안개 프로필 카드/ })).not.toHaveTextContent("완료");
+  });
+
   it("with no tries left the input goes away", async () => {
     await open(mview({ phase: "investigate", round: 1, moved: ["h1"] }, { move: "study", triesLeft: 0 }));
     const box = screen.getByRole("region", { name: "조사 행동" });

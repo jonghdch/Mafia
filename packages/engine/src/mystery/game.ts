@@ -471,9 +471,13 @@ function afterReady(s: MysteryState): MysteryState {
   return timeout(s);
 }
 
-/** 모두 이동하고, 행동을 다 쓰고, 범인 쪽이 정하고, 기다리는 판정이 없으면 시간 전에 끝난다 */
+/**
+ * 살아 있는 모두가 이동하고 [조사 마치기](ready)를 누르고, 범인 쪽이 정하고, 기다리는 판정이 없으면 시간 전에 끝난다.
+ * 전에는 행동을 다 쓰면 끝나서, AI 가 금방 끝낸 판에서는 사람의 마지막 결과가 뜨자마자 토론으로 넘어갔다
+ * (사용자 2026-10-23 "세번째 행동하면 결과 확인하기도 전에 꺼지는데")
+ */
 function afterInvestigateStep(s: MysteryState): MysteryState {
-  const done = alive(s).every((p) => p.id in s.moves && triesLeft(s, p.id) === 0);
+  const done = alive(s).every((p) => p.id in s.moves && s.ready.includes(p.id));
   const allDecided = hiders(s).every((id) => s.hideDecided.includes(id));
   return done && allDecided && Object.keys(s.pending).length === 0 ? resolveInvestigation(s) : s;
 }
@@ -488,6 +492,13 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
   switch (a.type) {
     case 'ready':
     case 'unready': {
+      // 조사 중 준비 = [조사 마치기]. 장소에 간 뒤에만 (사용자 2026-10-23)
+      if (s.phase === 'investigate') {
+        if (!(me.id in s.moves)) return fail('not_moved');
+        const ready = s.ready.filter((id) => id !== me.id);
+        if (a.type === 'ready') ready.push(me.id);
+        return ok(afterInvestigateStep({ ...s, ready }));
+      }
       if (s.phase !== 'reading' && s.phase !== 'opening' && s.phase !== 'discuss') return fail('wrong_phase');
       const ready = s.ready.filter((id) => id !== me.id);
       if (a.type === 'ready') ready.push(me.id);

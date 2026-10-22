@@ -74,8 +74,10 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
           if (you.triesLeft > 0 && you.searching === null) {
             const tried = new Set(you.searches.filter((x) => x.round === v.round).map((x) => x.text));
             const text = pick(SEARCH_LINES.filter((t) => !tried.has(t)), rand);
-            return text ? { type: 'search', text } : null;
+            if (text) return { type: 'search', text };
           }
+          // 행동을 다 쓰고(숨기기·살인도 정한 뒤) 판정도 다 받았으면 [조사 마치기]. 라운드는 사람까지 모두 마쳐야 일찍 끝난다 (사용자 2026-10-23)
+          if (you.searching === null && !ready) return { type: 'ready' };
           return null;
         }
         case 'discuss': {

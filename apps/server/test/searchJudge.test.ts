@@ -6,7 +6,7 @@ import { createSearchJudge, keywordJudge, type SearchJudge } from '../src/ai/sea
 import { MysterySession } from '../src/game/MysterySession.js';
 import { timers } from '../src/config.js';
 import { getScenario } from '../src/mystery/scenarios.js';
-import { sleep } from './helpers.js';
+import { sleep, waitFor } from './helpers.js';
 
 // 새 조사 방식 (사용자 2026-10-23): 행동을 글로 쓰면 판정이 맞는 자리를 뒤졌는지 본다
 
@@ -79,6 +79,39 @@ describe('MysterySession search flow', () => {
     return { s, notes };
   }
 
+  // 버그: AI 가 금방 행동을 다 써서, 사람의 마지막 판정이 오자마자 라운드가 끝났다 (사용자 2026-10-23 "세번째 행동하면 결과 확인하기도 전에 꺼지는데")
+  it('AI seats finish fast, but the round waits for the human to press [조사 마치기]', async () => {
+    const mixed = [{ id: 'a', name: 'a', isAI: false }, ...['b', 'c', 'd'].map((id) => ({ id, name: id, isAI: true }))];
+    const bots = new Map(['b', 'c', 'd'].map((id) => [id, createMysteryBot(() => 0)] as const));
+    const s = new MysterySession(
+      { scenario, players: mixed, seed: 7, match: 'team', difficulty: 'normal' },
+      { publish: () => {}, progress: () => {}, notify: () => {} },
+      { ...timers, lineupMs: 0, secondMs: 60_000, aiActMs: 5, aiSpeakMs: 5, aiSpeakJitterMs: 0 },
+      bots,
+      async () => ({ clueId: null, narration: '아무것도 없다.' }),
+    );
+    s.start();
+    s.act('a', { type: 'ready' });
+    await waitFor(() => s.snapshot.phase === 'opening', 3000, 'opening');
+    s.act('a', { type: 'ready' });
+    await waitFor(() => s.snapshot.phase === 'investigate', 3000, 'investigate');
+    s.act('a', { type: 'move', locationId: 'study' });
+    const me = () => s.view('a').you!;
+    if (me().culprit || me().accomplice) s.act('a', { type: 'hide', clueId: null });
+    while (me().triesLeft > 0) {
+      expect(s.act('a', { type: 'search', text: '책상 서랍을 열어 본다' })).toEqual({ ok: true });
+      await waitFor(() => me().searching === null, 1000, 'judged');
+    }
+    // AI 는 모두 [조사 마치기]를 눌렀고, 사람의 마지막 결과가 그대로 보인다
+    await waitFor(() => ['b', 'c', 'd'].every((id) => s.snapshot.ready.includes(id)), 3000, 'bots ready');
+    await sleep(50);
+    expect(s.snapshot.phase).toBe('investigate');
+    expect(me().searches.at(-1)!.narration).toBe('아무것도 없다.');
+    s.act('a', { type: 'ready' });
+    expect(s.snapshot.phase).toBe('discuss');
+    s.dispose();
+  });
+
   it('the judge sees only my place’s findable clues; a hit lands in my clues with the original text', async () => {
     const seen: Parameters<SearchJudge>[0][] = [];
     const { s } = session(async (i) => {
@@ -129,13 +162,21 @@ describe('mystery stub bot searching', () => {
       you: { culprit: false, accomplice: false, canKill: false, hideDecided: false, hideOptions: [], triesLeft: 3, searching: null, searches: [], ...you },
     }) as unknown as MysteryView;
 
-  it('writes one untried common spot at a time and stops while judging or out of tries', () => {
+  it('writes one untried common spot at a time, waits while judging, and presses [조사 마치기] when out of tries', () => {
     const bot = createMysteryBot(() => 0);
     const first = bot.decide(base({})) as { type: string; text: string };
     expect(first).toEqual({ type: 'search', text: SEARCH_LINES[0] });
     const next = bot.decide(base({ searches: [{ round: 1, locationId: 'study', text: SEARCH_LINES[0]!, narration: '', clue: null }] })) as { text: string };
     expect(next.text).toBe(SEARCH_LINES[1]);
     expect(bot.decide(base({ searching: SEARCH_LINES[0]! }))).toBeNull();
-    expect(bot.decide(base({ triesLeft: 0 }))).toBeNull();
+    expect(bot.decide(base({ triesLeft: 0 }))).toEqual({ type: 'ready' });
+  });
+
+  it('a culprit-side bot decides hide first, then searches, then finishes; nothing once ready', () => {
+    const bot = createMysteryBot(() => 0.9);
+    expect(bot.decide(base({ culprit: true, triesLeft: 0 }))).toEqual({ type: 'hide', clueId: null });
+    expect(bot.decide(base({ culprit: true, hideDecided: true, triesLeft: 0 }))).toEqual({ type: 'ready' });
+    const ready = { ...base({ triesLeft: 0 }), ready: ['b'] } as MysteryView;
+    expect(bot.decide(ready)).toBeNull();
   });
 });
