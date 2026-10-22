@@ -16,6 +16,49 @@
   width: 280px; /* 카드 폭과 같게 고정 */
   flex: none;
 }
+/* 로그인한 계정 + 로그아웃. 카드 폭에 맞춘다 */
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 280px;
+  flex: none;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.accountId {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 게스트: 페르소나 잠김 안내 + 로그인 */
+.locked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.locked p {
+  flex: 1;
+}
+.lockIcon {
+  flex: none;
+  color: var(--color-text-faint);
+}
+@media (max-width: 480px) {
+  .locked {
+    flex-wrap: wrap;
+  }
+  .locked a {
+    width: 100%;
+  }
+}
 .chars {
   display: flex;
   flex-direction: column;
@@ -122,10 +165,13 @@
   transform: translateY(5px) rotate(-3deg);
   transition: transform 220ms ease-out;
 }
-.folders > li:not(.addSlot):hover::before {
+.folders > li:not(.addSlot):hover:not(:has(:disabled))::before {
   transform: translateY(-2px) rotate(-10deg);
 }
-.folder:hover {
+.folder:disabled {
+  cursor: default;
+}
+.folder:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: oklch(1 0 0 / 0.16);
 }
@@ -177,7 +223,7 @@
   .folders > li:not(.addSlot)::before {
     transition: none;
   }
-  .folders > li:not(.addSlot):hover::before {
+  .folders > li:not(.addSlot):hover:not(:has(:disabled))::before {
     transform: rotate(-10deg);
   }
 }

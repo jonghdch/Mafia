@@ -60,7 +60,7 @@ describe("persona record", () => {
   });
 
   it("the card front shows games and wins under the title", () => {
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     window.localStorage.setItem(RECORD_KEY, JSON.stringify({ c1: { played: 3, won: 2 } }));
     renderApp("/persona/c1");
     const front = within(screen.getByRole("region", { name: "요원증 미리보기" })).getByRole("group", {
@@ -70,7 +70,7 @@ describe("persona record", () => {
   });
 
   it("a persona with no games shows 0판 · 0승", () => {
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     expect(screen.getByText("0판 · 0승")).toBeInTheDocument();
   });

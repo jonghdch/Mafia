@@ -1,5 +1,5 @@
-import { Plus } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Lock, Plus } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { IdCard } from "../components/IdCard";
 import { getExp } from "../lib/exp";
@@ -12,12 +12,14 @@ import { DEFAULT_TITLE, LIMITS, hasValidProfile, idNumber } from "../lib/profile
 import styles from "./Profile.module.css";
 
 export function Profile() {
-  const { profile } = useProfile();
+  const { profile, account, signOut } = useProfile();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
   const valid = hasValidProfile(profile);
-  const characters = profile?.characters ?? [];
+  const characters = profile.characters;
+  // 게스트는 페르소나를 만들거나 고칠 수 없다 (사용자 2026-10-23 "로그인 버튼을 넣어 로그인 유도")
+  const guest = profile.guest;
 
   // 예전 /profile?next= 링크로 왔으면 수정 페이지까지 그대로 넘긴다
   const editPath = next ? `/profile/edit?next=${encodeURIComponent(next)}` : "/profile/edit";
@@ -41,10 +43,27 @@ export function Profile() {
               프로필 공유
             </button>
           </div>
+          {account && (
+            <div className={styles.account}>
+              <span className={styles.accountId}>{account.loginId}</span>
+              <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={signOut}>
+                로그아웃
+              </button>
+            </div>
+          )}
         </section>
 
         <section className={styles.chars} aria-labelledby="chars-h">
           <h2 id="chars-h" className={styles.h2}>내 페르소나</h2>
+          {guest && (
+            <div className={styles.locked}>
+              <Lock size={16} aria-hidden="true" className={styles.lockIcon} />
+              <p>게스트는 페르소나를 만들거나 고칠 수 없어요. 로그인하면 쓸 수 있어요.</p>
+              <Link to="/login" className={`${ui.button} ${ui.primary}`}>
+                로그인
+              </Link>
+            </div>
+          )}
           <ul className={styles.folders} aria-labelledby="chars-h">
             {characters.map((c) => (
               <li key={c.id}>
@@ -52,7 +71,8 @@ export function Profile() {
                 <button
                   type="button"
                   className={styles.folder}
-                  aria-label={`${c.name} 편집`}
+                  aria-label={guest ? c.name : `${c.name} 편집`}
+                  disabled={guest}
                   onClick={() => navigate(`/persona/${encodeURIComponent(c.id)}`)}
                 >
                   {/* 탭에 페르소나 번호 (페르소나 페이지 문서 번호와 같은 값) */}
@@ -69,7 +89,7 @@ export function Profile() {
               </li>
             ))}
             {/* 추가 버튼 = 점선 서류철. 상한에 닿으면 숨긴다 */}
-            {characters.length < LIMITS.maxCharacters && (
+            {!guest && characters.length < LIMITS.maxCharacters && (
               <li className={styles.addSlot}>
                 <button
                   type="button"

@@ -1,11 +1,9 @@
-import { ChevronRight, UserRound } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { useDocTitle } from "../components/PageShell";
-import { ProfileSetupDialog } from "../components/ProfileSetupDialog";
 import { useProfile } from "../lib/ProfileContext";
-import { hasValidProfile } from "../lib/profile";
 import styles from "./Home.module.css";
 
 const MENU = [
@@ -15,9 +13,6 @@ const MENU = [
   { to: "/profile", ko: "프로필", en: "PROFILE" },
 ] as const;
 
-/** 프로필이 있어야 갈 수 있는 메뉴 */
-const GUARDED: ReadonlySet<string> = new Set(["/create", "/rooms"]);
-
 export function Home() {
   useDocTitle("머피아");
   const navigate = useNavigate();
@@ -26,24 +21,9 @@ export function Home() {
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const activeRef = useRef(active);
   activeRef.current = active;
-  // 프로필이 없을 때 방 만들기·들어가기를 고르면 이동 대신 팝업을 띄우고, 고른 항목을 기억한다.
-  const [pending, setPending] = useState<number | null>(null);
-  const validRef = useRef(false);
-  validRef.current = hasValidProfile(profile);
-
-  const choose = (i: number) => {
-    if (GUARDED.has(MENU[i]!.to) && !validRef.current) setPending(i);
-    else navigate(MENU[i]!.to);
-  };
-  const chooseRef = useRef(choose);
-  chooseRef.current = choose;
-
-  // 팝업이 닫히면 포커스를 고른 메뉴 항목으로 돌린다.
-  const lastPending = useRef<number | null>(null);
-  useEffect(() => {
-    if (pending === null && lastPending.current !== null) itemRefs.current[lastPending.current]?.focus();
-    lastPending.current = pending;
-  }, [pending]);
+  // 프로필이 없으면 게스트 프로필이 이미 있으므로 방 만들기·들어가기도 바로 간다 (사용자 2026-10-23 "게스트 상태에서 … 바로 넘어가도록")
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -61,14 +41,12 @@ export function Home() {
         // 링크·버튼에 포커스가 있으면 브라우저가 직접 처리한다
         const t = e.target as HTMLElement | null;
         if (t && (t.closest("a") || t.closest("button"))) return;
-        chooseRef.current(activeRef.current);
+        navigateRef.current(MENU[activeRef.current]!.to);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  const valid = hasValidProfile(profile);
 
   return (
     <div className={styles.page}>
@@ -76,19 +54,10 @@ export function Home() {
         <Link
           to="/profile"
           className={styles.profileCard}
-          aria-label={valid ? `프로필: ${profile.nickname}` : "프로필 만들기"}
+          aria-label={`프로필: ${profile.nickname}`}
         >
-          {valid ? (
-            <>
-              <Avatar photo={profile.photo} name={profile.nickname} size={28} />
-              <span className={styles.nick}>{profile.nickname}</span>
-            </>
-          ) : (
-            <>
-              <UserRound size={18} aria-hidden="true" />
-              <span className={styles.nick}>프로필 만들기</span>
-            </>
-          )}
+          <Avatar photo={profile.photo} name={profile.nickname} size={28} />
+          <span className={styles.nick}>{profile.nickname}</span>
         </Link>
       </header>
 
@@ -105,12 +74,6 @@ export function Home() {
                   }}
                   className={styles.item}
                   data-active={i === active}
-                  onClick={(e) => {
-                    if (GUARDED.has(m.to) && !valid) {
-                      e.preventDefault();
-                      setPending(i);
-                    }
-                  }}
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
                 >
@@ -138,16 +101,6 @@ export function Home() {
           <span>© 2026 Jeong Hong Cho</span>
         </div>
       </footer>
-
-      <ProfileSetupDialog
-        open={pending !== null}
-        onClose={() => setPending(null)}
-        onSaved={() => {
-          const to = MENU[pending!]!.to;
-          setPending(null);
-          navigate(to);
-        }}
-      />
     </div>
   );
 }

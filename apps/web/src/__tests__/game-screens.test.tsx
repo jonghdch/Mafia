@@ -48,9 +48,10 @@ async function enter(opts: { state?: Record<string, unknown>; me?: string; view?
 }
 
 describe("/r/:code entry", () => {
-  it("asks for a profile first", async () => {
+  it("a guest goes straight to the entry screen (no profile popup)", async () => {
     renderApp("/r/ABCD");
-    expect(screen.getByRole("dialog", { name: "프로필 만들기" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "마을로 들어가기" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("names the provider in the data notice and needs the checkbox", async () => {

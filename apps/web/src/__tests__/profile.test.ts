@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { PROFILE_KEY, hasValidProfile, idCode, idNumber, loadProfile, personaStats, saveProfile, validateCharacter, validateNickname } from "../lib/profile";
+import { PROFILE_KEY, guestNickname, guestProfile, hasValidProfile, idCode, idNumber, loadProfile, personaStats, saveProfile, validateCharacter, validateNickname } from "../lib/profile";
 
 describe("profile storage", () => {
   it("round-trips a profile", () => {
-    const p = { id: "a", nickname: "민지", photo: null, characters: [{ id: "c", name: "서린", intro: "", personality: "", photo: null }] };
+    const p = { id: "a", nickname: "민지", photo: null, characters: [{ id: "c", name: "서린", intro: "", personality: "", photo: null }], guest: false };
     expect(saveProfile(p)).toBe(true);
     expect(loadProfile()).toEqual(p);
   });
@@ -27,9 +27,28 @@ describe("profile storage", () => {
       throw new Error("denied");
     });
     expect(loadProfile()).toBeNull();
-    expect(saveProfile({ id: "a", nickname: "민지", photo: null, characters: [] })).toBe(false);
+    expect(saveProfile({ id: "a", nickname: "민지", photo: null, characters: [], guest: true })).toBe(false);
     get.mockRestore();
     set.mockRestore();
+  });
+});
+
+describe("guest profile", () => {
+  it("names a guest 게스트 + 6 digits, a valid nickname", () => {
+    for (let i = 0; i < 20; i++) expect(guestNickname()).toMatch(/^게스트\d{6}$/);
+    expect(validateNickname(guestNickname())).toBeNull();
+  });
+
+  it("keeps the old id and personas when replacing a broken profile", () => {
+    const old = { id: "keep", nickname: "x", photo: null, characters: [{ id: "c", name: "서린", intro: "", personality: "", photo: null }], guest: true };
+    const g = guestProfile(old);
+    expect(g).toMatchObject({ id: "keep", guest: true, characters: old.characters });
+    expect(guestProfile(null).id).toBeTruthy();
+  });
+
+  it("treats a stored profile from before login as a guest", () => {
+    window.localStorage.setItem(PROFILE_KEY, JSON.stringify({ id: "a", nickname: "민지", photo: null, characters: [] }));
+    expect(loadProfile()?.guest).toBe(true);
   });
 });
 
@@ -43,7 +62,7 @@ describe("validation", () => {
   });
 
   it("profile with invalid nickname is not valid", () => {
-    expect(hasValidProfile({ id: "a", nickname: "x", photo: null, characters: [] })).toBe(false);
+    expect(hasValidProfile({ id: "a", nickname: "x", photo: null, characters: [], guest: true })).toBe(false);
     expect(hasValidProfile(null)).toBe(false);
   });
 

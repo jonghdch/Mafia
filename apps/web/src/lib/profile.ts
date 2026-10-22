@@ -26,6 +26,8 @@ export interface Profile {
   nickname: string;
   photo: string | null;
   characters: Character[];
+  /** 로그인하지 않은 프로필. 로그인하면 false (사용자 2026-10-23 "게스트000000으로 번호 부여") */
+  guest: boolean;
 }
 
 export function newId(): string {
@@ -110,6 +112,22 @@ export function validateCharacter(c: Pick<Character, "name" | "intro" | "persona
   return errors;
 }
 
+/** 게스트 닉네임: "게스트" + 숫자 6자리 (예: 게스트042917) */
+export function guestNickname(): string {
+  let n: number;
+  try {
+    n = crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
+  } catch {
+    n = Math.floor(Math.random() * 1_000_000);
+  }
+  return `게스트${String(n).padStart(6, "0")}`;
+}
+
+/** 프로필이 없거나 닉네임이 깨졌으면 게스트 프로필을 만든다. 예전 ID·페르소나가 있으면 그대로 둔다 (사건 일지가 ID 에 묶여 있다) */
+export function guestProfile(from: Profile | null): Profile {
+  return { id: from?.id ?? newId(), nickname: guestNickname(), photo: from?.photo ?? null, characters: from?.characters ?? [], guest: true };
+}
+
 export function hasValidProfile(p: Profile | null): p is Profile {
   return p !== null && validateNickname(p.nickname) === null;
 }
@@ -142,7 +160,8 @@ export function loadProfile(): Profile | null {
     const characters = Array.isArray(r.characters)
       ? r.characters.map(parseCharacter).filter((c): c is Character => c !== null)
       : [];
-    return { id: r.id, nickname: r.nickname, photo: photoOf(r.photo), characters };
+    // 로그인 기능 전에 만든 프로필에는 guest 가 없다 → 게스트 (실제 로그인 여부는 ProfileProvider 가 맞춘다)
+    return { id: r.id, nickname: r.nickname, photo: photoOf(r.photo), characters, guest: r.guest !== false };
   } catch {
     return null;
   }

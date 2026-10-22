@@ -6,6 +6,8 @@ import { MafiaRoom, ROOM_NAME } from './rooms/MafiaRoom.js';
 import type { RoomListing } from './protocol.js';
 import { scenarioCards } from './mystery/scenarios.js';
 import { getReplayStore, setReplayStore, type ReplayStore } from './replay/ReplayStore.js';
+import { setAccountStore, type AccountStore } from './auth/AccountStore.js';
+import { registerAuthRoutes } from './auth/routes.js';
 
 async function listings() {
   const rooms = await matchMaker.query({ name: ROOM_NAME });
@@ -18,6 +20,8 @@ const positiveInt = (v: unknown): number | null =>
 const profileParam = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 64 ? v : null);
 
 export function registerRoutes(app: express.Application, store: () => ReplayStore = getReplayStore) {
+  registerAuthRoutes(app);
+
   // 내가 한 게임만. 계정이 없으므로 프로필 ID 가 열쇠다
   app.get('/api/replays', (req, res) => {
     const profile = profileParam(req.query.profile);
@@ -97,8 +101,9 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
 }
 
 /** Build (not start) the game server. `.env` is loaded by index.ts only, so tests never see a key. */
-export function createServer(opts: { replays?: ReplayStore } = {}) {
+export function createServer(opts: { replays?: ReplayStore; accounts?: AccountStore } = {}) {
   if (opts.replays) setReplayStore(opts.replays);
+  if (opts.accounts) setAccountStore(opts.accounts);
   return defineServer({
     rooms: { [ROOM_NAME]: defineRoom(MafiaRoom) },
     transport: new WebSocketTransport({ maxPayload: limits.messageMaxBytes }),

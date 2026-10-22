@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
-import { RequireProfile } from "./components/RequireProfile";
 import { RoomExitGuard } from "./components/RoomExitGuard";
+import { FindAccount } from "./pages/FindAccount";
 import { Home } from "./pages/Home";
+import { Login } from "./pages/Login";
 import { Placeholder } from "./pages/Placeholder";
 import { PersonaEdit } from "./pages/PersonaEdit";
 import { Profile } from "./pages/Profile";
@@ -13,6 +14,8 @@ import { RoomCreateKind } from "./pages/RoomCreateKind";
 import { RoomGate } from "./pages/RoomGate";
 import { ReplayList } from "./pages/ReplayList";
 import { ReplayView } from "./pages/ReplayView";
+import { ResetPassword } from "./pages/ResetPassword";
+import { SignUp } from "./pages/SignUp";
 import { RoomList } from "./pages/RoomList";
 
 // 게임 화면 미리보기: 개발 서버에서만 (배포 빌드에는 들어가지 않는다)
@@ -28,13 +31,18 @@ export function AppRoutes() {
         <Route path="/profile/edit" element={<PersonaEdit mode="profile" />} />
         <Route path="/persona/new" element={<PersonaEdit mode="persona" />} />
         <Route path="/persona/:id" element={<PersonaEdit mode="persona" />} />
-        {/* 방 만들기는 단계로: 모드 카드 → 마피아 설정 / 머더 미스터리 이야기 → 설정 (사용자 2026-10-20) */}
-        <Route path="/create" element={<RequireProfile><RoomCreateKind /></RequireProfile>} />
-        <Route path="/create/mafia" element={<RequireProfile><RoomCreate /></RequireProfile>} />
-        <Route path="/create/mystery" element={<RequireProfile><MysteryStories /></RequireProfile>} />
-        <Route path="/create/mystery/:id" element={<RequireProfile><MysteryCreate /></RequireProfile>} />
-        <Route path="/rooms" element={<RequireProfile><RoomList /></RequireProfile>} />
-        <Route path="/r/:code" element={<RequireProfile><RoomGate /></RequireProfile>} />
+        {/* 로그인은 아이디·비밀번호만. 다른 로그인 수단은 없다 (사용자 2026-10-23) */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<SignUp />} />
+        <Route path="/find" element={<FindAccount />} />
+        <Route path="/reset" element={<ResetPassword />} />
+        {/* 게스트도 바로 들어간다 (사용자 2026-10-23). 방 만들기는 단계로: 모드 카드 → 마피아 설정 / 머더 미스터리 이야기 → 설정 (사용자 2026-10-20) */}
+        <Route path="/create" element={<RoomCreateKind />} />
+        <Route path="/create/mafia" element={<RoomCreate />} />
+        <Route path="/create/mystery" element={<MysteryStories />} />
+        <Route path="/create/mystery/:id" element={<MysteryCreate />} />
+        <Route path="/rooms" element={<RoomList />} />
+        <Route path="/r/:code" element={<RoomGate />} />
         <Route path="/replays" element={<ReplayList />} />
         <Route path="/replays/:id" element={<ReplayView />} />
         {GamePreview && (

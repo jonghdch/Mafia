@@ -27,46 +27,38 @@ beforeEach(() => {
 
 const loc = () => screen.getByTestId("loc").textContent;
 
-describe("profile guard", () => {
-  it("shows the setup dialog over /rooms without a profile; saving closes it", async () => {
-    const user = userEvent.setup();
-    renderApp("/rooms");
+// 프로필이 없으면 게스트 프로필을 만들고 방 만들기·들어가기로 바로 간다 (사용자 2026-10-23)
+describe("guest profile", () => {
+  it("direct /rooms and /create work without a profile; no popup", () => {
+    const first = renderApp("/rooms");
     expect(loc()).toBe("/rooms");
-    const dialog = screen.getByRole("dialog", { name: "프로필 만들기" });
-    const save = within(dialog).getByRole("button", { name: "저장하고 계속" });
-    expect(save).toBeDisabled();
-    await user.type(within(dialog).getByLabelText("닉네임"), "민지");
-    expect(save).toBeEnabled();
-    await user.click(save);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(loc()).toBe("/rooms");
-  });
-
-  it("cancelling the dialog on /create goes home", async () => {
-    const user = userEvent.setup();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    first.unmount();
     renderApp("/create");
     expect(loc()).toBe("/create");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "취소" }));
-    expect(loc()).toBe("/");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("direct /rooms: Esc also goes home", async () => {
-    const user = userEvent.setup();
-    renderApp("/rooms");
-    await user.keyboard("{Escape}");
-    expect(loc()).toBe("/");
+  it("names the guest 게스트 + 6 digits and keeps the same profile on reload", () => {
+    const first = renderApp("/");
+    const card = screen.getByRole("link", { name: /^프로필: 게스트\d{6}$/ });
+    const name = card.getAttribute("aria-label");
+    first.unmount();
+    renderApp("/");
+    expect(screen.getByRole("link", { name: name! })).toBeInTheDocument();
   });
 
-  it("lets a valid profile through", () => {
+  it("replaces an invalid stored nickname with a guest one, keeping the id", () => {
+    seedProfile({ nickname: "x" });
+    renderApp("/profile");
+    expect(screen.getByRole("region", { name: "내 프로필" })).toHaveTextContent(/게스트\d{6}/);
+    expect(JSON.parse(window.localStorage.getItem("mafia.profile.v1")!)).toMatchObject({ id: "test-id", guest: true });
+  });
+
+  it("lets a stored profile through", () => {
     seedProfile();
     renderApp("/create");
     expect(loc()).toBe("/create");
-  });
-
-  it("treats an invalid stored nickname as no profile", () => {
-    seedProfile({ nickname: "x" });
-    renderApp("/rooms");
-    expect(screen.getByRole("dialog", { name: "프로필 만들기" })).toBeInTheDocument();
   });
 });
 
@@ -74,7 +66,8 @@ describe("nickname validation UI", () => {
   it("shows an inline message and keeps save disabled", async () => {
     const user = userEvent.setup();
     renderApp("/profile");
-    await user.click(screen.getByRole("button", { name: "만들기" }));
+    await user.click(screen.getByRole("button", { name: "수정" }));
+    await user.clear(screen.getByLabelText("닉네임"));
     await user.type(screen.getByLabelText("닉네임"), "a");
     expect(screen.getByText("닉네임은 2~10자로 입력해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
@@ -83,8 +76,9 @@ describe("nickname validation UI", () => {
   it("profile card shows the nickname and 수정 updates it", async () => {
     const user = userEvent.setup();
     renderApp("/profile");
-    expect(within(screen.getByRole("region", { name: "내 프로필" })).getByText("게스트")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "만들기" }));
+    expect(within(screen.getByRole("region", { name: "내 프로필" })).getByText(/^게스트\d{6}$/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "수정" }));
+    await user.clear(screen.getByLabelText("닉네임"));
     await user.type(screen.getByLabelText("닉네임"), "민지");
     await user.click(screen.getByRole("button", { name: "저장" }));
     const card = await screen.findByRole("region", { name: "내 프로필" });
@@ -94,7 +88,7 @@ describe("nickname validation UI", () => {
     expect(within(card).getByText(/^\d{2}$/)).toBeInTheDocument();
     expect(card.querySelector("svg[data-barcode]")?.querySelectorAll("rect").length).toBeGreaterThan(20);
     expect(within(card).getByText("신입 주민")).toBeInTheDocument();
-    // 로그인 기능이 생기기 전까지 유저 코드는 대시 (사용자 2026-10-19)
+    // 게스트는 유저 코드가 대시 (사용자 2026-10-19)
     expect(within(card).getByText("-".repeat(14))).toBeInTheDocument();
     expect(within(card).getByRole("meter", { name: "경험치" })).toHaveAttribute("aria-valuenow", "0");
     await user.click(screen.getByRole("button", { name: "수정" }));
@@ -113,7 +107,7 @@ describe("nickname validation UI", () => {
   });
 
   it("a persona folder shows a rectangular ID photo, not a round avatar", () => {
-    seedProfile({ characters: [{ id: "c1", name: "한서린", intro: "", personality: "", photo: null }] });
+    seedProfile({ guest: false, characters: [{ id: "c1", name: "한서린", intro: "", personality: "", photo: null }] });
     renderApp("/profile");
     const folder = screen.getByRole("button", { name: "한서린 편집" });
     expect(folder.querySelector("[data-photo-shape='id']")).not.toBeNull();
@@ -123,6 +117,7 @@ describe("nickname validation UI", () => {
   });
 
   it("the add button is a dashed folder at the end of the persona list", () => {
+    seedProfile({ guest: false });
     renderApp("/profile");
     const list = screen.getByRole("list", { name: "내 페르소나" });
     expect(within(list).getByRole("button", { name: "페르소나 추가" })).toBeInTheDocument();
@@ -147,34 +142,19 @@ describe("home keyboard navigation", () => {
     expect(loc()).toBe("/create");
   });
 
-  it("without a profile, clicking 방 만들기 opens the dialog and does not navigate", async () => {
-    const user = userEvent.setup();
-    renderApp("/");
-    expect(screen.getByRole("link", { name: "프로필 만들기" })).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: /방 만들기/ }));
-    expect(screen.getByRole("dialog", { name: "프로필 만들기" })).toBeInTheDocument();
-    expect(loc()).toBe("/");
-  });
-
-  it("saving in the dialog navigates to the chosen route", async () => {
+  it("as a guest, clicking 방 만들기 goes straight to /create", async () => {
     const user = userEvent.setup();
     renderApp("/");
     await user.click(screen.getByRole("link", { name: /방 만들기/ }));
-    await user.type(screen.getByLabelText("닉네임"), "민지");
-    await user.click(screen.getByRole("button", { name: "저장하고 계속" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(loc()).toBe("/create");
   });
 
-  it("cancelling stays on home and returns focus to the menu item (keyboard)", async () => {
+  it("as a guest, ArrowDown then Enter goes straight to /rooms", async () => {
     const user = userEvent.setup();
     renderApp("/");
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(loc()).toBe("/");
-    await user.click(screen.getByRole("button", { name: "취소" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(loc()).toBe("/");
-    expect(screen.getByRole("link", { name: /방 들어가기/ })).toHaveFocus();
+    expect(loc()).toBe("/rooms");
   });
 
   it("사건 일지 does not need a profile", async () => {

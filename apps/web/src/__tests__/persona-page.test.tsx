@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PROFILE_KEY } from "../lib/profile";
+import { PROFILE_KEY, idCode } from "../lib/profile";
 import { renderApp, seedProfile } from "../test/utils";
 
 afterEach(() => vi.restoreAllMocks());
@@ -15,7 +15,7 @@ const seraph = { id: "c1", name: "한서린", intro: "항구 마을 잡화점 �
 describe("persona page", () => {
   it("a folder opens its persona page with the fields filled in", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/profile");
     await user.click(screen.getByRole("button", { name: "한서린 편집" }));
     expect(loc()).toBe("/persona/c1");
@@ -25,14 +25,14 @@ describe("persona page", () => {
   });
 
   it("photo buttons are 사진 업로드 and 기본 이미지", () => {
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     expect(screen.getByRole("button", { name: "사진 업로드" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "기본 이미지" })).toBeInTheDocument();
   });
 
   it("the photo preview in the picker is a 3:4 ID-photo rectangle", () => {
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     const { container } = renderApp("/persona/c1");
     const preview = container.querySelector("[data-photo-shape='id']") as HTMLElement;
     expect(preview).not.toBeNull();
@@ -41,7 +41,7 @@ describe("persona page", () => {
   });
 
   it("character counts sit on the label row, right of the label", () => {
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     const label = screen.getByText("한 줄 소개", { selector: "label" });
     const count = screen.getByText("12 / 40");
@@ -54,7 +54,7 @@ describe("persona page", () => {
   });
 
   it("저장 and 삭제 sit under the card preview; there is no 취소", () => {
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     expect(within(card()).getByRole("button", { name: "저장" })).toBeInTheDocument();
     expect(within(card()).getByRole("button", { name: "삭제" })).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe("persona page", () => {
 
   it("저장 under the card still submits the form", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     const name = screen.getByLabelText("이름");
     await user.clear(name);
@@ -75,7 +75,7 @@ describe("persona page", () => {
 
   it("canceling the delete confirm keeps the persona", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     await user.click(screen.getByRole("button", { name: "삭제" }));
     const dialog = screen.getByRole("dialog", { name: "페르소나 삭제" });
@@ -86,7 +86,7 @@ describe("persona page", () => {
 
   it("the persona card shows its photo front first, and flips to a back with stats instead of EXP", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     const front = within(card()).getByRole("group", { name: "카드 앞면" });
     expect(within(front).getByText("한서린")).toBeInTheDocument();
@@ -106,21 +106,21 @@ describe("persona page", () => {
     expect(within(card()).getByRole("group", { name: "카드 앞면" })).toBeInTheDocument();
   });
 
-  it("until login exists, persona cards show dashes for the user code but keep the barcode", async () => {
+  it("logged in, persona cards show the user code on both sides and keep the barcode", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     const front = within(card()).getByRole("group", { name: "카드 앞면" });
-    expect(within(front).getByText("-".repeat(14))).toBeInTheDocument();
+    expect(within(front).getByText(idCode("test-id"))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "카드 뒤집기" }));
     const back = within(card()).getByRole("group", { name: "카드 뒷면" });
-    expect(within(back).getByText("-".repeat(14))).toBeInTheDocument();
+    expect(within(back).getByText(idCode("test-id"))).toBeInTheDocument();
     expect(back.querySelector("svg[data-barcode]")).not.toBeNull();
   });
 
   it("the ID card preview follows what you type", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     const name = screen.getByLabelText("이름");
     await user.clear(name);
@@ -130,7 +130,7 @@ describe("persona page", () => {
 
   it("the dashed folder opens a new persona page and 저장 adds it once", async () => {
     const user = userEvent.setup();
-    seedProfile();
+    seedProfile({ guest: false });
     renderApp("/profile");
     await user.click(screen.getByRole("button", { name: "페르소나 추가" }));
     expect(loc()).toBe("/persona/new");
@@ -144,18 +144,19 @@ describe("persona page", () => {
     expect(screen.getAllByText("한서린")).toHaveLength(1);
   });
 
-  it("adding works even before a profile exists", async () => {
-    const user = userEvent.setup();
-    renderApp("/persona/new");
-    await user.type(screen.getByLabelText("이름"), "한서린");
-    await user.click(screen.getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(loc()).toBe("/profile"));
-    expect(stored().characters.map((c: { name: string }) => c.name)).toEqual(["한서린"]);
+  // 게스트는 페르소나를 만들거나 고칠 수 없다 (사용자 2026-10-23)
+  it("a guest opening /persona/new or /persona/:id is sent back to the profile page", () => {
+    seedProfile({ characters: [seraph] });
+    const first = renderApp("/persona/new");
+    expect(loc()).toBe("/profile");
+    first.unmount();
+    renderApp("/persona/c1");
+    expect(loc()).toBe("/profile");
   });
 
   it("삭제 asks first, then removes the persona and keeps the nickname", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     await user.click(screen.getByRole("button", { name: "삭제" }));
     const dialog = screen.getByRole("dialog", { name: "페르소나 삭제" });
@@ -167,7 +168,7 @@ describe("persona page", () => {
 
   it("leaving with unsaved changes asks first", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     await user.type(screen.getByLabelText("이름"), "!");
     await user.click(screen.getByRole("link", { name: "프로필" }));
@@ -180,14 +181,14 @@ describe("persona page", () => {
 
   it("leaving without changes does not ask", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     await user.click(screen.getByRole("link", { name: "프로필" }));
     expect(loc()).toBe("/profile");
   });
 
   it("an unknown persona id shows a message", () => {
-    seedProfile();
+    seedProfile({ guest: false });
     renderApp("/persona/nope");
     expect(screen.getByText("찾을 수 없는 페르소나예요.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "프로필로" })).toBeInTheDocument();
@@ -195,7 +196,7 @@ describe("persona page", () => {
 
   it("a storage failure shows an error and stays", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
       throw new Error("quota");
@@ -209,7 +210,7 @@ describe("persona page", () => {
 describe("profile mode", () => {
   it("[수정] under the card opens the same page with only photo and nickname", async () => {
     const user = userEvent.setup();
-    seedProfile();
+    seedProfile({ guest: false });
     renderApp("/profile");
     await user.click(screen.getByRole("button", { name: "수정" }));
     expect(loc()).toBe("/profile/edit");
@@ -221,7 +222,7 @@ describe("profile mode", () => {
 
   it("saving a new nickname updates the card and keeps personas", async () => {
     const user = userEvent.setup();
-    seedProfile({ characters: [seraph] });
+    seedProfile({ guest: false, characters: [seraph] });
     renderApp("/profile/edit");
     const nick = screen.getByLabelText("닉네임");
     await user.clear(nick);
@@ -233,11 +234,13 @@ describe("profile mode", () => {
     expect(stored().characters).toHaveLength(1);
   });
 
-  it("a guest gets 프로필 만들기 and 저장 is off until the nickname is valid", async () => {
+  it("a guest can still change the nickname; 저장 is off until it is valid", async () => {
     const user = userEvent.setup();
     renderApp("/profile");
-    await user.click(screen.getByRole("button", { name: "만들기" }));
-    expect(screen.getByRole("heading", { name: "프로필 만들기" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "수정" }));
+    expect(screen.getByRole("heading", { name: "프로필 수정" })).toBeInTheDocument();
+    expect((screen.getByLabelText("닉네임") as HTMLInputElement).value).toMatch(/^게스트\d{6}$/);
+    await user.clear(screen.getByLabelText("닉네임"));
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
     await user.type(screen.getByLabelText("닉네임"), "민지");
     expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
@@ -245,7 +248,7 @@ describe("profile mode", () => {
 
   it("an old ?next= link goes there after saving", async () => {
     const user = userEvent.setup();
-    seedProfile();
+    seedProfile({ guest: false });
     renderApp("/profile/edit?next=/rooms");
     await user.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => expect(loc()).toBe("/rooms"));

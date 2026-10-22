@@ -32,6 +32,8 @@ export function PersonaEdit({ mode }: { mode: "persona" | "profile" }) {
   const characters = profile?.characters ?? [];
 
   if (mode === "profile") return <EditForm key="profile" mode="profile" character={null} />;
+  // 게스트는 페르소나를 만들거나 고칠 수 없다 → 프로필로 (사용자 2026-10-23 "페르소나 추가 및 수정은 불가능")
+  if (profile.guest) return <Navigate to="/profile" replace />;
   if (id === undefined) {
     // 새로 만들기: 상한이면 열지 않고 프로필로 돌려보낸다
     if (characters.length >= LIMITS.maxCharacters) return <Navigate to="/profile" replace />;

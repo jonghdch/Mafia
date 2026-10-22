@@ -1,21 +1,81 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { loadProfile, newId, saveProfile, type Character, type Profile } from "./profile";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { checkSession, loadAuth, logOut, saveAuth, type AuthSession } from "./auth";
+import { guestProfile, hasValidProfile, loadProfile, saveProfile, type Character, type Profile } from "./profile";
 
 interface ProfileValue {
-  profile: Profile | null;
-  /** 닉네임·사진·캐릭터를 저장한다. id 는 처음 한 번만 만든다. 저장소 쓰기에 성공하면 true. */
+  /** 늘 있다: 프로필이 없으면 게스트 프로필을 만들어 둔다 (사용자 2026-10-23 "게스트 상태에서 … 바로 넘어가도록") */
+  profile: Profile;
+  /** 닉네임·사진·캐릭터를 저장한다. 저장소 쓰기에 성공하면 true. */
   save: (data: { nickname: string; photo: string | null; characters: Character[] }) => boolean;
+  /** 로그인한 계정. 게스트면 null */
+  account: AuthSession | null;
+  signIn: (session: AuthSession) => void;
+  signOut: () => void;
 }
 
 const Ctx = createContext<ProfileValue | null>(null);
 
+/** 저장된 프로필을 읽고, 없으면 게스트 프로필을 만든다. 게스트 표시는 로그인 세션이 있는지에 맞춘다 */
+function initial(account: AuthSession | null): Profile {
+  const stored = loadProfile();
+  const base = hasValidProfile(stored) ? stored : guestProfile(stored);
+  const next = { ...base, guest: account === null };
+  saveProfile(next);
+  return next;
+}
+
+// 페르소나는 지금처럼 이 브라우저(localStorage)에만 둔다. 계정과 맞추는 동기화는 이번 범위 밖이다
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
+  const [account, setAccount] = useState<AuthSession | null>(() => loadAuth());
+  const [profile, setProfile] = useState<Profile>(() => initial(account));
+
+  const setGuest = useCallback((guest: boolean) => {
+    setProfile((p) => {
+      const next = { ...p, guest };
+      saveProfile(next);
+      return next;
+    });
+  }, []);
+
+  const signIn = useCallback<ProfileValue["signIn"]>(
+    (session) => {
+      saveAuth(session);
+      setAccount(session);
+      setGuest(false);
+    },
+    [setGuest],
+  );
+
+  const signOut = useCallback(() => {
+    const token = account?.token;
+    saveAuth(null);
+    setAccount(null);
+    setGuest(true);
+    // 서버 세션 지우기는 실패해도 화면은 이미 로그아웃 상태
+    if (token) logOut(token).catch(() => {});
+  }, [account, setGuest]);
+
+  // 저장된 세션이 서버에서 끝났으면(만료·비밀번호 재설정) 게스트로 돌린다. 연결이 안 되면 그대로 둔다
+  const token = account?.token;
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    checkSession(token).then((ok) => {
+      if (live && ok === false) {
+        saveAuth(null);
+        setAccount(null);
+        setGuest(true);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [token, setGuest]);
 
   const save = useCallback<ProfileValue["save"]>(
     (data) => {
       const next: Profile = {
-        id: profile?.id ?? newId(),
+        ...profile,
         nickname: data.nickname.trim(),
         photo: data.photo,
         characters: data.characters,
@@ -26,7 +86,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     [profile],
   );
 
-  const value = useMemo(() => ({ profile, save }), [profile, save]);
+  const value = useMemo(() => ({ profile, save, account, signIn, signOut }), [profile, save, account, signIn, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

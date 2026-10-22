@@ -16,31 +16,7 @@ const failStorage = () =>
     throw new Error("quota");
   });
 
-describe("home keys while the setup dialog is open", () => {
-  it("ArrowDown does not steal focus from the dialog input", async () => {
-    const user = userEvent.setup();
-    renderApp("/");
-    await user.click(screen.getByRole("link", { name: /방 만들기/ }));
-    const input = screen.getByLabelText("닉네임");
-    expect(input).toHaveFocus();
-    await user.keyboard("{ArrowDown}");
-    expect(input).toHaveFocus();
-  });
-});
-
 describe("storage failure", () => {
-  it("setup dialog shows an error and stays open", async () => {
-    const user = userEvent.setup();
-    renderApp("/");
-    await user.click(screen.getByRole("link", { name: /방 만들기/ }));
-    await user.type(screen.getByLabelText("닉네임"), "민지");
-    failStorage();
-    await user.click(screen.getByRole("button", { name: "저장하고 계속" }));
-    expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(loc()).toBe("/");
-  });
-
   it("profile page shows an error and does not navigate", async () => {
     const user = userEvent.setup();
     seedProfile();

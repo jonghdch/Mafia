@@ -69,7 +69,7 @@ describe("REPLAY_LIST_01", () => {
     expect(String(fetchMock.mock.calls.at(-1)![0])).toContain("kind=mafia");
   });
 
-  it("empty, error and no-profile states", async () => {
+  it("empty, error and guest states", async () => {
     seedProfile();
     fetchMock.mockImplementation(() => json({ items: [], more: false }));
     const first = renderApp("/replays");
@@ -87,12 +87,14 @@ describe("REPLAY_LIST_01", () => {
     expect(await screen.findByRole("link", { name: /CASE C-0007O/ })).toBeInTheDocument();
     second.unmount();
 
+    // 프로필이 없으면 게스트 프로필이 생기고, 그 ID 로 내 기록을 찾는다 (사용자 2026-10-23)
     window.localStorage.clear();
-    fetchMock.mockClear();
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(() => json({ items: [], more: false }));
     renderApp("/replays");
-    expect(screen.getByText("프로필을 만들면 내가 한 게임이 여기 쌓여요.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "프로필 만들기" })).toHaveAttribute("href", "/profile");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await screen.findByText("아직 기록된 사건이 없어요.")).toBeInTheDocument();
+    const guestId = JSON.parse(window.localStorage.getItem("mafia.profile.v1")!).id as string;
+    expect(String(fetchMock.mock.calls[0]![0])).toContain(`profile=${encodeURIComponent(guestId)}`);
   });
 
   it("shows empty sheets while loading", () => {
