@@ -443,6 +443,14 @@ describe('mystery game: what each person may see', () => {
     for (const c of sampleScenario.clues) expect(pubText).not.toContain(c.text);
   });
 
+  it('the story lineup line (참가자 소개 문구) is public; absent when the story has none (사용자 2026-10-23)', () => {
+    const s = make();
+    expect(getMysteryView(s, null).story.lineup).toBeUndefined();
+    const withLine = { ...s, scenario: { ...s.scenario, lineup: '오늘 밤 모인 사람들' } };
+    expect(getMysteryView(withLine, null).story.lineup).toBe('오늘 밤 모인 사람들');
+    expect(getMysteryView(withLine, 'p1').story.lineup).toBe('오늘 밤 모인 사람들');
+  });
+
   it('only the culprit is told they are the culprit and gets the case details', () => {
     const s = make();
     const c = culpritOf(s);

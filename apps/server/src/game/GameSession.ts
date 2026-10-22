@@ -31,6 +31,9 @@ export type ClientGameAction =
 
 export type Outcome = { ok: true } | { ok: false; code: string };
 
+/** 방 상태(state.phase)에만 쓰는 단계 이름. 엔진 단계가 아니다 */
+export const LINEUP_PHASE = 'lineup';
+
 export interface SessionHooks {
   /** state changed: send every connected human their own view */
   publish(state: GameState): void;
@@ -57,6 +60,8 @@ export class GameSession {
   private aiTimers = new Set<NodeJS.Timeout>();
   private mafiaChatUsed = new Set<string>();
   private disposed = false;
+  /** 참가자 소개 중이면 직업 확인이 끝난 뒤의 상태를 들고 기다린다 (엔진은 아직 넘기지 않는다) */
+  private lineup: { action: Action; next: GameState } | null = null;
   /** `seq` counts every mafia line ever sent, so a death can be placed between lines even after trimming. */
   private mafiaChat: { seq: number; line: PrivateChatLine }[] = [];
   private mafiaSeq = 0;
@@ -112,6 +117,11 @@ export class GameSession {
 
   get ended(): boolean {
     return this.state.phase === 'ended';
+  }
+
+  /** 참가자 소개 단계인가 (직업 확인과 첫 밤 사이) */
+  get inLineup(): boolean {
+    return this.lineup !== null;
   }
 
   dispose(): void {
@@ -244,13 +254,38 @@ export class GameSession {
   }
 
   private apply(action: Action): Outcome {
-    if (this.disposed) return { ok: false, code: 'wrong_phase' };
+    if (this.disposed || this.lineup) return { ok: false, code: 'wrong_phase' };
     const r = applyAction(this.state, action);
     if (!r.ok) return { ok: false, code: r.error };
+    // 모두 준비했거나 시간이 다 돼 직업 확인이 끝나면, 첫 밤 전에 참가자 소개를 둔다 (사용자 2026-10-23)
+    if (this.state.phase === 'role_reveal' && r.state.phase !== 'role_reveal' && this.timers.lineupMs > 0) {
+      this.holdLineup(action, r.state);
+      return { ok: true };
+    }
     this.record(this.state, action, r.state);
     this.state = r.state;
     this.afterChange();
     return { ok: true };
+  }
+
+  /** 참가자 소개: lineupMs 동안 게임 시간·행동을 멈췄다가, 들고 있던 다음 상태로 넘어간다 */
+  private holdLineup(action: Action, next: GameState): void {
+    this.lineup = { action, next };
+    clearTimeout(this.phaseTimer);
+    for (const t of this.aiTimers) clearTimeout(t);
+    this.aiTimers.clear();
+    const ms = this.timers.lineupMs;
+    const now = Date.now();
+    this.phaseTimer = setTimeout(() => {
+      const l = this.lineup;
+      this.lineup = null;
+      if (!l || this.disposed) return;
+      this.record(this.state, l.action, l.next);
+      this.state = l.next;
+      this.afterChange();
+    }, ms);
+    this.hooks.progress({ phase: LINEUP_PHASE, day: this.state.day, deadline: now + ms, serverNow: now, result: '' });
+    this.hooks.publish(this.state);
   }
 
   private afterChange(): void {

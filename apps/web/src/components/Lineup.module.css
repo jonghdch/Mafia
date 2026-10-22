@@ -1,0 +1,107 @@
+/* 참가자 소개: 화면 전체에 카드를 한 줄에 5장 (사용자 2026-10-23 "5개씩 1줄로").
+   카드(요원증)는 크기 고정 부품이라 통째로 줄인다(zoom, 결과 화면과 같은 방식). 좁은 화면은 들어가는 만큼만 놓고 다음 줄로 */
+.page {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+/* 남은 시간은 머리줄 한가운데 (사용자 2026-10-23 "시간은 헤더에 한 가운데에") */
+.header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.title {
+  justify-self: start;
+  font-size: 17px;
+  font-weight: 650;
+}
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  color: var(--color-text-muted);
+}
+.headRight {
+  justify-self: end;
+}
+/* 머리줄 아래 남은 높이를 다 쓰고 카드 줄을 세로 가운데에 (사용자 2026-10-23 "프로필 카드들 세로 중앙정렬해").
+   카드가 넘치는 좁은 화면은 margin-block: auto 라 위에서부터 스크롤 (위가 잘리지 않게) */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+/* 줄마다 --cols 장까지(최대 5, 고르게 나눈 값). 줄은 가운데, 마지막 줄도 가운데.
+   화면이 좁으면 그만큼 덜 놓고 다음 줄로 (가로 스크롤 없음) */
+/* 문구 + 카드를 한 덩어리로 남은 높이 가운데에 */
+.block {
+  margin: auto 0;
+  width: 100%;
+}
+/* 카드 위 한 줄: 조용하지만 읽히게 */
+.line {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) 0;
+  text-align: center;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-muted);
+  word-break: keep-all;
+}
+.grid {
+  --zoom: 0.66;
+  --cell: calc(280px * var(--zoom));
+  --gap: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  width: 100%;
+  max-width: calc(var(--cols, 5) * var(--cell) + (var(--cols, 5) - 1) * var(--gap) + 2 * var(--space-4));
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+}
+.cell {
+  position: relative;
+  width: var(--cell);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  animation: deal var(--duration-in) ease-out backwards;
+}
+/* 한 장씩 차례로 놓인다 */
+.cell:nth-child(2) { animation-delay: 40ms; }
+.cell:nth-child(3) { animation-delay: 80ms; }
+.cell:nth-child(4) { animation-delay: 120ms; }
+.cell:nth-child(5) { animation-delay: 160ms; }
+.cell:nth-child(6) { animation-delay: 200ms; }
+.cell:nth-child(7) { animation-delay: 240ms; }
+.cell:nth-child(8) { animation-delay: 280ms; }
+.card {
+  zoom: var(--zoom);
+}
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 639px) {
+  .grid {
+    --zoom: 0.54;
+    --gap: var(--space-3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell {
+    animation: none;
+  }
+}

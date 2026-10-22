@@ -36,6 +36,16 @@ describe('validateScenario', () => {
     expect(errs).toContain('culprits.cook: 범인 후보(side=candidate) 배역이 아니에요');
   });
 
+  it('lineup line is optional but 1~80 chars when present (사용자 2026-10-23)', () => {
+    const s = clone();
+    s.lineup = '오늘 밤 모인 사람들';
+    expect(validateScenario(s)).toEqual([]);
+    s.lineup = '가'.repeat(81);
+    expect(validateScenario(s)).toContain('lineup: 1~80자');
+    s.lineup = ' ';
+    expect(validateScenario(s)).toContain('lineup: 1~80자');
+  });
+
   it('each culprit case needs a weapon (범행 도구, 사용자 2026-10-23)', () => {
     const s = clone();
     s.culprits[0]!.weapon = '  ';

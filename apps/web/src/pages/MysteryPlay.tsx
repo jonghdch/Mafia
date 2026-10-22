@@ -6,6 +6,7 @@ import { CaseFile } from "../components/CaseFile";
 import { Dialog } from "../components/Dialog";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
+import { Lineup } from "../components/Lineup";
 import { MansionMap } from "../components/MansionMap";
 import { MysteryRules } from "../components/MysteryRules";
 import { PlayerCardDialog, type CardTarget } from "../components/PlayerCardDialog";
@@ -50,6 +51,8 @@ export function MysteryPlay() {
   const named = withPersonaNames(raw, state.seats);
   const v = named;
   const spectator = state.spectator || !v.you;
+  // 대본 읽기가 끝나면 오프닝 전에 참가자 소개 (사용자 2026-10-23). 서버는 그동안 대본 읽기 단계에 머문다
+  if (state.phase === "lineup") return <Lineup />;
   if (v.phase === "reading") return <MysteryRole v={v} spectator={spectator} />;
   return (
     <div className={styles.page}>

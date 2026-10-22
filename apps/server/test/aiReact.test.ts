@@ -51,7 +51,7 @@ async function make(
   const bots = new Map<string, Bot>(['a1', 'a2'].map((id) => [id, talker(id, calls, answer?.(id), pace?.(id))]));
   const t = {
     ...defaults,
-    roleRevealMs: 1e9, morningMs: 1e9, voteMs: 1e9, lastWordsMs: 1e9, finalVoteMs: 1e9,
+    roleRevealMs: 1e9, lineupMs: 0, morningMs: 1e9, voteMs: 1e9, lastWordsMs: 1e9, finalVoteMs: 1e9,
     secondMs: 1_000, // 밤 60초 · 자유발언 114초 — 충분히 길다
     aiActMs: 10, aiSpeakMs: 10, aiSpeakJitterMs: 0, aiReactMs: 100, aiReactJitterMs: 0, aiLineGapMs: 1_100, // 공개 발언 1초 간격 제한보다 길게
   };

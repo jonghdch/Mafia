@@ -13,6 +13,15 @@ export const STATUS_LABEL: Record<RoomStatus, string> = {
 /** 지금 만들 수 있는 모드. 스토리는 방 만들기 화면에서 잠긴 자리로만 있다. */
 export const MODES = ["basic", "classic"] as const satisfies readonly GameMode[];
 export const MODE_LABEL: Record<GameMode, string> = { classic: "클래식", basic: "베이직" };
+/**
+ * 참가자 소개(GAME_LINEUP_01) 카드 위 한 줄. 마피아는 모드마다, 머더 미스터리는 스토리 파일의 \`lineup\`, 없으면 기본 문구
+ * (사용자 2026-10-23 "기본 문구가 있고 마피아 모드 각각에서 나오는 모드랑 머더 미스터리 스토리 각각에서 나오는 문구 다 다르게"). 문구는 초안
+ */
+export const LINEUP_DEFAULT = "이번 판 참가자예요. 얼굴을 잘 기억해 두세요.";
+export const LINEUP_LINE: Partial<Record<GameMode, string>> = {
+  basic: "이 중 누군가는 마피아예요. 밤이 오기 전에 얼굴을 잘 기억해 두세요.",
+  classic: "평범한 얼굴 뒤에 마피아가 숨어 있어요. 오늘 밤, 누구를 믿을 수 있을까요?",
+};
 /** 방 목록·대기실에 보이는 모드 이름 (머더 미스터리 포함) */
 export const modeLabel = (mode: string) => (mode === "mystery" ? "머더 미스터리" : (MODE_LABEL[mode as GameMode] ?? mode));
 /** 서버가 아는 테마 id 와 화면에 보이는 이름. */

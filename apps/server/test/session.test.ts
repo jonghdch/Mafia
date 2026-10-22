@@ -19,7 +19,7 @@ function make(over: Partial<typeof defaults> = {}, mode: 'classic' | 'basic' = '
   const t = {
     ...defaults,
     // 방 설정의 1초 = 1ms: 밤 60ms · 자유발언 114ms · 토론 76ms. 고정 단계는 직접 풀어 줄 때까지 안 끝난다
-    roleRevealMs: 1e9, morningMs: 1e9, voteMs: 1e9, lastWordsMs: 1e9, finalVoteMs: 1e9, secondMs: 1,
+    roleRevealMs: 1e9, lineupMs: 0, morningMs: 1e9, voteMs: 1e9, lastWordsMs: 1e9, finalVoteMs: 1e9, secondMs: 1,
     ...over,
   };
   const delivered: { channel: string; to: string[]; line: PrivateChatLine }[] = [];
@@ -109,7 +109,7 @@ describe('mafia history on reconnect', () => {
 /** 한 단계씩 진행하며 (deadline - serverNow) 를 기록하는 세션: 실제 길이를 검증한다 */
 function timed(mode: 'classic' | 'basic', times?: RoomTimes, over: Partial<typeof defaults> = {}) {
   const spans: Record<string, number> = {};
-  const t = { ...defaults, roleRevealMs: 1e9, ...over };
+  const t = { ...defaults, roleRevealMs: 1e9, lineupMs: 0, ...over };
   const s = new GameSession(
     { mode, seed: 7, players: IDS.map((id) => ({ id, name: id, isAI: false })) },
     {

@@ -94,6 +94,8 @@ export interface Scenario {
   summary: string;
   /** 오프닝에서 모두에게 공개하는 사건 개요 */
   intro: string;
+  /** 참가자 소개 화면 카드 위 한 줄 (선택, 80자 이내). 없으면 기본 문구 (사용자 2026-10-23 "머더 미스터리 스토리 각각에서 나오는 문구 다 다르게") */
+  lineup?: string;
   players: { min: number; max: number };
   /** 조사↔토론 라운드 수. 3 (사용자 2026-10-20 "2라운드로 진행하면 안될 것 같아") */
   rounds: number;
@@ -104,6 +106,8 @@ export interface Scenario {
 }
 
 const MIN_CULPRIT_CLUES = 2;
+/** 참가자 소개 문구 최대 길이 */
+export const LINEUP_MAX = 80;
 /** 한 판 30~40분에 맞춘 라운드 수 (사용자 2026-10-20) */
 export const ROUNDS = 3;
 
@@ -115,6 +119,7 @@ export function validateScenario(s: Scenario): string[] {
   const clueIds = new Set(s.clues.map((c) => c.id));
 
   if (!s.id || !s.title) errs.push('id·title: 비어 있어요');
+  if (s.lineup !== undefined && (!s.lineup.trim() || s.lineup.length > LINEUP_MAX)) errs.push(`lineup: 1~${LINEUP_MAX}자`);
   if (s.rounds !== ROUNDS) errs.push(`rounds: ${ROUNDS}`);
   dupes(s.roles.map((r) => r.id)).forEach((d) => errs.push(`roles: 겹치는 id ${d}`));
   dupes(s.map.locations.map((l) => l.id)).forEach((d) => errs.push(`map.locations: 겹치는 id ${d}`));

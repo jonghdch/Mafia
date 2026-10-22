@@ -598,7 +598,7 @@ export interface MysteryClueView {
 export interface MysteryView {
   /** 관전자·공개 보기는 null */
   viewerId: string | null;
-  story: { id: string; title: string; intro: string; rounds: number; map: { image?: string; locations: MapLocation[] } };
+  story: { id: string; title: string; intro: string; rounds: number; map: { image?: string; locations: MapLocation[] }; lineup?: string };
   match: MysteryMatch;
   difficulty: MysteryDifficulty;
   /** 머피아 켜짐 */
@@ -746,6 +746,7 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
       title: s.scenario.title,
       intro: s.scenario.intro,
       rounds: s.scenario.rounds,
+      ...(s.scenario.lineup ? { lineup: s.scenario.lineup } : {}),
       map: { ...(s.scenario.map.image ? { image: s.scenario.map.image } : {}), locations: s.scenario.map.locations.map((l) => ({ ...l })) },
     },
     match: s.match,

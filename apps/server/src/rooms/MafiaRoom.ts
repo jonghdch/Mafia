@@ -666,7 +666,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const seat = this.seatOf(client);
     if (!seat || !this.session) return { ok: false, code: 'not_in_game' };
     if (!(this.session instanceof MysterySession)) return { ok: false, code: 'wrong_mode' }; // 마피아 페르소나는 나만 본다
-    if (this.session.snapshot.phase !== 'reading') return { ok: false, code: 'wrong_phase' };
+    if (this.session.snapshot.phase !== 'reading' || this.session.inLineup) return { ok: false, code: 'wrong_phase' };
     const persona = parsePersona(msg);
     if (persona === undefined) return { ok: false, code: 'invalid_payload' };
     seat.personaName = persona?.name ?? '';

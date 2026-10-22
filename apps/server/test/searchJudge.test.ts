@@ -68,7 +68,7 @@ describe('MysterySession search flow', () => {
     const s = new MysterySession(
       { scenario, players, seed: 7, match: 'team', difficulty: 'normal' },
       { publish: () => {}, progress: () => {}, notify: (id, code) => notes.push([id, code]) },
-      { ...timers, secondMs: 60_000 },
+      { ...timers, lineupMs: 0, secondMs: 60_000 },
       new Map(),
       judge,
     );

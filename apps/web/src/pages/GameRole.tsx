@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
+import { Lineup } from "../components/Lineup";
 import { PageShell } from "../components/PageShell";
 import { SpectatorLeave } from "../components/SpectatorLeave";
 import ui from "../components/ui.module.css";
@@ -15,6 +16,8 @@ import styles from "./GameRole.module.css";
 /** GAME_ROLE_01 직업 확인·페르소나 선택. 고른 페르소나는 이 브라우저에만 남고 서버로 가지 않는다. */
 export function GameRole() {
   const { state } = useRoom();
+  // 모두 준비했거나 시간이 다 되면 첫 밤 전에 참가자 소개 (사용자 2026-10-23). 서버는 그동안 직업 확인 단계에 머문다
+  if (state.phase === "lineup") return <Lineup />;
   return state.spectator ? <SpectatorRole /> : <PlayerRole />;
 }
 

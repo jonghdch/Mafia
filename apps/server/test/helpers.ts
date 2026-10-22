@@ -9,6 +9,8 @@ import { createStubBot } from '../src/ai/stubBot.js';
 
 export const FAST = {
   roleRevealMs: 3_000,
+  // 참가자 소개(직업 확인·대본 읽기 뒤)는 짧게. 소개 자체를 보는 테스트는 따로 늘린다
+  lineupMs: 20,
   morningMs: 30,
   voteMs: 300,
   lastWordsMs: 150,

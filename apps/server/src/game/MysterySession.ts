@@ -13,7 +13,7 @@ import type { MysteryBot, MysteryBotAction } from '../ai/mysteryBot.js';
 import { keywordJudge, type SearchJudge } from '../ai/searchJudge.js';
 import type { timers as TimerConfig } from '../config.js';
 import { limits } from '../config.js';
-import type { Outcome } from './GameSession.js';
+import { LINEUP_PHASE, type Outcome } from './GameSession.js';
 
 /** 클라이언트가 보낼 수 있는 것 = 봇과 같다 (자리 id 는 서버가 붙인다) */
 export type ClientMysteryAction = MysteryBotAction | { type: 'unready' };
@@ -38,6 +38,8 @@ export class MysterySession {
   private botTimers = new Set<NodeJS.Timeout>();
   private lastSpeakAt = new Map<string, number>();
   private disposed = false;
+  /** 참가자 소개 중이면 대본 읽기가 끝난 뒤의 상태를 들고 기다린다 (엔진은 아직 넘기지 않는다) */
+  private lineup: MysteryState | null = null;
 
   constructor(
     config: MysteryConfig,
@@ -60,6 +62,11 @@ export class MysterySession {
 
   get ended(): boolean {
     return this.state.phase === 'ended';
+  }
+
+  /** 참가자 소개 단계인가 (대본 읽기와 오프닝 사이) */
+  get inLineup(): boolean {
+    return this.lineup !== null;
   }
 
   view(seatId: string): MysteryView {
@@ -87,9 +94,14 @@ export class MysterySession {
   }
 
   private apply(action: MysteryAction): Outcome {
-    if (this.disposed) return { ok: false, code: 'wrong_phase' };
+    if (this.disposed || this.lineup) return { ok: false, code: 'wrong_phase' };
     const r = applyMystery(this.state, action);
     if (!r.ok) return { ok: false, code: r.error };
+    // 모두 준비했거나 시간이 다 돼 대본 읽기가 끝나면, 오프닝 전에 참가자 소개를 둔다 (사용자 2026-10-23)
+    if (this.state.phase === 'reading' && r.state.phase !== 'reading' && this.timers.lineupMs > 0) {
+      this.holdLineup(r.state);
+      return { ok: true };
+    }
     this.state = r.state;
     this.afterChange();
     return { ok: true };
@@ -132,6 +144,25 @@ export class MysterySession {
       }, this.timers.aiActMs);
       this.botTimers.add(t);
     }
+  }
+
+  /** 참가자 소개: lineupMs 동안 시간·행동·봇을 멈췄다가, 들고 있던 다음 상태로 넘어간다 */
+  private holdLineup(next: MysteryState): void {
+    this.lineup = next;
+    clearTimeout(this.phaseTimer);
+    for (const t of this.botTimers) clearTimeout(t);
+    this.botTimers.clear();
+    const ms = this.timers.lineupMs;
+    const now = Date.now();
+    this.phaseTimer = setTimeout(() => {
+      const held = this.lineup;
+      this.lineup = null;
+      if (!held || this.disposed) return;
+      this.state = held;
+      this.afterChange();
+    }, ms);
+    this.hooks.progress({ phase: LINEUP_PHASE, day: this.state.round, deadline: now + ms, serverNow: now, result: '' });
+    this.hooks.publish();
   }
 
   private afterChange(): void {

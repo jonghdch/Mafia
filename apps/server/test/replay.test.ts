@@ -165,7 +165,7 @@ describe('GameSession log', () => {
     vi.useFakeTimers();
     try {
       const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
-      const t = { ...defaults, roleRevealMs: 1e9, morningMs: 1e9, voteMs: 1e9, lastWordsMs: 1e9, finalVoteMs: 1e9, secondMs: 2 };
+      const t = { ...defaults, roleRevealMs: 1e9, lineupMs: 0, morningMs: 1e9, voteMs: 1e9, lastWordsMs: 1e9, finalVoteMs: 1e9, secondMs: 2 };
       const s = new GameSession(
         { mode: 'classic', seed: 7, players: ids.map((id) => ({ id, name: id, isAI: false })) },
         { publish: () => {}, progress: () => {}, deliverChat: () => {} },
@@ -291,7 +291,7 @@ describe('replay HTTP', () => {
 describe('GameSession log (new day flow)', () => {
   const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
   function drive(mode: 'classic' | 'basic') {
-    const t = { ...defaults, roleRevealMs: 1e9, morningMs: 5, voteMs: 1e9, lastWordsMs: 100, finalVoteMs: 1e9, secondMs: 1 };
+    const t = { ...defaults, roleRevealMs: 1e9, lineupMs: 0, morningMs: 5, voteMs: 1e9, lastWordsMs: 100, finalVoteMs: 1e9, secondMs: 1 };
     const s = new GameSession(
       { mode, seed: 7, players: ids.map((id) => ({ id, name: id, isAI: false })) },
       { publish: () => {}, progress: () => {}, deliverChat: () => {} },
