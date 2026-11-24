@@ -68,14 +68,14 @@ async function drive(c: TestClient, { host = false } = {}) {
 describe('setRoom on a mystery room', () => {
   it('capacity stays inside the story range and times cannot be set', async () => {
     const { room, host } = await makeRoom();
-    host.send('setRoom', { capacity: 7 });
+    host.send('setRoom', { capacity: 6 });
     await waitFor(() => host.errors().includes('invalid_payload'));
     host.send('setRoom', { nightSec: 60 });
     await waitFor(() => host.errors().filter((c) => c === 'invalid_payload').length === 2);
     host.send('setRoom', { mode: 'classic' });
     await waitFor(() => host.errors().filter((c) => c === 'invalid_payload').length === 3);
-    host.send('setRoom', { capacity: 6, name: '큰 저택' });
-    await waitFor(() => room.state.capacity === 6);
+    host.send('setRoom', { capacity: 5, name: '큰 저택' });
+    await waitFor(() => room.state.capacity === 5);
     expect(room.state.name).toBe('큰 저택');
   });
 });
@@ -89,7 +89,7 @@ describe('scenario files', () => {
       title: '저택 살인사건',
       theme: { id: 'mansion', label: '저택' },
       summary: expect.any(String),
-      players: { min: 4, max: 6 },
+      players: { min: 4, max: 5 },
       test: true,
     });
   });
