@@ -29,8 +29,11 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "char", label: "캐릭터 정보" },
 ];
 
+/** 조사 장면 위에 펼칠 때 위에서 이만큼 (피그마 609:6481 "조사 · 파일철 펼침" 파일철 y 180) */
+const SCENE_TOP = 180;
+
 /** 화면 크기에 맞춘 배율·배치. 테스트 환경(jsdom)은 창 크기가 1024×768 이라 펼친 모양이 된다 */
-function useFit(open: boolean) {
+function useFit(open: boolean, scene: boolean) {
   const read = () => {
     const w = typeof window === "undefined" ? 1440 : window.innerWidth;
     const h = typeof window === "undefined" ? 900 : window.innerHeight;
@@ -38,7 +41,10 @@ function useFit(open: boolean) {
     const s = stack ? Math.min(1, (w - 32) / HALF_W) : Math.min(1, (w - 32) / BOOK_W, (h - 32) / BOOK_H);
     // 가운데 정렬 창 안에서 왼쪽 여백을 두 배로 주면 판이 오른쪽으로 그만큼 옮겨진다 (스크롤 상자 안이라 transform 은 쓰지 않는다)
     const right = !stack && w >= RIGHT_FROM ? Math.max(0, w / 2 - 24 - (BOOK_W * s) / 2) : 0;
-    return { stack, s: Math.max(0.3, s), right };
+    // 장면 위: 가운데 정렬 창에서 위 여백을 두 배로 주면 판이 그만큼 내려간다. 아래 16px 은 남긴다
+    const top = Math.min(SCENE_TOP, h - BOOK_H * s - 16);
+    const down = scene && !stack ? Math.max(0, top - (h - BOOK_H * s) / 2) : 0;
+    return { stack, s: Math.max(0.3, s), right, down };
   };
   const [fit, setFit] = useState(read);
   useEffect(() => {
@@ -47,7 +53,7 @@ function useFit(open: boolean) {
     on();
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
-  }, [open]);
+  }, [open, scene]);
   return fit;
 }
 
@@ -315,11 +321,17 @@ function CharSheet({ v }: { v: FileView }) {
  * 파일철 바탕·탭·접합부는 피그마에서 내보낸 그림을 쓴다 (public/mystery/folder-*). 장 넘기기는 없다 — 글이 길면 종이 안에서 스크롤.
  * 지도·캐릭터 카드를 누르면 크게 띄운다. 그 창 밖을 누르면 확대만 닫히고, 한 번 더 누르면 사건 파일이 닫힌다.
  */
-export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onClose: () => void }) {
+export function CaseFile({ v, open, onClose, scene = false }: {
+  v: FileView;
+  open: boolean;
+  onClose: () => void;
+  /** 조사 장면 위: 바탕을 어둡게 하지 않고 오른쪽 위(y 180)에 펼친다 (피그마 609:6481, 사용자 2026-11-25 "이 프레임들도 이어서 맞춰야지") */
+  scene?: boolean;
+}) {
   const [tab, setTab] = useState<Tab>("story");
   const [zoom, setZoom] = useState<Zoom>(null);
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ story: null, log: null, char: null });
-  const fit = useFit(open);
+  const fit = useFit(open, scene);
   if (!v.you) return null;
   const last = v.you.move ?? v.you.seen.at(-1)?.locationId ?? null;
   const pick = (t: Tab) => {
@@ -337,8 +349,8 @@ export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onC
   const w = (fit.stack ? HALF_W : BOOK_W) * fit.s;
   const h = (fit.stack ? STACK_H : BOOK_H) * fit.s;
   return (
-    <Dialog bare open={open} onClose={onClose} title="사건 파일">
-      <div className={styles.fit} style={{ width: w, height: h, marginLeft: fit.right * 2 }}>
+    <Dialog bare clear={scene} open={open} onClose={onClose} title="사건 파일">
+      <div className={styles.fit} style={{ width: w, height: h, marginLeft: fit.right * 2, marginTop: fit.down * 2 }}>
         <div className={styles.book} data-layout={fit.stack ? "stack" : "spread"} style={{ transform: `scale(${fit.s})` }}>
           <div className={styles.leftHalf}>
             <img className={styles.leftBoard} src="/mystery/folder-left.webp" alt="" aria-hidden="true" />

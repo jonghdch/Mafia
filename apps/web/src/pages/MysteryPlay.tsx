@@ -92,6 +92,7 @@ export function MysteryPlay() {
           onRules={() => setSheet("rules")}
           onCase={() => setSheet("case")}
           onCard={setCardOf}
+          caseOpen={sheet === "case"}
         />
       )}
       {discuss && <Discuss v={named} spectator={spectator} onRules={() => setSheet("rules")} onCase={() => setSheet("case")} onCard={setCardOf} />}
@@ -155,10 +156,11 @@ export function MysteryPlay() {
         <MysteryRules />
         <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
-      <CaseFile v={named} open={sheet === "case"} onClose={() => setSheet(null)} />
+      <CaseFile v={named} open={sheet === "case"} onClose={() => setSheet(null)} scene={investigate} />
       <FoundClues v={v} />
       {/* 모은 자료는 늘 봉투에 (사용자 2026-11-24). 화면 오른쪽 아래, 참가자에게만 */}
-      <Envelope v={v} />
+      {/* 조사 중 사건 파일을 펼치면 오른쪽 아래 봉투·파일철은 치운다 (피그마 609:6481) */}
+      {!(investigate && sheet === "case") && <Envelope v={v} />}
       {/* 머더 미스터리는 페르소나를 고르지 않으므로 roomCode 를 넘기지 않는다: 내 카드는 늘 프로필 카드 (사용자 2026-11-17) */}
       <PlayerCardDialog target={cardOf} onClose={() => setCardOf(null)} />
       {/* 오른쪽 칸(내 단서·공개된 단서)을 없애 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}

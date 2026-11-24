@@ -130,4 +130,13 @@ describe("MM_PLAY_01 investigate · Figma state frames", () => {
     const fly = Array.from(document.body.children).find((el) => /fly/.test(el.className));
     expect(fly).toBeTruthy();
   });
+
+  // 파일철 펼침 = 609:6481: 장면을 어둡게 하지 않고 펼치며, 오른쪽 아래 닫힌 파일철은 치운다
+  it("the case file opens over the scene without darkening it and the closed folder goes away", async () => {
+    const { user } = await open(mview());
+    await user.click(screen.getByRole("button", { name: "사건 파일 열기" }));
+    const dialog = screen.getByRole("dialog", { name: "사건 파일" });
+    expect(dialog.parentElement).toHaveAttribute("data-clear");
+    expect(screen.queryByRole("button", { name: "사건 파일 열기" })).toBeNull();
+  });
 });

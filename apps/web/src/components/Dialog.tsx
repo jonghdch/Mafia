@@ -15,6 +15,8 @@ interface Props {
   narrow?: boolean;
   /** 틀 있는 창도 바깥을 누르면 닫는다. 입력이 없는 확인 창용 (bare 는 늘 닫힌다) */
   dismissible?: boolean;
+  /** 바탕을 어둡게 하지 않는다 (장면 위에 그대로 펼치는 사건 파일, 피그마 609:6481) */
+  clear?: boolean;
 }
 
 const FOCUSABLE =
@@ -24,7 +26,7 @@ function focusables(root: HTMLElement | null): HTMLElement[] {
   return root ? Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
 }
 
-export function Dialog({ open, onClose, title, children, bare = false, wide = false, narrow = false, dismissible = false }: Props) {
+export function Dialog({ open, onClose, title, children, bare = false, wide = false, narrow = false, dismissible = false, clear = false }: Props) {
   const [mounted, setMounted] = useState(open);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -117,6 +119,7 @@ export function Dialog({ open, onClose, title, children, bare = false, wide = fa
     <div
       className={styles.overlay}
       data-state={open ? "open" : "closing"}
+      data-clear={clear || undefined}
       onKeyDown={onKeyDown}
       onClickCapture={blockWhileClosing}
       onSubmitCapture={blockWhileClosing}

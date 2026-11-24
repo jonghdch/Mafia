@@ -21,7 +21,7 @@ import { Level, MyFolder, SceneHud, useSpeaking } from "./SceneHud";
  * 가운데 아래 조사 활동(마지막 행동과 결과·입력), 오른쪽 장소 채팅(같은 장소 사람에게만), 아래 [다른 장소로] [토론하기],
  * 위 가운데 음성 막대 옆 카메라 바. 조사 중에는 장소를 자유롭게 옮기고(2026-11-19) 행동 횟수 제한 없음
  */
-export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCase, onCard }: {
+export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCase, onCard, caseOpen = false }: {
   v: Named;
   spectator: boolean;
   /** [다른 장소로]로 지도를 다시 연 상태 (화면이 갖는다) */
@@ -30,6 +30,8 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
   onRules(): void;
   onCase(): void;
   onCard(t: CardTarget): void;
+  /** 사건 파일이 펼쳐져 있으면 닫힌 파일철을 치운다 (피그마 609:6481) */
+  caseOpen?: boolean;
 }) {
   const { actions } = useRoom();
   const you = v.you;
@@ -116,7 +118,7 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
             </div>
           </section>
         )}
-        <MyFolder v={v} onCase={onCase} />
+        {!caseOpen && <MyFolder v={v} onCase={onCase} />}
       </div>
     );
   }
@@ -163,7 +165,7 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
       {!camera && <PlaceChat v={v} placeId={here!.id} placeName={here!.name} canSend={!spectator} />}
       <HerePeople v={v} people={people} onCard={onCard} />
       {you && <SearchBox v={v} onLeave={() => setBrowsing(true)} />}
-      <MyFolder v={v} onCase={onCase} />
+      {!caseOpen && <MyFolder v={v} onCase={onCase} />}
     </div>
   );
 }
