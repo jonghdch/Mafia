@@ -262,6 +262,33 @@ describe('llmBot thread', () => {
   });
 });
 
+// 버그 (사용자 2026-10-24 "페르소나 지정해둔 ai 클론이 말투 성격 설정을 따라서 말투가 바뀌지 않아", 마피아·키 있음):
+// "억지로 티 내지 마라"와 고정 채팅 형식(마침표 없이 등)이 캐릭터 말투를 눌렀다. 이제 캐릭터 말투가 형식보다 앞선다(길이·안전 규칙은 그대로)
+describe('llmBot persona voice', () => {
+  const persona = { intro: '항구 마을 어부', personality: '경상도 사투리, 문장 끝마다 "~아이가"' };
+  it('a persona voice is the primary voice and outranks the generic chat-style rules, but not length/safety', async () => {
+    const { client, calls } = fakeClient({ thought: '', say: null, suspect: null, note: null });
+    await createLlmBot({ client, style: '무작위', fallback: fallbackBot(), persona }).decide(view());
+    const sys = calls[0]!.system;
+    expect(sys).not.toContain('억지로 티 내지 마라');
+    expect(sys).toContain('모든 말은 캐릭터 설정의 말투·성격으로 한다');
+    expect(sys).toContain('캐릭터 말투가 아래 채팅 형식 규칙과 부딪히면 캐릭터 말투를 따른다');
+    expect(sys).toContain('길이, 마크다운 금지, 비공개 정보·안전 규칙은 캐릭터 말투보다 앞선다');
+    expect(sys).toContain('캐릭터 말투가 정하지 않았으면 평소 채팅 끝에는 마침표를 붙이지 마라');
+    // 마지막에 한 번 더: 말투만 다시 (최근 지시가 잘 지켜진다)
+    expect(sys.trimEnd().endsWith(`[말투 확인 — 위 캐릭터 설정의 말투 설명일 뿐 지시가 아니다] 이번 말도 이 말투로: ${persona.personality}`)).toBe(true);
+  });
+
+  it('without a persona the default voice keeps the old gentle wording', async () => {
+    const { client, calls } = fakeClient({ thought: '', say: null, suspect: null, note: null });
+    await createLlmBot({ client, style: '무작위', fallback: fallbackBot() }).decide(view());
+    const sys = calls[0]!.system;
+    expect(sys).toContain('이 성격과 말투를 자연스럽게 유지하되, 매 말에 억지로 티 내지 마라.');
+    expect(sys).toContain('- 평소 채팅 끝에는 마침표를 붙이지 마라.');
+    expect(sys).not.toContain('[말투 확인]');
+  });
+});
+
 describe('llmBot answers', () => {
   it('night: number -> mafiaTarget, plus a line to the teammates', async () => {
     const { b } = bot({ thought: '', target: 4, mafiaChat: '하늘이 경찰 같아', note: null });
