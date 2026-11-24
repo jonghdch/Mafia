@@ -1,0 +1,15 @@
+/* 대화 칸 위 음성 한 줄: 버튼 + 상태 (MM_PLAY_01 대화 방식) */
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.bar p {
+  margin: 0;
+}

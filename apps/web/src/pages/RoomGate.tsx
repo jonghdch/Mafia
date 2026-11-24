@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { LoadingScreen } from "../components/LoadingScreen";
+import { VoiceLink } from "../components/VoiceLink";
 import { useDocTitle } from "../components/PageShell";
 import { loadToken, reconnect } from "../lib/net";
 import { useRoom } from "../lib/RoomContext";
@@ -68,7 +69,8 @@ export function RoomScreen() {
   const { state } = useRoom();
   if (state.phase === "") return <RoomLobby />;
   // 머더 미스터리는 한 화면이 단계를 바꿔 그린다 (MM_PLAY_01)
-  if (state.kind === "mystery") return <MysteryPlay />;
+  // 대화 방식(음성·음성 채팅)의 연결은 단계가 바뀌어도 이어지게 게임 화면 바깥에서 쥔다 (사용자 2026-11-24)
+  if (state.kind === "mystery") return <VoiceLink><MysteryPlay /></VoiceLink>;
   const view = state.view;
   if (!view) return <RoomLoading code={state.code ?? ""} label="게임 정보를 받는 중이에요" />;
   if (view.phase === "role_reveal") return <GameRole />;
