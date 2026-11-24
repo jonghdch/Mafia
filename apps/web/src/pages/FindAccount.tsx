@@ -29,17 +29,18 @@ export function FindAccount() {
         value={tab}
         onChange={(v) => setParams(v === "password" ? { tab: "password" } : {}, { replace: true })}
       />
-      {tab === "id" ? <FindId key="id" /> : <ResetRequest key="password" />}
+      {tab === "id" ? <FindId key="id" onFindPassword={() => setParams({ tab: "password" }, { replace: true })} /> : <ResetRequest key="password" />}
     </AuthLayout>
   );
 }
 
-function FindId() {
+function FindId({ onFindPassword }: { onFindPassword: () => void }) {
   const [email, setEmail] = useState("");
   const [ids, setIds] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const emailError = validateEmail(email);
+  const found = !!ids && ids.length > 0;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -91,10 +92,17 @@ function FindId() {
       <p className={ui.error} role="alert">
         {error ?? ""}
       </p>
-      <button type="submit" className={`${ui.button} ${ui.primary} ${styles.submit}`} disabled={busy || !!emailError}>
-        아이디 찾기
-      </button>
-      {ids && ids.length > 0 && (
+      {/* 아이디를 찾았으면 다음 할 일은 비밀번호 재설정 (v2.68, 사용자 2026-11-12) */}
+      {found ? (
+        <button type="button" className={`${ui.button} ${ui.primary} ${styles.submit}`} onClick={onFindPassword}>
+          비밀번호 찾기
+        </button>
+      ) : (
+        <button type="submit" className={`${ui.button} ${ui.primary} ${styles.submit}`} disabled={busy || !!emailError}>
+          아이디 찾기
+        </button>
+      )}
+      {found && (
         <Link to="/login" className={`${ui.button} ${styles.submit}`}>
           로그인하러 가기
         </Link>

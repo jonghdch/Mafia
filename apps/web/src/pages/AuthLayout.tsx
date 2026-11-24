@@ -5,7 +5,10 @@ import { useDocTitle } from "../components/PageShell";
 import ui from "../components/ui.module.css";
 import styles from "./Auth.module.css";
 
-/** 로그인·회원가입·찾기·재설정 공용 틀: 카드 하나를 화면 가로·세로 가운데에 둔다 (사용자 2026-10-23 "가로 세로 중앙정렬") */
+/**
+ * 로그인·회원가입·찾기·재설정 공용 틀: 입력 묶음을 화면 가로·세로 가운데에 둔다 (사용자 2026-10-23 "가로 세로 중앙정렬").
+ * 카드 바탕·테두리는 없앴다 (v2.64~v2.69, 사용자 2026-11-12 "카드 없애줄래?")
+ */
 export function AuthLayout({ title, back, children }: { title: string; back: { to: string; label: string }; children: ReactNode }) {
   useDocTitle(title);
   return (

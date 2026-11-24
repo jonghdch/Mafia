@@ -72,6 +72,19 @@ export function SignUp() {
             aria-describedby="su-id-msg"
           />
         </AuthField>
+        <AuthField id="su-email" label="이메일" error={shown(email, errors.email)}>
+          <input
+            id="su-email"
+            type="email"
+            className={ui.input}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            maxLength={AUTH_LIMITS.emailMax}
+            aria-invalid={shown(email, errors.email) ? true : undefined}
+            aria-describedby={shown(email, errors.email) ? "su-email-msg" : undefined}
+          />
+        </AuthField>
         <AuthField id="su-pw" label="비밀번호" error={shown(password, errors.password)} hint="8~64자">
           <input
             id="su-pw"
@@ -96,19 +109,6 @@ export function SignUp() {
             maxLength={AUTH_LIMITS.passwordMax}
             aria-invalid={shown(confirm, errors.confirm) ? true : undefined}
             aria-describedby={shown(confirm, errors.confirm) ? "su-pw2-msg" : undefined}
-          />
-        </AuthField>
-        <AuthField id="su-email" label="이메일" error={shown(email, errors.email)} hint="아이디를 찾을 때 써요.">
-          <input
-            id="su-email"
-            type="email"
-            className={ui.input}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            maxLength={AUTH_LIMITS.emailMax}
-            aria-invalid={shown(email, errors.email) ? true : undefined}
-            aria-describedby="su-email-msg"
           />
         </AuthField>
         <div className={styles.terms} role="group" aria-label="약관 동의">

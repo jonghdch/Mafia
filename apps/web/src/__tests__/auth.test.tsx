@@ -142,6 +142,13 @@ describe("SIGNUP_01", () => {
     if (v.email) await user.type(screen.getByLabelText("이메일"), v.email);
   };
 
+  it("fields go 아이디 → 이메일 → 비밀번호 → 비밀번호 확인, and email has no hint (v2.66)", () => {
+    renderApp("/signup");
+    const order = Array.from(document.querySelectorAll("form label[for]")).map((l) => l.textContent);
+    expect(order).toEqual(["아이디", "이메일", "비밀번호", "비밀번호 확인"]);
+    expect(screen.queryByText("아이디를 찾을 때 써요.")).not.toBeInTheDocument();
+  });
+
   it("checks each field: ID rule, password length, mismatch, email", async () => {
     const user = userEvent.setup();
     renderApp("/signup");
@@ -204,6 +211,20 @@ describe("FIND_01", () => {
     await user.type(screen.getByLabelText("가입한 이메일"), "none@example.com");
     await user.click(screen.getByRole("button", { name: "아이디 찾기" }));
     expect(await screen.findByText("그 이메일로 가입한 아이디가 없어요.")).toBeInTheDocument();
+  });
+
+  it("after IDs are found the main button becomes 비밀번호 찾기 and opens the reset tab (v2.68)", async () => {
+    const user = userEvent.setup();
+    routes({ "/api/auth/find-id": () => reply(200, { loginIds: ["mi*****1"] }) });
+    renderApp("/find");
+    await user.type(screen.getByLabelText("가입한 이메일"), "minji@example.com");
+    await user.click(screen.getByRole("button", { name: "아이디 찾기" }));
+    await screen.findByText("mi*****1");
+    expect(screen.queryByRole("button", { name: "아이디 찾기" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "로그인하러 가기" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "비밀번호 찾기" }));
+    expect(loc()).toBe("/find?tab=password");
+    expect(screen.getByRole("radio", { name: "비밀번호 재설정" })).toBeChecked();
   });
 
   it("비밀번호 재설정 always shows the same sent message", async () => {
