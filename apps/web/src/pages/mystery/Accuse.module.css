@@ -1,0 +1,305 @@
+/* 범인 지목서 (피그마 458:4653 · 693:20 · 693:407). 종이 720 폭, 1440×900 에서 세로 가운데가 485 (화면 가운데보다 35px 아래).
+   토론 장면(Discuss.tsx) 안에 absolute 로 놓인다 */
+/* 막은 사람 카드·탁자만 덮고 머리·사회자·채팅·[기록]은 그대로 밝게 (피그마 레이어 순서) */
+.scrim {
+  inset: 0;
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.6);
+}
+.paper {
+  left: calc(50% - 360px);
+  top: calc(50% + 35px);
+  z-index: 6;
+  width: 720px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 150px);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 34px 48px 36px 56px;
+  background: #f6f1e4 url("/mystery/paper-sheet.webp") center / cover;
+  filter: drop-shadow(0 2px 1.5px rgba(26, 15, 8, 0.18)) drop-shadow(0 1px 0.75px rgba(26, 15, 8, 0.45));
+  color: #1c170f;
+}
+/* 위 클립 (피그마 paperclip 996,138 · 19.6×53, 그림자 칸까지 29.9×61.6) */
+.clip {
+  position: absolute;
+  right: 58.03px;
+  top: -20.24px;
+  width: 29.87px;
+  height: 61.55px;
+}
+.bar {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 2px 8px;
+  background: #1a1414;
+  font-family: "Cinzel", serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: normal;
+  letter-spacing: 0.88px;
+  color: #f5ede3;
+  white-space: nowrap;
+}
+.no {
+  letter-spacing: 0;
+  color: #e0453b;
+}
+.titleBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.title {
+  margin: 0;
+  font-family: "Noto Serif KR", serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: normal;
+}
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: normal;
+  color: #6b6157;
+}
+
+/* 용의자: 캐릭터 카드 100×158.6, 사이 36 */
+.suspects {
+  display: flex;
+  gap: 36px;
+  margin: 0;
+  padding: 8px 0 4px 8px;
+  border: 0;
+  min-width: 0;
+}
+.suspect {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+}
+.suspects:disabled .suspect {
+  cursor: default;
+}
+.suspect:focus-within .card {
+  outline: 2px solid var(--color-accent, #b63132);
+  outline-offset: 3px;
+}
+.card {
+  position: relative;
+  width: 100px;
+  height: 158.571px;
+  overflow: hidden;
+  border-radius: 6.429px;
+  background: #333;
+  box-shadow: 0 0.357px 0.714px rgba(0, 0, 0, 0.4);
+}
+.card > * {
+  position: absolute;
+}
+.cShade {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 35.714px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+.card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 112.14px;
+  width: 100%;
+  height: 46.429px;
+  background: linear-gradient(to top, rgba(46, 46, 46, 0.72), rgba(46, 46, 46, 0));
+}
+.cLanyard {
+  left: 40px;
+  top: 6.43px;
+  width: 20px;
+  height: 3.571px;
+  border-radius: 1.786px;
+  background: #0b0808;
+}
+.cInitial {
+  left: 0;
+  right: 0;
+  top: 46.43px;
+  text-align: center;
+  font-size: 42.857px;
+  font-weight: 700;
+  line-height: 1;
+  color: #717171;
+}
+.cCaption {
+  left: 0;
+  top: 128.57px;
+  width: 100%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+.cName {
+  font-size: 7.143px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.43px;
+  color: #f5f5f5;
+}
+.cRole {
+  font-size: 4.643px;
+  line-height: 1.6;
+  color: #cecece;
+}
+.cTexture {
+  inset: 0;
+  background: url("../../assets/card-texture.jpg") center / cover;
+  mix-blend-mode: multiply;
+}
+.suspectName {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: normal;
+  color: #1c170f;
+  white-space: nowrap;
+}
+.suspect[data-on] .suspectName {
+  color: #b5332b;
+}
+/* 고른 사람: 붉은 손그림 동그라미 130×180 (4°) + "지목" 도장 (-12°) */
+.circle {
+  position: absolute;
+  left: -21.44px;
+  top: -6.68px;
+  width: 130px;
+  height: 180px;
+  transform: rotate(4deg);
+  pointer-events: none;
+}
+.stamp {
+  position: absolute;
+  left: 64.5px;
+  top: 112.5px;
+  padding: 2px 8px;
+  border: 2px solid rgba(181, 51, 43, 0.85);
+  border-radius: 3px;
+  opacity: 0.9;
+  transform: rotate(-12deg);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: normal;
+  color: #b5332b;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+}
+.h3 {
+  margin: 0;
+  font-family: "Noto Serif KR", serif;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: normal;
+  white-space: nowrap;
+}
+.rule {
+  flex: 1;
+  height: 1px;
+  background: rgba(59, 43, 28, 0.3);
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.label {
+  flex: none;
+  width: 40px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: normal;
+}
+/* 밑줄 친 손글씨 칸 */
+.line {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(59, 43, 28, 0.45);
+}
+.line:focus-within {
+  border-bottom-color: #26407a;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: "Nanum Pen Script", var(--font-handwriting, cursive);
+  font-size: 24px;
+  line-height: 30px;
+  color: #26407a;
+}
+.input::placeholder {
+  color: rgba(38, 64, 122, 0.4);
+}
+.input:focus {
+  outline: none;
+}
+.count {
+  flex: none;
+  font-size: 10px;
+  line-height: normal;
+  color: #6b6157;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+}
+.status {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: normal;
+  color: #6b6157;
+}
+.btn {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+}
+/* [고치기]: 낸 뒤 (피그마 693:407 어두운 단추) */
+.edit {
+  background: #1a1414;
+  color: #f5ede3;
+  border-color: #1a1414;
+}

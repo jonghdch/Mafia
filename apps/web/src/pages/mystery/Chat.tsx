@@ -1,10 +1,7 @@
 import type { MysteryView } from "@mafia/engine";
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import type { RefObject } from "react";
 import ui from "../../components/ui.module.css";
-import { VoiceControls } from "../../components/VoiceControls";
-import { useVoice, useVoiceChatSnapshot } from "../../components/VoiceLink";
 import type { Narration } from "../../lib/roomSession";
-import { useRoom } from "../../lib/RoomContext";
 import styles from "../MysteryPlay.module.css";
 import { nameOf, placeOf } from "./mysteryHelpers";
 
@@ -48,49 +45,5 @@ export function Feed({ items, listRef }: { items: FeedItem[]; listRef?: RefObjec
         ),
       )}
     </ul>
-  );
-}
-
-export function Chat({ v, canSend, note }: { v: MysteryView; canSend: boolean; note?: string }) {
-  const { state, actions } = useRoom();
-  const [text, setText] = useState("");
-  const listRef = useRef<HTMLUListElement>(null);
-  // 대화 방식 ② 음성 채팅: 말하는 중인 문장이 입력 칸에 보이고, 보낼 줄은 1초 간격으로 줄을 선다 (사용자 2026-11-24)
-  const { chat } = useVoice();
-  const speech = useVoiceChatSnapshot(chat);
-  const items = feedItems(v, state.narration);
-  useEffect(() => {
-    const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [items.length]);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const t = text.trim();
-    if (!t) return;
-    if (chat) chat.send(t);
-    else actions.speak(t);
-    setText("");
-  };
-  return (
-    <section className={styles.chat} aria-label="대화">
-      <Feed items={items} listRef={listRef} />
-      {note && <p className={ui.hint}>{note}</p>}
-      {canSend && <VoiceControls v={v} />}
-      {canSend && (
-        <form className={styles.chatForm} onSubmit={submit}>
-          <input
-            className={ui.input}
-            aria-label="메시지"
-            value={speech.interim || text}
-            readOnly={!!speech.interim}
-            maxLength={CHAT_MAX}
-            autoComplete="off"
-            placeholder={speech.status === "listening" ? "말하거나 입력하세요" : "메시지를 입력하세요"}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button type="submit" className={ui.button} disabled={!text.trim()}>보내기</button>
-        </form>
-      )}
-    </section>
   );
 }

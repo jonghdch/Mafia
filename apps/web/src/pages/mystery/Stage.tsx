@@ -2,11 +2,8 @@ import type { MysteryView } from "@mafia/engine";
 import ui from "../../components/ui.module.css";
 import { useRoom } from "../../lib/RoomContext";
 import styles from "../MysteryPlay.module.css";
-import { Accuse } from "./Accuse";
-import { Chat } from "./Chat";
-import { Table } from "./Table";
 
-/** 장면이 아닌 단계(대본 읽기·지목)의 본문. 오프닝·조사·토론은 Opening.tsx·Investigate.tsx·Discuss.tsx 장면이 그린다 */
+/** 장면이 아닌 단계(대본 읽기)의 본문. 오프닝·조사·토론·지목은 Opening.tsx·Investigate.tsx·Discuss.tsx 장면이 그린다 */
 export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) {
   switch (v.phase) {
     case "reading":
@@ -28,14 +25,8 @@ export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) 
       // 토론은 Discuss.tsx 장면이 그린다
       return null;
     case "accuse":
-      return (
-        <>
-          {!spectator && <Accuse v={v} />}
-          {/* 지목 중에도 탁자를 보며 고르고, 봉투에서 더 낼 수 있다 (엔진은 지목 때도 공개를 받는다) */}
-          <Table v={v} canMove={!spectator} />
-          <Chat v={v} canSend={!spectator} />
-        </>
-      );
+      // 지목은 Discuss.tsx 탁자 장면 위 지목서(Accuse.tsx)가 그린다
+      return null;
     default:
       return null;
   }

@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="130" height="180" viewBox="0 0 130 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="stroke0_0_38" fill="white">
+<path d="M130 90C130 139.706 100.899 180 65 180C29.1015 180 0 139.706 0 90C0 40.2944 29.1015 0 65 0C100.899 0 130 40.2944 130 90Z"/>
+</mask>
+<ellipse id="red pen circle (&#234;&#179;&#160;&#235;&#166;&#132;)" cx="65" cy="90" rx="65" ry="90" stroke-width="5" stroke="#B5332B" stroke-opacity="0.9" mask="url(#stroke0_0_38)"/>
+</svg>

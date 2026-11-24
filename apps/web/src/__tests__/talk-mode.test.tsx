@@ -84,8 +84,8 @@ function mview(over: Partial<MysteryView> = {}): MysteryView {
   return {
     viewerId: "h1",
     story: { id: "test-mansion", title: "저택 살인사건", intro: "", rounds: 2, map: { image: "test-mansion", locations: [{ id: "study", name: "서재", x: 1, y: 1 }] } },
-    // 대화 칸의 음성 단추·상태 줄(VoiceControls)이 있는 지목 화면에서 본다. 토론은 피그마 장면이라 머리 가운데 막대로 바뀌었다 (2026-11-25)
-    phase: "accuse",
+    // 토론 장면: 음성 단추·상태는 장면 머리 가운데 막대에 있다 (피그마 voice-bar, 2026-11-25)
+    phase: "discuss",
     round: 1,
     players: [
       { id: "h1", name: "민지", isAI: false, role: { id: "niece", name: "조카", profile: "" } },
@@ -126,7 +126,7 @@ describe("MM_PLAY_01 ② 음성 채팅", () => {
     voiceDeps.recognition = () => new FakeRecognition();
     const { room, user } = await game("voiceChat");
     await user.click(await screen.findByRole("button", { name: "음성 입력 켜기" }));
-    expect(screen.getByText("듣는 중… 말을 마치면 채팅에 올라가요.")).toBeInTheDocument();
+    expect(screen.getByText("듣는 중")).toBeInTheDocument();
     const rec = FakeRecognition.last();
     expect(rec.lang).toBe("ko-KR");
     const input = screen.getByRole("textbox", { name: "메시지" });
@@ -155,15 +155,16 @@ describe("MM_PLAY_01 ② 음성 채팅", () => {
     act(() => FakeRecognition.last().end("network"));
     await waitFor(() => expect(FakeRecognition.all).toHaveLength(2));
     act(() => FakeRecognition.last().end("network"));
-    expect(await screen.findByText("음성 인식을 쓸 수 없어요.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "음성 입력 켜기" })).toBeInTheDocument();
+    // 머리 막대는 꺼짐으로 돌아간다 (오류 문장 칸은 피그마 막대에 없다)
+    expect(await screen.findByRole("button", { name: "음성 입력 켜기" })).toBeInTheDocument();
+    expect(screen.getByText("음성 입력 꺼짐")).toBeInTheDocument();
   });
 
   it("a browser without speech recognition (Firefox) types only, with a note", async () => {
     voiceDeps.supported = () => false;
     const { room, user } = await game("voiceChat");
-    expect(await screen.findByText(/이 브라우저는 음성 인식을 지원하지 않아요/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "음성 입력 켜기" })).toBeNull();
+    expect(await screen.findByText(/이 브라우저는 음성 입력을 지원하지 않아요/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "음성 입력 켜기" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "메시지" }), "타자만{Enter}");
     expect(room.sentOf("speak")[0]!.payload).toEqual({ text: "타자만" });
   });
@@ -179,7 +180,6 @@ describe("MM_PLAY_01 ① 음성", () => {
     expect(room.sentOf("rtcSignal")[0]!.payload).toEqual({ to: "h2", kind: "offer", data: { type: "offer", sdp: "offer-sdp" } });
     act(() => room.emit("rtcSignal", { from: "h2", kind: "answer", data: { type: "answer", sdp: "a" } }));
     await waitFor(() => expect(FakePC.all[0]!.remoteDescription).toEqual({ type: "answer", sdp: "a" }));
-    expect(screen.getByText("마이크가 꺼져 있어요. 듣기만 해요.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "마이크 켜기" }));
     expect(fake.env.getMic).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "마이크 끄기" })).toHaveAttribute("aria-pressed", "true");
@@ -188,7 +188,6 @@ describe("MM_PLAY_01 ① 음성", () => {
     expect(room.sentOf("speak")[0]!.payload).toEqual({ text: "들려요?" });
     act(() => room.emit("voicePeers", { peers: [] }));
     expect(FakePC.all[0]!.closed).toBe(true);
-    expect(screen.getByText("들리는 사람이 없어요.")).toBeInTheDocument();
   });
 
   // 버그: 토론에서 마이크를 켠 채 엔딩으로 가면 끌 버튼이 없는데 마이크가 켜진 채 남았다

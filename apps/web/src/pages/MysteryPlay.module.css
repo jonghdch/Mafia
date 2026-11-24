@@ -3,11 +3,6 @@
   display: flex;
   flex-direction: column;
 }
-/* 탁자 장면: 카펫 바탕(z-index -1)이 이 안에서 본문 뒤에 깔리도록 쌓임 맥락을 만든다 */
-.page[data-scene="table"] {
-  position: relative;
-  isolation: isolate;
-}
 .loading {
   padding: var(--space-6);
 }
@@ -234,11 +229,6 @@
 }
 
 /* 대화 */
-.chat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
 .feed {
   height: 320px;
   overflow-y: auto;
@@ -269,13 +259,6 @@
   font-weight: 600;
   line-height: 18px;
   color: var(--color-accent-hover);
-}
-.chatForm {
-  display: flex;
-  gap: var(--space-2);
-}
-.chatForm input {
-  flex: 1;
 }
 .introCount {
   align-self: center;
@@ -346,43 +329,6 @@
 }
 
 /* 지목 */
-.fieldset {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.suspects {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-2);
-}
-.suspect {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--target-size);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-input);
-  cursor: pointer;
-}
-.suspect:has(input:checked) {
-  border-color: var(--color-accent);
-}
-.answers {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
-}
-@media (max-width: 479px) {
-  .answers {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* 오른쪽 칸 */
 .small {
   font-size: var(--text-small);

@@ -5,6 +5,10 @@
 }
 
 /* 사회자 칸: 두 문장을 한 줄로 (피그마 691:7388). 좁으면 말줄임 */
+/* 지목서 막(z 2) 위로 (.scene 을 붙여 오프닝 모양의 z 2 보다 앞서게) */
+.scene .narrator {
+  z-index: 3;
+}
 .narrator {
   white-space: nowrap;
 }

@@ -4,6 +4,7 @@ import type { CardTarget } from "../../components/PlayerCardDialog";
 import ui from "../../components/ui.module.css";
 import { useVoice, useVoiceChatSnapshot } from "../../components/VoiceLink";
 import { useRoom } from "../../lib/RoomContext";
+import { Accuse } from "./Accuse";
 import { CHAT_MAX, Feed, feedItems } from "./Chat";
 import styles from "./Discuss.module.css";
 import type { Named } from "./mysteryHelpers";
@@ -19,7 +20,8 @@ import { Table } from "./Table";
  * 붉은 러그 장면 위에 오프닝과 같은 자리로 사람 카드·이름표·말풍선, 가운데 탁자에 공개된 자료, 위 가운데 사회자 한 줄,
  * 아래 [채팅 · 보내기] + 동작 단추, 오른쪽 가장자리 [기록], 오른쪽 아래 파일철과 그 뒤 봉투.
  * 마지막 토론은 방장이 [다음 라운드]·[결론 내리기]를 고르고, 그 전 토론은 모두 [조사하기]를 누르면 넘어간다 (사용자 2026-11-19).
- * [조사하기]를 누른 사람은 이름표 아래 "✓ 조사하기" (피그마), 다시 누르면 취소
+ * [조사하기]를 누른 사람은 이름표 아래 "✓ 조사하기" (피그마), 다시 누르면 취소.
+ * 범인 지목(피그마 458:4653 · 693:20 · 693:407)도 같은 탁자 장면에 어두운 막과 지목서 종이를 올린다. 아래는 채팅 칸만
  */
 export function Discuss({ v, spectator, onRules, onCase, onCard }: {
   v: Named;
@@ -40,6 +42,7 @@ export function Discuss({ v, spectator, onRules, onCase, onCard }: {
   const bubbles = useBubbles(v.messages);
   const isHost = state.mySeatId !== null && state.mySeatId === state.hostId;
   const ready = v.viewerId !== null && v.ready.includes(v.viewerId);
+  const accuse = v.phase === "accuse";
 
   // 자리는 오프닝과 같다: 나는 오른쪽 아래, 나머지는 순서대로
   const me = v.players.find((p) => p.id === v.viewerId);
@@ -61,7 +64,13 @@ export function Discuss({ v, spectator, onRules, onCase, onCard }: {
     <div className={`${op.scene} ${styles.scene}`}>
       <div className={op.backdrop} aria-hidden="true" />
 
-      <SceneHud v={v} phaseLabel={`${v.round}라운드 토론`} spectator={spectator} onRules={onRules} voiceLabel="토론 · 모두" />
+      <SceneHud
+        v={v}
+        phaseLabel={accuse ? "범인 지목" : `${v.round}라운드 토론`}
+        spectator={spectator}
+        onRules={onRules}
+        voiceLabel={accuse ? "지목 · 모두" : "토론 · 모두"}
+      />
 
       {lastNarr && (
         <p className={`${op.narrator} ${styles.narrator}`} title={lastNarr}>
@@ -102,7 +111,7 @@ export function Discuss({ v, spectator, onRules, onCase, onCard }: {
                 {mine ? " · 나" : ""}
                 {talking && <Level />}
               </span>
-              {!v.lastRound && v.ready.includes(p.id) && <span className={styles.readyMark}>✓ 조사하기</span>}
+              {!accuse && !v.lastRound && v.ready.includes(p.id) && <span className={styles.readyMark}>✓ 조사하기</span>}
               {line && (
                 // 위 두 사람 말풍선은 카드 옆 8px 아래 (피그마 토론 말풍선 330,112 ↔ 집사 카드 218,104)
                 <div className={op.bubble} data-me={mine || undefined} style={slot === "tl" || slot === "ml" ? { top: 8 } : undefined}>
@@ -135,7 +144,7 @@ export function Discuss({ v, spectator, onRules, onCase, onCard }: {
               />
               <button type="submit" className={`${ui.button} ${op.send}`} disabled={!text.trim()}>보내기</button>
             </form>
-            {!v.lastRound ? (
+            {accuse ? null : !v.lastRound ? (
               // 누른 뒤에도 이름은 그대로 [조사하기] (피그마: 내 이름표 아래 ✓ 조사하기). 다시 누르면 취소
               <button
                 type="button"
@@ -159,6 +168,8 @@ export function Discuss({ v, spectator, onRules, onCase, onCard }: {
           </div>
         </div>
       )}
+
+      {accuse && !spectator && <Accuse v={v} />}
 
       <button type="button" className={op.logTab} aria-expanded={log} aria-controls="mm-discuss-log" onClick={() => setLog((o) => !o)}>
         <span className={op.logChevron}>{log ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}</span>
