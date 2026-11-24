@@ -20,10 +20,10 @@
 }
 /* 카드 아래 삭제만 테두리를 둔다 (사용자 2026-10-19). 다른 곳의 위험 버튼은 그대로 */
 .cardButtons .delete {
-  border-color: color-mix(in oklch, var(--color-danger) 55%, transparent);
+  border-color: color-mix(in oklch, var(--color-accent-hover) 55%, transparent);
 }
 .cardButtons .delete:hover:not(:disabled) {
-  border-color: var(--color-danger);
+  border-color: var(--color-accent-hover);
 }
 .form {
   display: flex;
@@ -44,7 +44,7 @@
     url("../assets/folder-texture.jpg") center / 200px auto,
     var(--p-gray-900);
   background-blend-mode: multiply, normal;
-  border: 1px solid oklch(1 0 0 / 0.07);
+  border: 1px solid var(--color-border);
   border-radius: 4px 10px 10px 10px;
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 10px 24px oklch(0 0 0 / 0.35);
 }
@@ -61,10 +61,10 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: oklch(0.85 0 0);
+  color: var(--color-text-muted);
   background: inherit;
   background-blend-mode: inherit;
-  border: 1px solid oklch(1 0 0 / 0.07);
+  border: 1px solid var(--color-border);
   border-bottom: none;
   border-radius: 6px 10px 0 0;
 }
@@ -74,7 +74,7 @@
 .docNo {
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: oklch(0.7 0 0);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .head {
@@ -87,7 +87,7 @@
   height: 1px;
   margin: calc(-1 * var(--space-2)) 0; /* 한 줄 소개와 성격·말투 사이를 좁힌다 (사용자) */
   border: none;
-  background: oklch(1 0 0 / 0.1);
+  background: var(--color-border);
 }
 .labelRow {
   display: flex;

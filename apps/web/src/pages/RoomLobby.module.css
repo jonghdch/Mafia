@@ -193,7 +193,7 @@
 }
 .linkBtn:hover {
   color: var(--color-text);
-  background: oklch(1 0 0 / 0.08);
+  background: var(--color-border);
 }
 @media (max-width: 640px) {
   .linkBtn {
@@ -221,7 +221,7 @@
 }
 .seatHit:hover,
 .seatHit:focus-visible {
-  background: oklch(1 0 0 / 0.04);
+  background: var(--color-border);
 }
 /* 방장: 빈자리를 누르면 AI를 넣는다 */
 .emptyBtn {
@@ -276,7 +276,7 @@
 }
 .iconBtn:hover {
   color: var(--color-text);
-  background: oklch(1 0 0 / 0.08);
+  background: var(--color-border);
 }
 @media (max-width: 640px) {
   .iconBtn {

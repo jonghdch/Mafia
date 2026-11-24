@@ -27,7 +27,7 @@
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  color: oklch(0.97 0 0);
+  color: var(--color-text);
   text-align: center;
   text-decoration: none;
   background:
@@ -59,13 +59,13 @@
   top: var(--space-3);
   left: var(--space-3);
   padding: 2px var(--space-2);
-  border: 1px solid oklch(0.97 0 0 / 0.5);
+  border: 1px solid var(--button-border);
   border-radius: var(--radius-input);
   font-size: var(--text-small);
 }
 .meta {
   font-size: var(--text-small);
-  color: oklch(0.82 0 0);
+  color: var(--color-text-muted);
 }
 .card:hover {
   border-color: var(--color-text-muted);

@@ -86,7 +86,7 @@
   gap: var(--space-1);
   padding: var(--space-4);
   text-align: left;
-  color: oklch(0.97 0 0);
+  color: var(--color-text);
   z-index: 1;
   isolation: isolate;
   /* 거친 흰 종이 질감(흑백으로 변환)을 진한 회색으로 물들인다 (곱하기). 질감 출처 = assets/SOURCES.md */
@@ -95,11 +95,11 @@
     url("../assets/folder-texture.jpg") center / 200px auto,
     var(--p-gray-900);
   background-blend-mode: multiply, normal;
-  border: 1px solid oklch(1 0 0 / 0.07);
+  border: 1px solid var(--color-border);
   border-radius: 4px 10px 10px 10px;
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 10px 24px oklch(0 0 0 / 0.35);
   cursor: pointer;
-  transition: transform var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
+  transition: transform var(--duration-hover) ease-out;
 }
 /* 서류철 위쪽 탭 */
 .folder::before {
@@ -111,7 +111,7 @@
   height: 14px;
   background: inherit;
   background-blend-mode: inherit; /* shorthand에 안 들어가서 따로 물려받아야 탭에도 질감이 보인다 */
-  border: 1px solid oklch(1 0 0 / 0.07);
+  border: 1px solid var(--color-border);
   border-bottom: none;
   border-radius: 6px 10px 0 0;
 }
@@ -173,7 +173,6 @@
 }
 .folder:hover:not(:disabled) {
   transform: translateY(-2px);
-  border-color: oklch(1 0 0 / 0.16);
 }
 .folderNo {
   position: absolute;
@@ -184,7 +183,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   line-height: 12px;
-  color: oklch(0.7 0 0);
+  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .folderName {
@@ -197,7 +196,7 @@
 }
 .folderIntro {
   font-size: var(--text-small);
-  color: oklch(0.75 0 0);
+  color: var(--color-text-muted);
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;

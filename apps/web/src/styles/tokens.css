@@ -30,16 +30,21 @@
   --color-bg: var(--p-gray-950);
   --color-surface: var(--p-gray-900);
   --color-surface-raised: var(--p-gray-850);
+  --color-surface-strong: oklch(0.26 0.008 20);
   --color-border: var(--p-white-8);
   --color-border-strong: var(--p-white-16);
   --color-text: var(--p-gray-100);
   --color-text-muted: var(--p-gray-300);
   --color-text-faint: var(--p-gray-400);
+  /* 사망자 대화: 배경에 가까운 어두운 푸른 회색 (사용자 2026-10-20) */
+  --color-text-dead: oklch(0.48 0.03 240);
   --color-accent: var(--p-red-600);
   --color-accent-hover: var(--p-red-500);
   --color-on-accent: oklch(0.98 0.005 20);
-  --color-focus: var(--p-red-500);
-  --color-danger: var(--p-red-500);
+  /* 시민 파랑·마피아 연빨강은 승패 글씨용. 밝기를 맞췄다 (사용자 2026-10-22) */
+  --color-citizen: oklch(0.72 0.13 250);
+  --color-mafia-light: oklch(0.72 0.13 25);
+  --color-success: oklch(0.75 0.12 150);
   --color-overlay: var(--p-black-60);
 
   --space-1: var(--p-space-1);
@@ -74,7 +79,7 @@
   --button-bg: var(--color-surface-raised);
   /* 검은 바탕에서 어두운 버튼이 묻히지 않게 테두리를 조금 밝게 (사용자 2026-10-23 "검은색의 버튼들은 테두리좀 넣어") */
   --button-border: oklch(1 0 0 / 0.32);
-  --button-bg-hover: oklch(0.26 0.008 20);
+  --button-bg-hover: var(--color-surface-strong);
   --button-primary-bg: var(--color-accent);
   --button-primary-bg-hover: var(--color-accent-hover);
   --button-primary-fg: var(--color-on-accent);

@@ -135,7 +135,7 @@
   border-color: var(--color-text-muted);
 }
 .player:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--color-accent-hover);
   outline-offset: 2px;
 }
 .mapSheet {
@@ -164,7 +164,7 @@
 }
 .done {
   display: inline-flex;
-  color: oklch(0.75 0.12 150);
+  color: var(--color-success);
 }
 
 /* 오른쪽 칸을 없애 본문 한 줄. 너무 넓으면 읽기 힘들어 960px 까지 (Claude 판단) */
@@ -258,7 +258,7 @@
   margin-inline: calc(-1 * var(--space-2));
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-input);
-  background: oklch(0.27 0.004 60);
+  background: var(--color-surface-strong);
   font-style: italic;
 }
 .narrTag {
@@ -335,7 +335,7 @@
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-card);
-  background: linear-gradient(160deg, oklch(0.26 0.02 60), oklch(0.2 0.012 60));
+  background: linear-gradient(160deg, var(--color-surface-strong), var(--color-surface));
 }
 /* 장소 대화 꼬리표 */
 .placeTag {
@@ -356,7 +356,7 @@
   padding: var(--space-4);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-card);
-  background: oklch(0.2 0.03 25);
+  background: color-mix(in oklch, var(--color-accent) 20%, var(--color-surface));
 }
 .hideList {
   display: flex;
@@ -452,7 +452,7 @@
   color: var(--color-accent-hover);
 }
 .headline[data-side="detective"] {
-  color: oklch(0.72 0.12 245);
+  color: var(--color-citizen);
 }
 .endingText {
   line-height: var(--leading-body);
@@ -504,7 +504,7 @@
   padding: var(--space-5);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-card);
-  background: linear-gradient(160deg, oklch(0.26 0.02 60), oklch(0.2 0.012 60));
+  background: linear-gradient(160deg, var(--color-surface-strong), var(--color-surface));
   box-shadow: 0 1px 2px oklch(0 0 0 / 0.4), 0 8px 24px oklch(0 0 0 / 0.35);
   animation: card-flip 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
   transform-origin: center;

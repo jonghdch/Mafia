@@ -97,7 +97,7 @@
   background: oklch(0.22 0.008 20 / 0.94);
 }
 .pin:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--color-accent-hover);
   outline-offset: 2px;
 }
 /* 고른 곳은 마우스를 올려도 강조를 유지한다 (가기 전 고르기, 사용자 2026-10-23) */

@@ -22,7 +22,7 @@
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  color: oklch(0.97 0 0);
+  color: var(--color-text);
   text-decoration: none;
   /* 그림이 정해지기 전 임시 바탕. 그림은 --card-image 로 넣는다 */
   background: var(--card-image, none) center / cover, var(--card-tint);

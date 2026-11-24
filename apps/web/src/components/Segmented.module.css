@@ -52,7 +52,7 @@
   box-shadow: 0 1px 2px var(--p-black-60), inset 0 0 0 1px var(--color-border-strong);
 }
 .input:focus-visible + .face {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--color-accent-hover);
   outline-offset: 2px;
 }
 .face {

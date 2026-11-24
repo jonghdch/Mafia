@@ -20,10 +20,10 @@
 }
 .iconBtn:hover {
   color: var(--color-text);
-  background: oklch(1 0 0 / 0.08);
+  background: var(--color-border);
 }
 .iconBtn:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--color-accent-hover);
   outline-offset: 2px;
 }
 /* (i) 바로 오른쪽 작은 안내 카드 */

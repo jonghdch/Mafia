@@ -79,7 +79,7 @@
   color: var(--color-accent-hover);
 }
 .title[data-result="citizens"] {
-  color: oklch(0.7 0.13 245);
+  color: var(--color-citizen);
 }
 /* 마피아였던 사람의 이름·직업은 빨간 글씨 */
 .table tr[data-team="mafia"] > th,

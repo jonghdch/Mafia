@@ -55,7 +55,7 @@
   transition: background-color var(--duration-hover) ease-out;
 }
 .table tbody tr:hover {
-  background: oklch(1 0 0 / 0.03);
+  background: var(--color-border);
 }
 .name {
   font-weight: 600 !important;
