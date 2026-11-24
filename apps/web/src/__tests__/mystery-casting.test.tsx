@@ -102,9 +102,9 @@ describe("MM_ROLE_01 casting: players pick their own role", () => {
       players: [{ id: "h1", name: "민지", isAI: false, role: { id: "niece", name: "조카", profile: "어제 도착했다." } }],
       you: {
         roleId: "niece", keywords: [], secret: "빚이 있다.", goals: [], talk: [], ask: [], culprit: false, accomplice: false,
-        move: null, introLeft: 0, clues: [], seen: [], here: [], searching: null, searches: [], vote: null, answer: null,
+        move: null, introLeft: 0, clues: [], seen: [], here: [], searching: null, searches: [], vote: null, answer: null, photos: [],
       },
-      ready: [], moved: [], lastRound: false, canAddRound: false, voted: [], revealed: [], messages: [], result: null,
+      ready: [], moved: [], lastRound: false, canAddRound: false, voted: [], revealed: [], table: [], messages: [], result: null,
     } satisfies MysteryView;
     act(() => {
       room.setState({ phase: "reading" });
