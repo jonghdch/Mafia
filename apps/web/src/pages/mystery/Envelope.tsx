@@ -10,9 +10,25 @@ export const TABLE_ATTR = "data-mm-table";
 
 type Spot = { x: number; y: number };
 
-/** 조사 중 펼친 자료의 기본 자리(화면 %): 위쪽부터 여섯 칸씩 */
-function defaultSpot(i: number): Spot {
-  return { x: 10 + (i % 6) * 14, y: 16 + (Math.floor(i / 6) % 3) * 24 };
+/** 피그마 조사 · 봉투 펼침(655:6765)의 자리(1440×900 위 가운데 점): 단서 카드 여섯, 사진 셋 */
+const FIGMA_CLUE_SPOTS: Spot[] = [
+  [165, 218.5],
+  [327, 224.5],
+  [489, 220.5],
+  [735, 238.5],
+  [675, 538.5],
+  [837, 548.5],
+].map(([x, y]) => ({ x: (x! / 1440) * 100, y: (y! / 900) * 100 }));
+const FIGMA_PHOTO_SPOTS: Spot[] = [
+  [360, 321],
+  [882, 219],
+  [990, 489],
+].map(([x, y]) => ({ x: (x! / 1440) * 100, y: (y! / 900) * 100 }));
+
+/** 조사 중 펼친 자료의 기본 자리(화면 %): 단서·사진 각각 피그마 자리부터, 넘치면 위쪽부터 여섯 칸씩 */
+function defaultSpot(kind: Evidence["kind"], k: number, i: number): Spot {
+  const figma = kind === "clue" ? FIGMA_CLUE_SPOTS[k] : FIGMA_PHOTO_SPOTS[k];
+  return figma ?? { x: 10 + (i % 6) * 14, y: 16 + (Math.floor(i / 6) % 3) * 24 };
 }
 
 /** 펼친 자리는 내 브라우저에만 둔다 (나만 보는 배치). 못 읽거나 못 쓰면 기본 자리 */
@@ -120,9 +136,9 @@ function Spread({ v, items }: { v: MysteryView; items: Evidence[] }) {
       saveSpots(key, next);
       return next;
     });
-  const spotOf = (e: Evidence, i: number) => spots[e.id] ?? defaultSpot(i);
+  const spotOf = (e: Evidence, i: number) => spots[e.id] ?? defaultSpot(e.kind, items.filter((x, j) => j < i && x.kind === e.kind).length, i);
   return (
-    <div ref={layer} className={styles.spread}>
+    <div ref={layer} className={styles.spread} data-spread="">
       {items.length === 0 ? (
         <p className={styles.spreadEmpty} role="status">
           봉투가 비었어요. 조사로 찾은 단서가 여기 모여요.

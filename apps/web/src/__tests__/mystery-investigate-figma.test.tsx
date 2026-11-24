@@ -139,4 +139,21 @@ describe("MM_PLAY_01 investigate · Figma state frames", () => {
     expect(dialog.parentElement).toHaveAttribute("data-clear");
     expect(screen.queryByRole("button", { name: "사건 파일 열기" })).toBeNull();
   });
+
+  // 봉투 펼침 = 655:6765: 처음 자리는 피그마 자리 (단서 카드 첫 장 가운데 165·218.5, 사진 첫 장 360·321)
+  it("spread evidence starts at the Figma spots", async () => {
+    const { user } = await open(
+      mview({
+        clues: [{ id: "c1", text: "찻잔 바닥에 하얀 가루", round: 1, locationId: "study", revealed: false }],
+        photos: [{ id: "p1", round: 1, locationId: "study", frame: { x: 40, y: 20, w: 20, h: 40 }, revealed: false }],
+      } as Partial<You>),
+    );
+    await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
+    const list = screen.getByRole("list", { name: /봉투 속 자료/ });
+    const [clue, photo] = within(list).getAllByRole("listitem");
+    expect(parseFloat(clue!.style.left)).toBeCloseTo((165 / 1440) * 100, 2);
+    expect(parseFloat(clue!.style.top)).toBeCloseTo((218.5 / 900) * 100, 2);
+    expect(parseFloat(photo!.style.left)).toBeCloseTo((360 / 1440) * 100, 2);
+    expect(parseFloat(photo!.style.top)).toBeCloseTo((321 / 900) * 100, 2);
+  });
 });

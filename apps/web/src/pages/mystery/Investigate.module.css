@@ -146,6 +146,10 @@
   top: 84px;
   z-index: 1;
 }
+/* 봉투를 펼치면 장소 이름은 치운다: 자료가 그 자리에 깔린다 (피그마 655:6765 에 place-title 없음) */
+:global(body:has([data-spread])) .placeTitle {
+  visibility: hidden;
+}
 .roomName {
   font-size: 36px;
   font-weight: 700;
