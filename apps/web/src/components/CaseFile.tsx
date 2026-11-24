@@ -345,8 +345,10 @@ export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onC
             <LeftSheet v={v} onZoom={setZoom} />
           </div>
           <div className={styles.rightHalf}>
-            {/* 고르지 않은 탭은 따로 그린 탭 그림, 고른 탭은 뒤판 그림에 붙어 있다 (피그마 "right · 뒤판 + 탭 (한 장)") */}
-            <img className={styles.rightBoard} src={`/mystery/folder-right-${tab}.webp`} alt="" aria-hidden="true" />
+            {/*
+              고르지 않은 탭은 따로 그린 탭 그림, 고른 탭은 뒤판 그림에 붙어 있다 (피그마 "right · 뒤판 + 탭 (한 장)").
+              탭은 뒤판보다 먼저 그려 뒤판 가장자리·그림자가 탭 왼쪽을 덮게 한다 = 피그마처럼 뒤에서 끼운 모양 (사용자 2026-11-25 "사이드 탭 부자연스러운거 고쳐줘")
+            */}
             <div className={styles.tabs} role="tablist" aria-label="사건 파일 탭" aria-orientation="vertical" onKeyDown={onTabKey}>
               {TABS.map((t, i) => (
                 <button
@@ -369,6 +371,7 @@ export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onC
                 </button>
               ))}
             </div>
+            <img className={styles.rightBoard} src={`/mystery/folder-right-${tab}.webp`} alt="" aria-hidden="true" />
             <div id="casefile-panel" role="tabpanel" aria-labelledby={`casefile-tab-${tab}`} className={styles.panel}>
               {tab === "story" ? <StorySheet v={v} onZoom={setZoom} /> : tab === "log" ? <LogSheet v={v} /> : <CharSheet v={v} />}
             </div>

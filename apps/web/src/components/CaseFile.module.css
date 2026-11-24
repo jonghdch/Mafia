@@ -112,8 +112,12 @@
   cursor: pointer;
   pointer-events: auto;
 }
-/* 고른 탭은 뒤판 그림에 이미 붙어 있다 */
+/*
+ * 고르지 않은 탭은 뒤판 뒤에 끼워져(DOM 에서 뒤판보다 먼저) 왼쪽 12px 이 가려진다 (피그마 겹침 순서).
+ * 고른 탭은 뒤판 그림에 이미 붙어 있으니 바탕 없이 글자만 뒤판 위로 올린다
+ */
 .tab[aria-selected="true"] {
+  z-index: 1;
   background: none;
 }
 .tab:focus-visible {
