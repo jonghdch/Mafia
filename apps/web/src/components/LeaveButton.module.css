@@ -7,3 +7,23 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
+/* 피그마 IconButton · 나가기 (109:81): 28px 동그라미, 바탕 bg, 얇은 테두리 */
+.icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0.875px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.icon:hover {
+  background: var(--color-surface-raised);
+}
+.icon:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 2px;
+}

@@ -70,6 +70,8 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
       voiceLabel={here && !browsing ? `${here.name} · ${people.length}명` : "장소 고르는 중"}
       heard={here && !browsing ? people : v.players.filter((p) => p.id === v.viewerId)}
       beside={!showMap && !spectator && you ? <CameraBar on={camera} onToggle={() => setCamera(!camera)} onShoot={shoot} /> : undefined}
+      // 피그마 조사 프레임: 나가기는 아이콘 버튼, 화면 오른쪽에서 174px (hud-right x 1238)
+      leaveRight={174}
     />
   );
 
@@ -311,9 +313,11 @@ function SearchBox({ v, onLeave }: { v: Named; onLeave: () => void }) {
       <section className={styles.search} aria-labelledby="mm-search">
         <h2 id="mm-search" className={styles.searchTitle}>조사 활동</h2>
         {you.searching !== null ? (
-          <p className={styles.act} role="status">
-            › {you.searching} <span className={styles.thinking}>살펴보는 중…</span>
-          </p>
+          // 판정 중 = 피그마 692:40: 행동 줄 아래에 흐린 "살펴보는 중…" 한 줄
+          <div role="status">
+            <p className={styles.act}>› {you.searching}</p>
+            <p className={styles.thinking}>살펴보는 중…</p>
+          </div>
         ) : last ? (
           <>
             <p className={styles.act}>› {last.text}</p>

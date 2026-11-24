@@ -23,7 +23,7 @@ export function useSpeaking(v: Named): Set<string> {
  * 장면 머리 (피그마 오프닝 462:7624 · 조사 350:1702 공통): 왼쪽 위 "제목 · 단계 (i)" + 남은 시간,
  * 가운데 위 음성 막대(음성·음성 채팅 방식일 때) 와 옆에 붙일 것(조사 중 카메라 바), 오른쪽 위 나가기
  */
-export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard, beside, voiceOff = false }: {
+export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard, beside, voiceOff = false, leaveRight }: {
   v: Named;
   phaseLabel: string;
   spectator: boolean;
@@ -36,6 +36,8 @@ export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard,
   beside?: ReactNode;
   /** 음성 입력(받아쓰기)을 더 못 쓰는 때 (오프닝 소개를 다 했을 때) */
   voiceOff?: boolean;
+  /** 나가기를 아이콘 버튼으로, 화면 오른쪽 끝에서 이만큼 (조사 프레임은 174px). 없으면 글자 버튼, 오른쪽 28px */
+  leaveRight?: number;
 }) {
   const { state } = useRoom();
   const remaining = useCountdown(state.deadline, state.clockOffset);
@@ -56,7 +58,9 @@ export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard,
         {!spectator && <VoiceBar v={v} label={voiceLabel} heard={heard ?? v.players} off={voiceOff} />}
         {beside}
       </div>
-      <div className={styles.leave}>{spectator ? <SpectatorLeave /> : <LeaveButton icon />}</div>
+      <div className={styles.leave} style={leaveRight !== undefined ? { right: leaveRight, top: 14 } : undefined}>
+        {spectator ? <SpectatorLeave /> : <LeaveButton icon />}
+      </div>
     </>
   );
 }

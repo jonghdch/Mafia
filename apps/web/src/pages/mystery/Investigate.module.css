@@ -335,7 +335,8 @@
 /* 왼쪽 아래 함께 있는 사람 카드 96×152 */
 .here {
   left: calc(50% - 636px);
-  bottom: 88px;
+  /* 피그마 here-portraits y 660 + 180 = 840 */
+  bottom: 60px;
   z-index: 2;
   display: flex;
   align-items: flex-end;
@@ -442,7 +443,8 @@
 /* 가운데 아래 조사 활동 720px */
 .search {
   left: calc(50% - 360px);
-  bottom: 56px;
+  /* 피그마 dialogue 아래 끝 y 834 (판정 중·특별 단서도 아래 끝은 같고 위로 자란다) */
+  bottom: 66px;
   z-index: 2;
   width: 720px;
   max-width: calc(100vw - 32px);
@@ -467,8 +469,10 @@
   color: var(--color-text-muted);
 }
 .thinking {
-  margin-left: 6px;
-  color: var(--color-accent-hover);
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-faint);
 }
 .result {
   max-height: 140px;
