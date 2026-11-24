@@ -171,6 +171,8 @@ export interface MysteryConfig {
   scenario: Scenario;
   players: PlayerSeat[];
   seed: number;
+  /** 배역 고르기에서 정한 배역 playerId → roleId (casting.ts). 없으면 시스템이 무작위로 나눈다 */
+  assignment?: Record<string, string>;
 }
 
 export interface MysteryClueView {

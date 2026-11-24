@@ -7,4 +7,5 @@ export * from './timing.js';
 export * from './reward.js';
 export * from './mystery/scenario.js';
 export * from './mystery/game.js';
+export * from './mystery/casting.js';
 export * from './userCode.js';

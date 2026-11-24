@@ -169,26 +169,41 @@ export interface MysterySetup {
 /**
  * 판마다 시스템이 범인 사건을 고르고, 배역을 나누고, 단서를 놓는다 (사용자 결정 2026-10-20: AI 는 배정하지 않는다).
  * 같은 seed 면 같은 결과.
+ *
+ * `chosen` = 플레이어가 배역 고르기에서 정한 배역 (2026-11-24 "배역은 스스로 정하도록", casting.ts).
+ * 주면 배역은 그대로 쓰고, 범인은 판에 나온 범인 후보 중에서 고른다. 없으면 배역도 무작위로 나눈다.
  */
-export function setupMystery(s: Scenario, playerIds: readonly string[], seed: number): MysterySetup {
+export function setupMystery(s: Scenario, playerIds: readonly string[], seed: number, chosen?: Readonly<Record<string, string>>): MysterySetup {
   const errs = validateScenario(s);
   if (errs.length) throw new Error(`invalid scenario: ${errs.join('; ')}`);
   const n = playerIds.length;
   if (n < s.players.min || n > s.players.max) throw new Error(`players: ${s.players.min}~${s.players.max}, got ${n}`);
+  if (chosen) checkChosen(s, playerIds, chosen);
 
   let st = seed >>> 0;
+  // 범인은 배역이 다 정해진 뒤, 판에 나온 범인 후보(와 그 사건의 공범) 중에서
+  const inPlay = chosen ? new Set(Object.values(chosen)) : null;
+  const cases = inPlay
+    ? s.culprits.filter((c) => inPlay.has(c.roleId) && (c.accompliceRoleId === undefined || inPlay.has(c.accompliceRoleId)))
+    : s.culprits;
+  if (cases.length === 0) throw new Error('chosen: no culprit candidate in play');
   let pick: number;
-  [pick, st] = nextInt(st, s.culprits.length);
-  const theCase = s.culprits[pick]!;
+  [pick, st] = nextInt(st, cases.length);
+  const theCase = cases[pick]!;
 
-  // 꼭 필요한 배역 + 빠질 수 있는 배역 중 무작위로 남은 자리만큼
-  const required = s.roles.filter((r) => !r.optional).map((r) => r.id);
-  let optional: string[];
-  [optional, st] = shuffle(s.roles.filter((r) => r.optional).map((r) => r.id), st);
-  const roles = [...required, ...optional.slice(0, n - required.length)];
-  let order: string[];
-  [order, st] = shuffle(roles, st);
-  const assignment = Object.fromEntries(playerIds.map((p, i) => [p, order[i]!]));
+  let assignment: Record<string, string>;
+  if (chosen) {
+    assignment = Object.fromEntries(playerIds.map((p) => [p, chosen[p]!]));
+  } else {
+    // 꼭 필요한 배역 + 빠질 수 있는 배역 중 무작위로 남은 자리만큼
+    const required = s.roles.filter((r) => !r.optional).map((r) => r.id);
+    let optional: string[];
+    [optional, st] = shuffle(s.roles.filter((r) => r.optional).map((r) => r.id), st);
+    const roles = [...required, ...optional.slice(0, n - required.length)];
+    let order: string[];
+    [order, st] = shuffle(roles, st);
+    assignment = Object.fromEntries(playerIds.map((p, i) => [p, order[i]!]));
+  }
 
   const placements: Record<string, string> = {};
   for (const cl of cluesFor(s, theCase.roleId)) {
@@ -202,6 +217,15 @@ export function setupMystery(s: Scenario, playerIds: readonly string[], seed: nu
 /** 이 범인 후보의 사건에 쓰는 단서 (공통 단서 포함) */
 export function cluesFor(s: Scenario, culprit: string): Clue[] {
   return s.clues.filter((c) => !c.cases || c.cases.includes(culprit));
+}
+
+/** 고른 배역이 맞나: 모든 플레이어가 하나씩, 겹치지 않게, 있는 배역, 꼭 필요한 배역은 모두 */
+function checkChosen(s: Scenario, playerIds: readonly string[], chosen: Readonly<Record<string, string>>): void {
+  const roles = playerIds.map((p) => chosen[p]);
+  if (Object.keys(chosen).length !== playerIds.length || roles.some((r) => r === undefined)) throw new Error('chosen: every player needs a role');
+  if (new Set(roles).size !== roles.length) throw new Error('chosen: duplicate role');
+  for (const r of roles) if (!s.roles.some((x) => x.id === r)) throw new Error(`chosen: unknown role ${r}`);
+  for (const r of s.roles) if (!r.optional && !roles.includes(r.id)) throw new Error(`chosen: required role ${r.id} missing`);
 }
 
 function dupes(ids: string[]): string[] {

@@ -33,7 +33,7 @@ export function createMystery(config: MysteryConfig): MysteryState {
   const { scenario, players } = config;
   const ids = players.map((p) => p.id);
   if (new Set(ids).size !== ids.length) throw new Error('duplicate player id');
-  const setup = setupMystery(scenario, ids, config.seed); // 인원·형식이 안 맞으면 여기서 던진다
+  const setup = setupMystery(scenario, ids, config.seed, config.assignment); // 인원·형식이 안 맞으면 여기서 던진다
   return {
     scenario,
     setup,
