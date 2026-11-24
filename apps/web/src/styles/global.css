@@ -45,6 +45,22 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* 배경 레이어(z-index -1)가 body 바탕색 위·화면 내용 아래에 오도록 #root 를 쌓임 맥락으로 */
+#root {
+  isolation: isolate;
+}
+
+/* 첫 화면 외 페이지 배경 (사용자 2026-10-29). 핀터레스트 그림이라 라이선스를 몰라 저장소에 올리지 않는다(.gitignore).
+   파일이 없으면 평소 바탕색 */
+.page-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("/bg/page-temp.png") center / cover no-repeat;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
 h1,
 h2,
 h3,

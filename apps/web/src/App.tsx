@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { RoomExitGuard } from "./components/RoomExitGuard";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { lazyPage } from "./lib/lazyPage";
@@ -31,9 +31,16 @@ export const preloadPages = () => Promise.all(PAGES.map((p) => p.preload()));
 // 게임 화면 미리보기: 개발 서버에서만 (배포 빌드에는 들어가지 않는다)
 const GamePreview = import.meta.env.DEV ? lazy(() => import("./pages/dev/GamePreview").then((m) => ({ default: m.GamePreview }))) : null;
 
+// 첫 화면을 뺀 모든 페이지 뒤에 깔리는 하프톤 점 질감. 세로 그림을 가로로 눕히고 흰 바탕을 투명하게 빼 저장 (사용자 2026-10-29 "첫 화면 외에 모든 페이지의 배경에 투명도 20%", "가로로 눕혀서", "흰 바탕을 없애줄 수 있어?")
+function PageBackdrop() {
+  const { pathname } = useLocation();
+  return pathname === "/" ? null : <div className="page-backdrop" aria-hidden="true" />;
+}
+
 export function AppRoutes() {
   return (
     <>
+      <PageBackdrop />
       <RoomExitGuard />
       {/* 페이지별 Suspense 는 lazyPage 안에 있다. 여기는 그 밖(개발용 미리보기 등)의 lazy 를 받는다 */}
       <Suspense fallback={loading}>
