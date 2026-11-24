@@ -327,13 +327,13 @@ describe("카메라 · 사진 (사용자 2026-11-24)", () => {
     const { user } = await open(inStudy());
     expect(screen.getByRole("region", { name: "대화" })).toBeInTheDocument();
     const room = screen.getByRole("figure", { name: "서재 모습" });
-    expect(within(room).getByText("서재")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "서재" })).toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: "카메라" });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "사진 찍기" })).toBeDisabled();
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "true");
-    expect(within(room).queryByText("서재")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "서재" })).toBeNull();
     expect(screen.queryByRole("region", { name: "대화" })).toBeNull();
     expect(screen.getByText("끌어서 찍을 곳을 맞추고 [스페이스 바]를 누르세요")).toBeInTheDocument();
     expect(within(room).getByRole("img", { name: /찍을 영역/ })).toBeInTheDocument();

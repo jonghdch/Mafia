@@ -22,6 +22,7 @@ import { Ending } from "./mystery/Ending";
 import { Envelope } from "./mystery/Envelope";
 import { FoundClues } from "./mystery/FoundClues";
 import { inRoom, lastPlace, withPersonaNames } from "./mystery/mysteryHelpers";
+import { Investigate } from "./mystery/Investigate";
 import { Opening } from "./mystery/Opening";
 import { Players } from "./mystery/Players";
 import { Stage } from "./mystery/Stage";
@@ -70,10 +71,24 @@ export function MysteryPlay() {
   const tableScene = v.phase === "discuss" || v.phase === "accuse";
   // 오프닝은 머리줄·참가자 줄 없이 장면 하나 (피그마 462:7624, 사용자 2026-11-24)
   const opening = v.phase === "opening";
+  // 조사도 장면 하나 (피그마 482:6553 · 350:1702, 사용자 2026-11-25)
+  const investigate = v.phase === "investigate";
+  const scene = opening || investigate;
   return (
     <div className={styles.page} data-scene={tableScene ? "table" : undefined}>
       {opening && <Opening v={named} spectator={spectator} onRules={() => setSheet("rules")} onCase={() => setSheet("case")} onCard={setCardOf} />}
-      {!opening && (
+      {investigate && (
+        <Investigate
+          v={named}
+          spectator={spectator}
+          browsing={browsing}
+          setBrowsing={setBrowsing}
+          onRules={() => setSheet("rules")}
+          onCase={() => setSheet("case")}
+          onCard={setCardOf}
+        />
+      )}
+      {!scene && (
         <>
       <header className={`${styles.header} ${!v.you ? styles.headerMany : ""}`}>
         {/* 머리줄 = 왼쪽 제목 + (i) 규칙 · 한가운데 남은 시간 · 오른쪽 [나가기] (사용자 2026-10-23 "헤더의 규칙을 (i)로 바꾸고 저택 살인사건 · 3라운드 토론 바로 오른쪽에 둬. 타이머는 헤더의 한 가운데에 둬야함").
@@ -140,14 +155,14 @@ export function MysteryPlay() {
       {/* 머더 미스터리는 페르소나를 고르지 않으므로 roomCode 를 넘기지 않는다: 내 카드는 늘 프로필 카드 (사용자 2026-11-17) */}
       <PlayerCardDialog target={cardOf} onClose={() => setCardOf(null)} />
       {/* 오른쪽 칸(내 단서·공개된 단서)을 없애 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
-      {opening ? (
+      {scene ? (
         <div className={styles.sceneError}>
           <ErrorLine error={state.lastError} />
         </div>
       ) : (
       <div className={`${styles.body} ${inRoom(v) && !browsing ? styles.bodyWide : ""}`}>
         <main className={styles.main}>
-          {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />}
+          {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} />}
           <ErrorLine error={state.lastError} />
         </main>
       </div>

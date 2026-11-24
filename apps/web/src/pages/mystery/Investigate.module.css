@@ -1,0 +1,504 @@
+/* MM_PLAY_01 조사 (피그마 장소 고르기 482:6553 · 장소에서 350:1702). 자리 값은 1440×900 프레임 기준,
+   가로는 화면 가운데(50%)에서 잰 거리, 세로는 위·아래 끝에서 잰 거리 */
+.scene {
+  position: fixed;
+  inset: 0;
+  /* clip: 파일철이 화면 밖으로 나가 있어도 장면이 스크롤되지 않게 (오프닝과 같은 이유) */
+  overflow: clip;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: "Noto Sans KR", var(--font-sans, sans-serif);
+}
+.scene > * {
+  position: absolute;
+}
+
+/* ── 장소 고르기 ── */
+.rug {
+  inset: 0;
+  background: #0b0808 url("/mystery/table-rug.webp") center / cover no-repeat;
+}
+.rug::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.78) 100%);
+}
+/* 평면도 틀 960×682 (안쪽 16px 여백에 928×650 그림). 화면이 낮으면 비율을 지키며 줄어든다 */
+.map {
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  width: min(960px, calc((100vh - 218px) * 960 / 682), calc(100vw - 32px));
+  padding: 16px;
+}
+.mapHint {
+  left: 50%;
+  top: 70px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(11, 8, 8, 0.85);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+/* 아래 고른 장소 카드 640×120 */
+.placeCard {
+  left: calc(50% - 320px);
+  bottom: 10px;
+  z-index: 3;
+  width: 640px;
+  max-width: calc(100vw - 32px);
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 18px 15px 15px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+}
+.thumb {
+  position: relative;
+  flex: none;
+  width: 160px;
+  height: 90px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.placeText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.placeName {
+  font-size: 22px;
+  font-weight: 700;
+}
+.placeNote {
+  flex: 1;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.placeButtons {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+/* ── 장소에서 ── */
+.room {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% * 811 / 900);
+  margin: 0;
+  overflow: hidden;
+  border: 2.9px solid rgba(255, 255, 255, 0.16);
+  border-radius: 17.6px;
+  background: #141110;
+}
+/* 위·아래를 어둡게 해 글이 읽히게 (피그마 scrim) */
+.scrim {
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 8, 8, 0.85) 0%, rgba(11, 8, 8, 0.1) 12%, rgba(11, 8, 8, 0.35) 45%, rgba(11, 8, 8, 0.92) 68%, rgb(11, 8, 8) 100%);
+  pointer-events: none;
+}
+.placeTitle {
+  left: 40px;
+  top: 84px;
+  z-index: 1;
+}
+.roomName {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.camHint {
+  left: 50%;
+  top: 74px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(11, 8, 8, 0.85);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* 오른쪽 장소 채팅 330px */
+.chat {
+  right: 40px;
+  top: 150px;
+  z-index: 2;
+  width: 330px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.chatHead {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.chatTitle {
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+.chatNote {
+  flex: 1;
+  color: var(--color-text-faint);
+}
+.chatFold,
+.chatTab {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.chatFold {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 12px;
+}
+.chatTab {
+  right: 0;
+  top: 150px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px 8px 8px;
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.chatFold:focus-visible,
+.chatTab:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 2px;
+}
+.chatList {
+  max-height: min(360px, calc(100vh - 560px));
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 330px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.line[data-me] {
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fcf7f7);
+}
+.lineMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lineWho {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+.line[data-me] .lineWho {
+  color: inherit;
+}
+.lineState {
+  font-size: 10px;
+  color: var(--color-text-faint);
+}
+.lineText {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.narr {
+  max-width: 330px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-accent);
+  border-radius: 12px;
+  background: rgba(20, 17, 16, 0.9);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.narrTag {
+  font-weight: 700;
+  color: var(--color-accent-hover);
+}
+.chatForm {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+}
+.chatForm:focus-within {
+  border-color: var(--color-accent-hover);
+}
+.chatInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chatInput::placeholder {
+  color: var(--color-text-faint);
+}
+.chatInput:focus {
+  outline: none;
+}
+.send,
+.small,
+.run {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* 왼쪽 아래 함께 있는 사람 카드 96×152 */
+.here {
+  left: calc(50% - 636px);
+  bottom: 88px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+.portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.pcard {
+  position: relative;
+  width: 96px;
+  height: 152.2px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6.2px;
+  background: #333;
+  font: inherit;
+  cursor: pointer;
+}
+.pcard[data-on] {
+  box-shadow: 0 0 0 3px #db3338, 0 0 0 1px #0d0a0a;
+}
+.pcard:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
+}
+.pcard > * {
+  position: absolute;
+}
+.pShade {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 34.3px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+.pcard::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 107.7px;
+  width: 100%;
+  height: 44.6px;
+  background: linear-gradient(to top, rgba(46, 46, 46, 0.72), rgba(46, 46, 46, 0));
+}
+.pLanyard {
+  left: 38.4px;
+  top: 6.2px;
+  width: 19.2px;
+  height: 3.4px;
+  border-radius: 1.7px;
+  background: #0b0808;
+}
+.pInitial {
+  left: 0;
+  right: 0;
+  top: 44.6px;
+  text-align: center;
+  font-size: 41px;
+  font-weight: 700;
+  line-height: 1;
+  color: #717171;
+}
+.pCaption {
+  left: 0;
+  top: 123.4px;
+  width: 100%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+.pName {
+  font-size: 6.9px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #f5f5f5;
+}
+.pRole {
+  font-size: 4.5px;
+  line-height: 1.6;
+  color: #cecece;
+}
+.pTexture {
+  inset: 0;
+  background: url("../../assets/card-texture.jpg") center / cover;
+  mix-blend-mode: multiply;
+}
+.portraitName {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* 가운데 아래 조사 활동 720px */
+.search {
+  left: calc(50% - 360px);
+  bottom: 56px;
+  z-index: 2;
+  width: 720px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.searchTitle {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.48px;
+  color: var(--color-text-faint);
+}
+.act {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+.thinking {
+  margin-left: 6px;
+  color: var(--color-accent-hover);
+}
+.result {
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: 17px;
+  line-height: 1.65;
+}
+.found {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.foundTag {
+  margin-right: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fcf7f7);
+  font-size: 12px;
+  font-weight: 700;
+}
+.searchForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.searchField {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+}
+.searchField:focus-within {
+  border-color: var(--color-accent-hover);
+}
+.prompt {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-accent-hover);
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+}
+.searchInput::placeholder {
+  color: var(--color-text-faint);
+}
+.searchInput:focus {
+  outline: none;
+}
+/* 아래 [다른 장소로] [토론하기]: 조사 활동 오른쪽 끝 아래 */
+.actions {
+  right: calc(50% - 360px);
+  bottom: 22px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.waiting {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}

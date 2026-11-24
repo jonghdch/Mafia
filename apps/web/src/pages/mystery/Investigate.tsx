@@ -1,38 +1,45 @@
-import { SEARCH_TEXT_MAX, type MysteryFrame, type MysteryView } from "@mafia/engine";
+import { SEARCH_TEXT_MAX, type MysteryFrame } from "@mafia/engine";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { MansionMap, RoomView } from "../../components/MansionMap";
+import type { CardTarget } from "../../components/PlayerCardDialog";
+import { MansionMap, RoomArt } from "../../components/MansionMap";
 import ui from "../../components/ui.module.css";
+import { useVoice, useVoiceChatSnapshot } from "../../components/VoiceLink";
 import { useRoom } from "../../lib/RoomContext";
-import styles from "../MysteryPlay.module.css";
 import { CameraBar, CameraFrame, DEFAULT_FRAME, ShotFly, useSpaceShutter } from "./Camera";
+import { CHAT_MAX } from "./Chat";
 import cam from "./Evidence.module.css";
-import { nameOf, placeOf, toPlace } from "./mysteryHelpers";
+import styles from "./Investigate.module.css";
+import { toPlace, type Named } from "./mysteryHelpers";
+import { Level, MyFolder, SceneHud, useSpeaking } from "./SceneHud";
 
-export function Investigate({
-  v,
-  spectator,
-  browsing,
-  setBrowsing,
-  camera = false,
-  setCamera = () => {},
-}: {
-  v: MysteryView;
+/**
+ * MM_PLAY_01 조사 (사용자 2026-11-25 "1라운드 조사도 피그마 적용이 안됐는데?").
+ * 장소 고르기 = 피그마 482:6553: 러그 위 저택 평면도, 장소를 누르면 아래 고른 장소 카드(방 그림·[○○로 가기]).
+ * 장소에서 = 피그마 350:1702: 화면 가득 그 방 그림, 왼쪽 위 장소 이름, 왼쪽 아래 함께 있는 사람 카드,
+ * 가운데 아래 조사 활동(마지막 행동과 결과·입력), 오른쪽 장소 채팅(같은 장소 사람에게만), 아래 [다른 장소로] [토론하기],
+ * 위 가운데 음성 막대 옆 카메라 바. 조사 중에는 장소를 자유롭게 옮기고(2026-11-19) 행동 횟수 제한 없음
+ */
+export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCase, onCard }: {
+  v: Named;
   spectator: boolean;
+  /** [다른 장소로]로 지도를 다시 연 상태 (화면이 갖는다) */
   browsing: boolean;
   setBrowsing: (b: boolean) => void;
-  /** 카메라를 켠 상태 (화면이 갖는다: 켜면 장소 대화를 숨긴다) */
-  camera?: boolean;
-  setCamera?: (on: boolean) => void;
+  onRules(): void;
+  onCase(): void;
+  onCard(t: CardTarget): void;
 }) {
   const { actions } = useRoom();
   const you = v.you;
-  const moved = !!you?.move;
-  // 조사 중에는 장소를 자유롭게 옮긴다 (사용자 2026-11-19). [다른 장소로]를 누르면 지도를 다시 연다(browsing, 화면이 갖는다)
+  const here = you?.move ? v.story.map.locations.find((l) => l.id === you.move) : undefined;
+  const showMap = !here || browsing;
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [v.round, you?.move]);
-  const here = moved ? v.story.map.locations.find((l) => l.id === you!.move) : undefined;
-  const showMap = !here || browsing;
-  // 사진 찍기 (사용자 2026-11-24): 카메라를 켜면 찍을 영역을 끌어 맞추고 스페이스 바(또는 셔터)로 찍는다. 찍은 뒤에도 켜진 채
+  // 카메라: 켜면 장소 채팅을 숨긴다 (사용자 2026-11-24). 장소를 옮기거나 단계가 바뀌면 끈다
+  const [camera, setCamera] = useState(false);
+  useEffect(() => setCamera(false), [v.round, you?.move, browsing]);
+  // 사진 찍기 (사용자 2026-11-24): 찍을 영역을 끌어 맞추고 스페이스 바(또는 셔터)로 찍는다. 찍은 뒤에도 켜진 채
   const [frame, setFrame] = useState<MysteryFrame>(DEFAULT_FRAME);
   const [shots, setShots] = useState<{ n: number; frame: MysteryFrame }[]>([]);
   const canShoot = camera && !showMap && !spectator && !!you;
@@ -43,71 +50,233 @@ export function Investigate({
   }, [canShoot, actions, frame]);
   useSpaceShutter(canShoot, shoot);
   const doneShot = useCallback((n: number) => setShots((s) => s.filter((x) => x.n !== n)), []);
+
+  const people = here ? v.players.filter((p) => p.id === v.viewerId || you!.here.includes(p.id)) : v.players;
+  const phaseLabel = `${v.round}라운드 조사`;
+  const hud = (
+    <SceneHud
+      v={v}
+      phaseLabel={phaseLabel}
+      spectator={spectator}
+      onRules={onRules}
+      voiceLabel={here && !browsing ? `${here.name} · ${people.length}명` : "장소 고르는 중"}
+      heard={here && !browsing ? people : v.players.filter((p) => p.id === v.viewerId)}
+      beside={!showMap && !spectator && you ? <CameraBar on={camera} onToggle={() => setCamera(!camera)} onShoot={shoot} /> : undefined}
+    />
+  );
+
+  if (showMap) {
+    const pick = picked ? v.story.map.locations.find((l) => l.id === picked) : undefined;
+    return (
+      <div className={styles.scene}>
+        <div className={styles.rug} aria-hidden="true" />
+        {hud}
+        <p className={styles.mapHint} role="status">
+          {spectator ? "참가자들이 장소를 골라 조사하는 중이에요." : "지도에서 조사할 장소를 눌러 고르세요"}
+        </p>
+        <div className={styles.map}>
+          <MansionMap image={v.story.map.image} locations={v.story.map.locations} selected={picked} locked={spectator} onPick={setPicked} />
+        </div>
+        {!spectator && (pick || browsing) && (
+          <section className={styles.placeCard} aria-label="고른 장소">
+            {pick ? (
+              <>
+                <div className={styles.thumb}>
+                  <RoomArt mapImage={v.story.map.image} location={pick} />
+                </div>
+                <div className={styles.placeText}>
+                  <h2 className={styles.placeName}>{pick.name}</h2>
+                  <p className={styles.placeNote}>조사 중에 언제든 다른 장소로 옮길 수 있어요.</p>
+                </div>
+              </>
+            ) : (
+              <p className={styles.placeNote}>옮길 장소를 고르거나, 있던 곳으로 돌아가세요.</p>
+            )}
+            <div className={styles.placeButtons}>
+              {browsing && (
+                <button type="button" className={ui.button} onClick={() => setBrowsing(false)}>
+                  돌아가기
+                </button>
+              )}
+              {pick && pick.id !== you?.move && (
+                <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => actions.move(pick.id)}>
+                  {toPlace(pick.name)} 가기
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        <MyFolder v={v} onCase={onCase} />
+      </div>
+    );
+  }
+
   return (
-    <>
-      {/* 카메라 바: 방 그림 위 오른쪽 (피그마는 머리줄 가운데. 머리줄은 다른 작업 구역이라 방 그림 위에 둠, Claude 판단) */}
-      {!showMap && !spectator && you && (
-        <div className={cam.roomTools}>
-          <CameraBar on={camera} onToggle={() => setCamera(!camera)} onShoot={shoot} />
-        </div>
-      )}
-      {/* 간 뒤에는 지도를 거두고 그 방 그림만 (사용자 2026-10-23 "지도 사라지고 그 장소 이미지"). 카메라를 켜면 장소 이름표를 숨긴다 */}
-      {!showMap && (
-        <RoomView mapImage={v.story.map.image} location={here!} hideName={camera}>
-          {camera && <CameraFrame frame={frame} onChange={setFrame} />}
-          {shots.map((s) => (
-            <span key={s.n} className={cam.flash} aria-hidden="true" />
-          ))}
-        </RoomView>
-      )}
+    <div className={styles.scene}>
+      {/* 방 그림: 화면 위 811/900 (피그마 room-image). 카메라 영역·찍은 사진 비율이 이 틀 기준 */}
+      <figure className={styles.room} aria-label={`${here!.name} 모습`}>
+        <RoomArt mapImage={v.story.map.image} location={here!} />
+        {camera && <CameraFrame frame={frame} onChange={setFrame} />}
+        {shots.map((s) => (
+          <span key={s.n} className={cam.flash} aria-hidden="true" />
+        ))}
+      </figure>
+      <div className={styles.scrim} aria-hidden="true" />
       {shots.map((s) => (
-        <ShotFly key={s.n} v={v} frame={s.frame} locationId={here?.id ?? ""} round={v.round} onDone={() => doneShot(s.n)} />
+        <ShotFly key={s.n} v={v} frame={s.frame} locationId={here!.id} round={v.round} onDone={() => doneShot(s.n)} />
       ))}
-      {camera && !showMap ? (
-        <p className={cam.camHint} role="status">끌어서 찍을 곳을 맞추고 [스페이스 바]를 누르세요</p>
-      ) : (
-      <p className={ui.hint} role="status">
-        {spectator
-          ? "참가자들이 장소를 골라 조사하는 중이에요."
-          : moved && !browsing
-            ? `${placeOf(v, you!.move)}에 있어요. ${you!.here.length ? `함께 있는 사람: ${you!.here.map((id) => nameOf(v, id)).join(", ")}` : "아직 아무도 없어요."}`
-            : "조사할 장소를 고르세요. 조사 시간에는 언제든 다른 장소로 옮길 수 있어요."}
-      </p>
-      )}
-      {showMap && (
-        <MansionMap
-          image={v.story.map.image}
-          locations={v.story.map.locations}
-          selected={picked}
-          locked={spectator}
-          onPick={setPicked}
-        />
-      )}
-      {!spectator && showMap && (picked || browsing) && (
-        <div className={styles.readyRow}>
-          {browsing && (
-            <button type="button" className={ui.button} onClick={() => setBrowsing(false)}>
-              돌아가기
-            </button>
-          )}
-          {picked && picked !== you?.move && (
-            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => actions.move(picked)}>
-              {toPlace(placeOf(v, picked))} 가기
-            </button>
-          )}
+      {hud}
+      {!camera && (
+        <div className={styles.placeTitle}>
+          <h2 className={styles.roomName}>{here!.name}</h2>
         </div>
       )}
-      {you && moved && !browsing && <SearchBox v={v} onLeave={() => setBrowsing(true)} />}
-    </>
+      {camera ? (
+        <p className={styles.camHint} role="status">끌어서 찍을 곳을 맞추고 [스페이스 바]를 누르세요</p>
+      ) : (
+        <PlaceChat v={v} placeId={here!.id} placeName={here!.name} canSend={!spectator} />
+      )}
+      <HerePeople v={v} people={people} onCard={onCard} />
+      {you && <SearchBox v={v} onLeave={() => setBrowsing(true)} />}
+      <MyFolder v={v} onCase={onCase} />
+    </div>
   );
 }
 
-/** 이 장소에서 할 행동을 글로 쓰고 [실행하기] → AI 판정. 결과는 장면 묘사 + 찾은 단서 원문 (사용자 2026-10-23) */
-function SearchBox({ v, onLeave }: { v: MysteryView; onLeave: () => void }) {
+/** 왼쪽 아래: 이 장소에 함께 있는 사람 카드 (나 먼저). 말하는 사람은 붉은 테두리와 소리 막대 */
+function HerePeople({ v, people, onCard }: { v: Named; people: Named["players"]; onCard(t: CardTarget): void }) {
+  const speaking = useSpeaking(v);
+  const ordered = [...people].sort((a, b) => Number(b.id === v.viewerId) - Number(a.id === v.viewerId));
+  return (
+    <ul className={styles.here} aria-label="이 장소에 있는 사람">
+      {ordered.map((p) => {
+        const mine = p.id === v.viewerId;
+        const on = speaking.has(p.id);
+        return (
+          <li key={p.id} className={styles.portrait}>
+            <button
+              type="button"
+              className={styles.pcard}
+              data-on={on || undefined}
+              aria-label={`${p.name} 프로필 카드`}
+              onClick={() => onCard({ id: p.id, name: p.name, photo: p.photo || null, isAI: p.isAI, mine })}
+            >
+              <span className={styles.pShade} />
+              <span className={styles.pLanyard} />
+              <span className={styles.pInitial}>{p.name.slice(0, 1)}</span>
+              <span className={styles.pCaption}>
+                <span className={styles.pName}>{p.name}</span>
+                <span className={styles.pRole}>{p.role.name}</span>
+              </span>
+              <span className={styles.pTexture} />
+            </button>
+            <span className={styles.portraitName}>
+              {p.role.name}
+              {mine ? " · 나" : ""}
+              {on && <Level />}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * 오른쪽: 장소 채팅 (같은 장소 사람에게만, 사용자 2026-10-23). 이번 라운드 이 장소의 말과 사회자 줄.
+ * 오른쪽 화살표로 접으면 가장자리 탭만 남는다 (피그마 collapse-btn)
+ */
+function PlaceChat({ v, placeId, placeName, canSend }: { v: Named; placeId: string; placeName: string; canSend: boolean }) {
+  const { state, actions } = useRoom();
+  const { chat } = useVoice();
+  const speech = useVoiceChatSnapshot(chat);
+  const [text, setText] = useState("");
+  const [folded, setFolded] = useState(false);
+  // 이번 라운드 전에 오간 말의 수: 그 뒤의 사회자 줄만 이 장소 줄로 본다
+  const before = v.messages.filter((m) => m.round < v.round).length;
+  const lines: { key: string; narr: boolean; who?: string; mine?: boolean; text: string }[] = [];
+  const narr = [...state.narration].filter((n) => n.at >= before).sort((a, b) => a.at - b.at || a.id - b.id);
+  v.messages.forEach((m, i) => {
+    while (narr.length && narr[0]!.at <= i) {
+      const n = narr.shift()!;
+      lines.push({ key: `n${n.id}`, narr: true, text: n.text });
+    }
+    if (m.round !== v.round || m.locationId !== placeId) return;
+    const p = v.players.find((x) => x.id === m.playerId);
+    const mine = m.playerId === v.viewerId;
+    lines.push({ key: `m${i}`, narr: false, who: p ? `${p.name} · ${mine ? "나" : p.role.name}` : "", mine, text: m.text });
+  });
+  for (const n of narr) lines.push({ key: `n${n.id}`, narr: true, text: n.text });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    if (chat) chat.send(t);
+    else actions.speak(t);
+    setText("");
+  };
+  if (folded) {
+    return (
+      <button type="button" className={styles.chatTab} aria-label={`${placeName} 채팅 펼치기`} onClick={() => setFolded(false)}>
+        <ChevronLeft size={14} aria-hidden="true" />
+        <span>{placeName} 채팅</span>
+      </button>
+    );
+  }
+  return (
+    <section className={styles.chat} aria-label="대화">
+      <div className={styles.chatHead}>
+        <span className={styles.chatTitle}>{placeName} 채팅</span>
+        <span className={styles.chatNote}>같은 장소 사람에게만 들려요</span>
+        <button type="button" className={styles.chatFold} aria-label="채팅 접기" onClick={() => setFolded(true)}>
+          <ChevronRight size={14} aria-hidden="true" />
+        </button>
+      </div>
+      <ul className={styles.chatList} aria-live="polite">
+        {lines.map((l) =>
+          l.narr ? (
+            <li key={l.key} className={styles.narr}>
+              <span className={styles.narrTag}>사회자</span> {l.text}
+            </li>
+          ) : (
+            <li key={l.key} className={styles.line} data-me={l.mine || undefined}>
+              <span className={styles.lineMeta}>
+                <span className={styles.lineWho}>{l.who}</span>
+                {chat && <span className={styles.lineState}>받아씀</span>}
+              </span>
+              <span className={styles.lineText}>{l.text}</span>
+            </li>
+          ),
+        )}
+      </ul>
+      {canSend && (
+        <form className={styles.chatForm} onSubmit={submit}>
+          <input
+            className={styles.chatInput}
+            aria-label="메시지"
+            value={speech.interim || text}
+            readOnly={!!speech.interim}
+            maxLength={CHAT_MAX}
+            autoComplete="off"
+            placeholder={speech.status === "listening" ? "말하거나 입력해 보세요" : "채팅을 입력해보세요"}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="submit" className={`${ui.button} ${styles.send}`} disabled={!text.trim()}>
+            보내기
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/** 가운데 아래 조사 활동: 이번 라운드 마지막 행동과 결과, 입력 칸 → [실행하기] → AI 판정 (사용자 2026-10-23). 아래 [다른 장소로] [토론하기] */
+function SearchBox({ v, onLeave }: { v: Named; onLeave: () => void }) {
   const { actions } = useRoom();
   const you = v.you!;
   const [text, setText] = useState("");
   const done = you.searches.filter((x) => x.round === v.round);
+  const last = done.at(-1);
   const ready = v.viewerId !== null && v.ready.includes(v.viewerId);
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -117,67 +286,67 @@ function SearchBox({ v, onLeave }: { v: MysteryView; onLeave: () => void }) {
     setText("");
   };
   return (
-    <section className={styles.search} aria-labelledby="mm-search">
-      <div className={styles.searchHead}>
-        <h2 id="mm-search" className={styles.h2}>조사 행동</h2>
-        {/* 판정을 기다리는 동안은 옮길 수 없다 */}
-        <button type="button" className={`${ui.button} ${ui.ghost}`} disabled={you.searching !== null} onClick={onLeave}>
-          다른 장소로
-        </button>
-      </div>
-      {done.length > 0 && (
-        <ol className={styles.results} aria-label="이번 라운드 행동">
-          {done.map((x, i) => (
-            <li key={i}>
-              <p className={styles.act}>{x.text}</p>
-              {x.narration && <p className={styles.scene}>{x.narration}</p>}
-              {x.clue && (
-                <div className={styles.foundCard}>
-                  <p className={styles.clueLabel}>단서 발견</p>
-                  <p>{x.clue.text}</p>
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-      {you.searching !== null && (
-        <p className={ui.hint} role="status">
-          살펴보는 중… <span className={styles.act}>{you.searching}</span>
-        </p>
-      )}
-      {/* 행동 횟수 제한 없음 (사용자 2026-11-19) */}
-      {!ready && (
-          <form className={styles.chatForm} onSubmit={submit}>
-            <input
-              className={ui.input}
-              aria-label="무엇을 할까요?"
-              value={text}
-              maxLength={SEARCH_TEXT_MAX}
-              autoComplete="off"
-              placeholder="무엇을 할까요? 예: 책상 서랍을 열어 본다"
-              onChange={(e) => setText(e.target.value)}
-            />
-            <button type="submit" className={`${ui.button} ${ui.primary}`} disabled={!text.trim() || you.searching !== null}>
+    <>
+      <section className={styles.search} aria-labelledby="mm-search">
+        <h2 id="mm-search" className={styles.searchTitle}>조사 활동</h2>
+        {you.searching !== null ? (
+          <p className={styles.act} role="status">
+            › {you.searching} <span className={styles.thinking}>살펴보는 중…</span>
+          </p>
+        ) : last ? (
+          <>
+            <p className={styles.act}>› {last.text}</p>
+            {last.narration && <p className={styles.result}>{last.narration}</p>}
+            {last.clue && (
+              <p className={styles.found}>
+                <span className={styles.foundTag}>단서 발견</span> {last.clue.text}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className={styles.result}>이 장소에서 해 볼 행동을 적어 보세요. 횟수 제한은 없어요.</p>
+        )}
+        {/* 행동 횟수 제한 없음 (사용자 2026-11-19). [토론하기]를 누른 뒤에는 행동을 쓰지 않는다 */}
+        {!ready && (
+          <form className={styles.searchForm} onSubmit={submit}>
+            <label className={styles.searchField}>
+              <span className={styles.prompt} aria-hidden="true">›</span>
+              <input
+                className={styles.searchInput}
+                aria-label="무엇을 할까요?"
+                value={text}
+                maxLength={SEARCH_TEXT_MAX}
+                autoComplete="off"
+                placeholder="무엇을 할까요? 예: 책장 뒤를 살펴본다"
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
+            <button type="submit" className={`${ui.button} ${ui.primary} ${styles.run}`} disabled={!text.trim() || you.searching !== null}>
               실행하기
             </button>
           </form>
-      )}
-      {/* [토론하기]: 이동한 뒤 언제든. 모두 누르면 시간 전에 토론으로 (사용자 2026-11-19) */}
-      <div className={styles.finishRow}>
+        )}
+      </section>
+      {/* [토론하기]: 이동한 뒤 언제든. 모두 누르면 시간 전에 토론으로 (사용자 2026-11-19). 판정을 기다리는 동안은 옮길 수 없다 */}
+      <div className={styles.actions}>
         {ready ? (
           <>
-            <span className={ui.hint} role="status">다른 사람이 [토론하기]를 누르길 기다리는 중이에요…</span>
-            <button type="button" className={ui.button} onClick={actions.unready}>
+            <span className={styles.waiting} role="status">다른 사람이 [토론하기]를 누르길 기다리는 중이에요…</span>
+            <button type="button" className={`${ui.button} ${styles.small}`} onClick={actions.unready}>
               취소
             </button>
           </>
         ) : (
-          <button type="button" className={ui.button} onClick={actions.ready}>
-            토론하기
-          </button>
+          <>
+            <button type="button" className={`${ui.button} ${styles.small}`} disabled={you.searching !== null} onClick={onLeave}>
+              다른 장소로
+            </button>
+            <button type="button" className={`${ui.button} ${styles.small}`} onClick={actions.ready}>
+              토론하기
+            </button>
+          </>
         )}
       </div>
-    </section>
+    </>
   );
 }

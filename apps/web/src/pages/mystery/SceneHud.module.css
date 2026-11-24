@@ -1,0 +1,195 @@
+/* 머더 미스터리 장면 공통 (오프닝·조사, 피그마 462:7624·350:1702): 왼쪽 위 제목·남은 시간, 가운데 위 음성 막대, 오른쪽 위 나가기,
+   오른쪽 아래 내 파일철. 부르는 쪽 장면(position: fixed; inset: 0) 안에 absolute 로 놓인다 */
+.hud,
+.center,
+.leave,
+.folder {
+  position: absolute;
+}
+
+/* 왼쪽 위: 제목 · 오프닝 (i) + 남은 시간 */
+.hud {
+  left: 28px;
+  top: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+.title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dot {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-faint);
+}
+.phase {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.tag {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 4px;
+  padding: 6px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.timerDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* 위 가운데: 음성 막대 (+ 조사 중 카메라 바) */
+.center {
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voiceBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  white-space: nowrap;
+}
+.voiceLabel {
+  font-size: 12px;
+  font-weight: 700;
+}
+.heard {
+  display: flex;
+  gap: 5px;
+}
+.heardDot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--color-surface);
+  border-radius: 12px;
+  background: var(--color-surface-strong, #282322);
+  font-size: 10px;
+  font-weight: 700;
+}
+.heardDot[data-me] {
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fcf7f7);
+}
+.heardDot[data-on] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 6px 1px rgba(217, 51, 51, 0.5);
+}
+.voiceWho {
+  font-size: 11px;
+  color: var(--color-accent-hover);
+}
+.voiceRule {
+  width: 1px;
+  height: 18px;
+  background: var(--color-border);
+}
+.voiceBtn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 15px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.voiceBtn[data-on] {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fcf7f7);
+}
+.voiceBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.voiceBtn:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 2px;
+}
+
+.leave {
+  right: 28px;
+  top: 12px;
+  z-index: 3;
+}
+
+/* 오른쪽 아래 내 파일철 (닫힘, 20%만 보임). 누르면 사건 파일 */
+.folder {
+  /* 봉투(z 40) 앞에 파일철 (피그마: 봉투가 파일철 뒤) */
+  left: calc(100% - 286px);
+  top: calc(100% - 85px);
+  /* 봉투(z 40) 앞에 파일철 (피그마: 봉투가 파일철 뒤) */
+  z-index: 41;
+  width: 286px;
+  height: 381px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+.folder:hover {
+  transform: translateY(-10px);
+}
+.folder:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 4px;
+}
+.folderTilt {
+  position: absolute;
+  left: 15px;
+  top: 10px;
+  transform: rotate(-5deg) scale(1.2);
+  transform-origin: top left;
+  filter: drop-shadow(-3.6px -3.6px 7.2px rgba(0, 0, 0, 0.6));
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.level > i {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folder {
+    transition: none;
+  }
+}

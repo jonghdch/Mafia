@@ -1,19 +1,14 @@
 import { OPENING_LINES } from "@mafia/engine";
-import { ChevronLeft, ChevronRight, Mic, MicOff, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { InfoButton } from "../../components/InfoTip";
-import { LeaveButton } from "../../components/LeaveButton";
 import type { CardTarget } from "../../components/PlayerCardDialog";
-import { SpectatorLeave } from "../../components/SpectatorLeave";
 import ui from "../../components/ui.module.css";
-import { useMeshSnapshot, useVoice, useVoiceChatSnapshot } from "../../components/VoiceLink";
-import { formatTime } from "../../lib/gameText";
+import { useVoice, useVoiceChatSnapshot } from "../../components/VoiceLink";
 import { useRoom } from "../../lib/RoomContext";
-import { useCountdown } from "../../lib/useCountdown";
 import { CHAT_MAX, Feed, feedItems } from "./Chat";
-import { FolderCover } from "./FolderCover";
 import type { Named } from "./mysteryHelpers";
 import styles from "./Opening.module.css";
+import { Level, MyFolder, SceneHud, useSpeaking } from "./SceneHud";
 
 /** 인물 자리 (피그마 462:7624 기준 1440×900, 화면 가운데에서 잰 거리). 내 자리는 늘 오른쪽 아래(피그마 "조카 · 나") */
 const SLOTS = ["tl", "tr", "bl", "me", "ml"] as const;
@@ -34,9 +29,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
   onCard(t: CardTarget): void;
 }) {
   const { state, actions } = useRoom();
-  const remaining = useCountdown(state.deadline, state.clockOffset);
-  const { mesh, chat } = useVoice();
-  const meshSnap = useMeshSnapshot(mesh);
+  const { chat } = useVoice();
   const speech = useVoiceChatSnapshot(chat);
   const [log, setLog] = useState(false);
   const [text, setText] = useState("");
@@ -49,7 +42,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
     if (introDone) chat?.stop();
   }, [introDone, chat]);
   const ready = v.viewerId !== null && v.ready.includes(v.viewerId);
-  const speaking = new Set(meshSnap.speaking.map((id) => (id === "me" ? v.viewerId : id)));
+  const speaking = useSpeaking(v);
 
   // 나를 오른쪽 아래에, 나머지는 순서대로
   const others = v.players.filter((p) => p.id !== v.viewerId);
@@ -73,73 +66,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
     <div className={styles.scene}>
       <div className={styles.backdrop} aria-hidden="true" />
 
-      <div className={styles.hud}>
-        <h1 className={styles.title} aria-live="polite">
-          {v.story.title} <span className={styles.dot}>·</span> <span className={styles.phase}>오프닝</span>
-        </h1>
-        <InfoButton label="규칙 보기" onClick={onRules} />
-        {spectator && <span className={styles.tag}>관전 중</span>}
-        <span className={styles.timer} aria-label="남은 시간">
-          <span className={styles.timerDot} aria-hidden="true" />
-          {remaining === null ? "" : formatTime(remaining)}
-        </span>
-      </div>
-
-      {(mesh || chat) && !spectator && (
-        <div className={styles.voiceBar}>
-          <Volume2 size={14} aria-hidden="true" />
-          <span className={styles.voiceLabel}>오프닝 · 모두</span>
-          {mesh ? (
-            <>
-              <ul className={styles.heard} aria-label="함께 듣는 사람">
-                {v.players.map((p) => (
-                  <li key={p.id} className={styles.heardDot} data-me={p.id === v.viewerId || undefined} data-on={speaking.has(p.id) || undefined} title={p.name}>
-                    {p.name.slice(0, 1)}
-                  </li>
-                ))}
-              </ul>
-              {speaking.size > 0 && (
-                <>
-                  <Level />
-                  <span className={styles.voiceWho} role="status">{v.players.filter((p) => speaking.has(p.id)).map((p) => p.name).join(", ")}</span>
-                </>
-              )}
-              <span className={styles.voiceRule} aria-hidden="true" />
-              <button
-                type="button"
-                className={styles.voiceBtn}
-                data-on={meshSnap.micOn || undefined}
-                aria-pressed={meshSnap.micOn}
-                aria-label={meshSnap.micOn ? "마이크 끄기" : "마이크 켜기"}
-                disabled={meshSnap.micPending}
-                onClick={() => void mesh.setMic(!meshSnap.micOn)}
-              >
-                {meshSnap.micOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
-              </button>
-            </>
-          ) : (
-            <>
-              <span className={styles.voiceWho} role="status">
-                {!speech.supported ? "이 브라우저는 음성 입력을 지원하지 않아요" : speech.status === "listening" ? "듣는 중" : "음성 입력 꺼짐"}
-              </span>
-              <span className={styles.voiceRule} aria-hidden="true" />
-              <button
-                type="button"
-                className={styles.voiceBtn}
-                data-on={speech.status === "listening" || undefined}
-                aria-pressed={speech.status === "listening"}
-                aria-label={speech.status === "listening" ? "음성 입력 끄기" : "음성 입력 켜기"}
-                disabled={!speech.supported || introDone}
-                onClick={() => (speech.status === "listening" ? chat?.stop() : chat?.start())}
-              >
-                {speech.status === "listening" ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      <div className={styles.leave}>{spectator ? <SpectatorLeave /> : <LeaveButton />}</div>
+      <SceneHud v={v} phaseLabel="오프닝" spectator={spectator} onRules={onRules} voiceLabel="오프닝 · 모두" voiceOff={introDone} />
 
       {narrShort && (
         <p className={styles.narrator} title={lastNarr}>
@@ -241,13 +168,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
         <Feed items={items} />
       </section>
 
-      {v.you && (
-        <button type="button" className={styles.folder} aria-label="사건 파일 열기" onClick={onCase}>
-          <span className={styles.folderTilt}>
-            <FolderCover title={me?.role.name ?? ""} sub={me?.name ?? ""} story={v.story.title} cardName={me?.name ?? ""} cardRole={me?.role.name ?? ""} />
-          </span>
-        </button>
-      )}
+      <MyFolder v={v} onCase={onCase} />
     </div>
   );
 }
@@ -284,17 +205,4 @@ function useBubbles(messages: Named["messages"]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [id, b] of Object.entries(seen)) if (now - b.at < BUBBLE_MS) out[id] = b.text;
   return out;
-}
-
-/** 말하는 중 막대 (피그마 voice/level 342:2005) */
-function Level() {
-  return (
-    <span className={styles.level} aria-hidden="true">
-      <i style={{ height: 6 }} />
-      <i style={{ height: 12 }} />
-      <i style={{ height: 8 }} />
-      <i style={{ height: 14 }} />
-      <i style={{ height: 5 }} />
-    </span>
-  );
 }
