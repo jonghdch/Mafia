@@ -205,8 +205,9 @@ describe("MM_PLAY_01 progress lines in the chat (사용자 2026-10-20)", () => {
     room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
     room.emit("mview", mview({ phase: "investigate", round: 1, messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
     room.emit("mview", mview({ phase: "discuss", round: 1, messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
-    // 토론에서는 탁자 아래로 대화 칸이 새로 그려지므로 토론 멘트가 뜬 뒤에 읽는다
-    await screen.findByText(/1라운드 토론이에요/);
+    // 토론 장면(피그마 691:7332)도 전체 대화는 오른쪽 [기록] 탭. 사회자 칸에 토론 멘트가 뜬 뒤에 펼쳐 읽는다
+    await screen.findAllByText(/1라운드 토론이에요/);
+    await user.click(screen.getByRole("button", { name: /기록/ }));
     const lines = within(screen.getByRole("region", { name: "대화" })).getAllByRole("listitem").map((li) => li.textContent);
     // 조사 시작 멘트는 없앰 (사용자 2026-10-23 "…문구 빼고")
     expect(lines.at(-2)).toContain("저는 집사예요.");
@@ -240,10 +241,11 @@ describe("MM_PLAY_01 progress lines in the chat (사용자 2026-10-20)", () => {
 
 describe("MM_PLAY_01 story, map and player cards on demand (사용자 2026-10-20)", () => {
   // 참가자는 사건 개요·지도를 사건 파일에서 보므로 머리줄 [사건 개요]·[지도]는 관전자에게만 (Claude 판단, 2026-10-23). [규칙]은 모두
-  const watching = (over: Partial<MysteryView> = {}) => open(mview({ viewerId: null, you: null, phase: "discuss", round: 1, ...over }), { spectator: true });
+  // 머리줄이 남은 지목 화면에서 본다 (토론은 피그마 장면이라 머리줄이 없다, 2026-11-25)
+  const watching = (over: Partial<MysteryView> = {}) => open(mview({ viewerId: null, you: null, phase: "accuse", round: 1, ...over }), { spectator: true });
 
   it("players have no header [사건 개요]/[지도] (they are in the case file); rules stay as (i)", async () => {
-    await open(mview({ phase: "discuss", round: 1 }));
+    await open(mview({ phase: "accuse", round: 1 }));
     const header = document.querySelector("header")!;
     expect(within(header).queryByRole("button", { name: "사건 개요" })).toBeNull();
     expect(within(header).queryByRole("button", { name: "지도" })).toBeNull();
@@ -252,13 +254,13 @@ describe("MM_PLAY_01 story, map and player cards on demand (사용자 2026-10-20
 
   // 머리줄 규칙 = 제목 바로 오른쪽 (i), 남은 시간은 가운데 칸 (사용자 2026-10-23 "헤더의 규칙을 (i)로 바꾸고 저택 살인사건 · 3라운드 토론 바로 오른쪽에 둬. 타이머는 헤더의 한 가운데에 둬야함")
   it("header: title + (i) on the left (no [규칙] text button), the timer in the middle column, [나가기] right", async () => {
-    await open(mview({ phase: "discuss", round: 3 }));
+    await open(mview({ phase: "accuse", round: 3 }));
     const header = document.querySelector("header")!;
     expect(within(header).queryByRole("button", { name: "규칙" })).toBeNull();
     expect(within(header).queryByText("규칙")).toBeNull();
     const info = within(header).getByRole("button", { name: "규칙 보기" });
     const title = within(header).getByRole("heading", { level: 1 });
-    expect(title).toHaveTextContent("저택 살인사건 · 3라운드 토론");
+    expect(title).toHaveTextContent("저택 살인사건 · 범인 지목");
     expect(title.nextElementSibling).toBe(info);
     expect(header.children[0]).toContainElement(info);
     expect(header.children[1]).toHaveAccessibleName("남은 시간");
@@ -318,7 +320,7 @@ describe("MM_PLAY_01 story, map and player cards on demand (사용자 2026-10-20
 
 describe("MM_PLAY_01 players row", () => {
   it("shows role before name (사용자 2026-10-20), persona names with the nickname small", async () => {
-    await open(mview({ phase: "discuss", round: 1 }), { seats: { ai1: { personaName: "에이다" } } });
+    await open(mview({ phase: "accuse", round: 1 }), { seats: { ai1: { personaName: "에이다" } } });
     const row = screen.getByRole("list", { name: "참가자" });
     expect(row).toHaveTextContent("조카민지");
     expect(row).toHaveTextContent("집사에이다(안개)");
@@ -499,7 +501,8 @@ describe("MM_PLAY_01 discuss", () => {
         { clues: [{ id: "will", text: "고친 유언장", round: 1, locationId: "study", revealed: false }], seen: [{ round: 1, locationId: "study", with: ["ai1"] }] },
       ),
     );
-    expect(screen.getByText("저는 정원에 있었어요.")).toBeInTheDocument();
+    // 말풍선과 [기록] 둘 다에 있다
+    expect(screen.getAllByText("저는 정원에 있었어요.").length).toBeGreaterThan(0);
     await user.type(screen.getByRole("textbox", { name: "메시지" }), "저는 서재에 갔어요{Enter}");
     expect(room.sentOf("speak")[0]!.payload).toEqual({ text: "저는 서재에 갔어요" });
     // 마지막이 아닌 토론은 모두 [조사하기]를 누르면 넘어간다 (사용자 2026-11-19)
@@ -526,7 +529,33 @@ describe("MM_PLAY_01 discuss", () => {
     const { room } = await open(mview({ phase: "discuss", round: 2, lastRound: true, canAddRound: true }));
     act(() => room.setState({ hostId: "ai1" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "결론 내리기" })).toBeNull());
-    expect(screen.getByText("방장이 다음 라운드로 갈지, 결론을 낼지 정해요.")).toBeInTheDocument();
+    // 피그마 691:7997 문구
+    expect(screen.getByText("방장이 결론을 내리면 범인 지목으로 넘어가요.")).toBeInTheDocument();
+  });
+
+  // 토론은 피그마 장면 하나 (사용자 2026-11-25 "토론 헤더도 다르잖아"): 옛 머리줄·참가자 줄 없이 장면 머리와 사람 카드
+  it("is one scene: scene HUD title, no old header or players row, people as cards around the table", async () => {
+    await open(mview({ phase: "discuss", round: 2 }));
+    expect(document.querySelector("header")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("저택 살인사건 · 2라운드 토론");
+    const people = screen.getByRole("list", { name: "참가자" });
+    expect(within(people).getAllByRole("button", { name: /프로필 카드/ })).toHaveLength(4);
+    expect(screen.getByRole("region", { name: "탁자" })).toBeInTheDocument();
+  });
+
+  it("[조사하기] puts ✓ under my name; pressing it again takes it back", async () => {
+    const { room, user } = await open(mview({ phase: "discuss", round: 1, ready: ["h1", "ai2"] }));
+    const people = screen.getByRole("list", { name: "참가자" });
+    expect(within(people).getAllByText("✓ 조사하기")).toHaveLength(2);
+    const btn = screen.getByRole("button", { name: "조사하기" });
+    expect(btn).toHaveAttribute("aria-pressed", "true");
+    await user.click(btn);
+    expect(room.sentOf("unready")).toHaveLength(1);
+  });
+
+  it("the moderator pill says how this discussion ends (피그마 사회자 칸)", () => {
+    expect(mysteryNarrate(mview({ phase: "investigate", round: 1 }), mview({ phase: "discuss", round: 1 }))).toEqual(["1라운드 토론이에요. 모두 [조사하기]를 누르면 2라운드 조사로 넘어가요."]);
+    expect(mysteryNarrate(mview({ phase: "investigate", round: 2 }), mview({ phase: "discuss", round: 2, lastRound: true }))).toEqual(["2라운드 토론이에요. 마지막 토론이에요. 끝나면 범인을 지목해요."]);
   });
 });
 
@@ -769,7 +798,7 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23, 피그마 파일철 펼침
   });
 
   it("[사건 파일] sits at the right end of the players row; [공개된 단서] is gone (사용자 2026-11-24)", async () => {
-    await open(mview({ phase: "discuss", round: 1, revealed: [{ id: "mud", text: "흙 발자국", by: "ai1" }] }));
+    await open(mview({ phase: "accuse", round: 1, revealed: [{ id: "mud", text: "흙 발자국", by: "ai1" }] }));
     const caseBtn = screen.getByRole("button", { name: "사건 파일" });
     expect(caseBtn.closest("header")).toBeNull();
     expect(screen.queryByRole("button", { name: /공개된 단서/ })).toBeNull();

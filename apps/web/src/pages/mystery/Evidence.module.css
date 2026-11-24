@@ -272,65 +272,73 @@
 
 /* ── 토론 패널: 오른쪽 넓은 3열, 어두운 반투명 유리 (피그마 4·토론 "봉투 열기") ── */
 .panel {
+  /* 피그마 "drawer (내 자료)" 680:7131: 960,60 · 480×837, 어두운 반투명 유리 */
   position: fixed;
-  top: 56px;
+  top: 60px;
   right: 0;
-  bottom: 0;
+  bottom: 3px;
   z-index: 35;
   width: min(480px, 100vw);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-4) 120px;
-  border-left: 1px solid var(--color-border-strong);
-  background: oklch(0.16 0.01 30 / 0.72);
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
-  overflow-y: auto;
-}
-.panelHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.panelTitle {
-  font-size: 15px;
-  font-weight: 650;
-}
-.panelClose {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
-}
-.panelHint {
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
+  padding: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px 0 0 0;
+  background: rgba(15, 13, 11, 0.45);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  overflow: clip;
 }
 .panelEmpty {
+  padding: 12px;
   font-size: var(--text-small);
-  color: var(--color-text-faint);
+  color: #ede3d1;
 }
+/* sheet · 내 자료: 456×810, 안쪽 12, 칸 사이 10 */
 .panelGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+  height: 100%;
   margin: 0;
-  padding: 0;
+  padding: 12px;
   list-style: none;
+  background: rgba(22, 18, 15, 0.35);
+  overflow-y: auto;
 }
+/* tile: 그림 칸 137.33×96 + 이름 11px */
 .panelItem {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: calc((100% - 20px) / 3);
   cursor: grab;
   touch-action: none;
 }
 .panelItem[data-dragging] {
-  opacity: 0.35;
+  opacity: 0.3;
+}
+.panelThumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+/* 사진은 피그마처럼 그림 칸 높이에 맞춘 폴라로이드 (83.5×96) */
+.panelThumb[data-kind="photo"] > * {
+  width: 83.5px;
+}
+.panelName {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: normal;
+  color: #ede3d1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* 키보드 대체 경로: 포커스하면 자료 위에 보인다 */
 .keyPlace {

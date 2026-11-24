@@ -180,10 +180,16 @@ describe("토론: 봉투 패널 → 탁자", () => {
     expect(within(panel).getByText("쓴 찻잔")).toBeInTheDocument();
   });
 
-  it("the panel closes with its X and when the phase changes", async () => {
+  // 피그마 drawer 에는 X 가 없다 (사용자 2026-11-25 "피그마랑 똑같이"): 봉투를 다시 누르거나 Esc
+  it("the panel closes by pressing the envelope again, with Esc, and when the phase changes", async () => {
     const { room, user } = await open(mview());
     await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
-    await user.click(within(screen.getByRole("complementary", { name: "봉투" })).getByRole("button", { name: "봉투 닫기" }));
+    const panel = screen.getByRole("complementary", { name: "봉투" });
+    expect(within(panel).queryByRole("button", { name: "봉투 닫기" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "봉투 닫기" }));
+    expect(screen.queryByRole("complementary", { name: "봉투" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("complementary", { name: "봉투" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
     act(() => room.emit("mview", mview({ phase: "accuse" })));

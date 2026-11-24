@@ -18,6 +18,7 @@ import { MysteryCasting } from "./MysteryCasting";
 import { MysteryRole } from "./MysteryRole";
 import { useCountdown } from "../lib/useCountdown";
 import styles from "./MysteryPlay.module.css";
+import { Discuss } from "./mystery/Discuss";
 import { Ending } from "./mystery/Ending";
 import { Envelope } from "./mystery/Envelope";
 import { FoundClues } from "./mystery/FoundClues";
@@ -71,13 +72,15 @@ export function MysteryPlay() {
   // 대본 읽기가 끝나면 오프닝 전에 참가자 소개 (사용자 2026-10-23). 서버는 그동안 대본 읽기 단계에 머문다
   if (state.phase === "lineup") return <Lineup />;
   if (v.phase === "reading") return <MysteryRole v={v} spectator={spectator} />;
-  // 토론·지목은 탁자 장면: 카펫(Table 의 tableBackdrop)이 본문 뒤 화면 전체에 깔린다 (사용자 2026-11-24)
-  const tableScene = v.phase === "discuss" || v.phase === "accuse";
+  // 지목은 탁자 장면: 카펫(Table 의 tableBackdrop)이 본문 뒤 화면 전체에 깔린다 (사용자 2026-11-24)
+  const tableScene = v.phase === "accuse";
   // 오프닝은 머리줄·참가자 줄 없이 장면 하나 (피그마 462:7624, 사용자 2026-11-24)
   const opening = v.phase === "opening";
   // 조사도 장면 하나 (피그마 482:6553 · 350:1702, 사용자 2026-11-25)
   const investigate = v.phase === "investigate";
-  const scene = opening || investigate;
+  // 토론도 장면 하나 (피그마 섹션 465:7042, 사용자 2026-11-25 "피그마랑 똑같이 해달라니까")
+  const discuss = v.phase === "discuss";
+  const scene = opening || investigate || discuss;
   return (
     <div className={styles.page} data-scene={tableScene ? "table" : undefined}>
       {opening && <Opening v={named} spectator={spectator} onRules={() => setSheet("rules")} onCase={() => setSheet("case")} onCard={setCardOf} />}
@@ -92,6 +95,7 @@ export function MysteryPlay() {
           onCard={setCardOf}
         />
       )}
+      {discuss && <Discuss v={named} spectator={spectator} onRules={() => setSheet("rules")} onCase={() => setSheet("case")} onCard={setCardOf} />}
       {!scene && (
         <>
       <header className={`${styles.header} ${!v.you ? styles.headerMany : ""}`}>

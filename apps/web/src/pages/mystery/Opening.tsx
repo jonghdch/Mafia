@@ -10,7 +10,7 @@ import styles from "./Opening.module.css";
 import { Level, MyFolder, SceneHud, useSpeaking } from "./SceneHud";
 
 /** 인물 자리 (피그마 462:7624 기준 1440×900, 화면 가운데에서 잰 거리). 내 자리는 늘 오른쪽 아래(피그마 "조카 · 나") */
-const SLOTS = ["tl", "tr", "bl", "me", "ml"] as const;
+export const SLOTS = ["tl", "tr", "bl", "me", "ml"] as const;
 /** 말풍선은 말한 뒤 7초만 (사용자 2026-11-25 "채팅 친 이후 7초 뒤에는 채팅 박스가 닫혔으면") */
 export const BUBBLE_MS = 7000;
 
@@ -167,7 +167,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
  * 사람마다 마지막 말을 처음 본 때부터 BUBBLE_MS 동안만 돌려준다. 새로 말하면 다시 7초.
  * 시각은 내 화면 기준 (서버 시각이 아니라 받은 때, Claude 판단)
  */
-function useBubbles(messages: Named["messages"]): Record<string, string> {
+export function useBubbles(messages: Named["messages"]): Record<string, string> {
   const [seen, setSeen] = useState<Record<string, { i: number; text: string; at: number }>>({});
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

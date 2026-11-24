@@ -18,8 +18,11 @@ export function toPlace(name: string): string {
  * 옮긴 사람 화면에만, 그 사람이 간 장소로 (사용자 2026-10-23 "서재로 이동했어요. 같은 장소에 있는 사람과만 이야기할 수 있습니다.라는 문구를 띄우고 장소에 대한건 해당 유저한테 맞춰서 해야지")
  */
 export const moveLine = (place: string) => `${toPlace(place)} 이동했어요. 같은 장소에 있는 사람과만 이야기할 수 있습니다.`;
-export const discussLine = (round: number) =>
-  `${round}라운드 토론이에요. 찾은 단서를 공개할지 골라 이야기를 나눠 보세요. 모두 [다음으로]를 누르면 넘어가요.`;
+/** 토론 시작 멘트 = 피그마 토론 프레임의 사회자 칸 그대로 (691:7332 · 372:2121, 사용자 2026-11-25 "피그마랑 똑같이") */
+export const discussLine = (round: number, last: boolean) =>
+  last
+    ? `${round}라운드 토론이에요. 마지막 토론이에요. 끝나면 범인을 지목해요.`
+    : `${round}라운드 토론이에요. 모두 [조사하기]를 누르면 ${round + 1}라운드 조사로 넘어가요.`;
 export const ACCUSE_LINE = "범인을 지목할 시간이에요. 범인이라고 생각하는 사람을 골라 주세요.";
 
 /**
@@ -37,7 +40,7 @@ export function mysteryNarrate(prev: MysteryView | null, next: MysteryView): str
     case "opening":
       return [next.story.intro, OPENING_LINE];
     case "discuss":
-      return [discussLine(next.round)];
+      return [discussLine(next.round, next.lastRound)];
     case "accuse":
       return [ACCUSE_LINE];
     default:

@@ -1,9 +1,8 @@
 import type { MysteryView } from "@mafia/engine";
-import { X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRoom } from "../../lib/RoomContext";
 import { arrowMove, percentIn, startDrag } from "./drag";
-import { EvidencePiece, evidenceLabel, myEvidence, type Evidence } from "./Evidence";
+import { EvidencePiece, evidenceLabel, evidenceTag, myEvidence, type Evidence } from "./Evidence";
 import styles from "./Evidence.module.css";
 
 /** 탁자 상자 표시. 봉투 패널에서 끌어 놓을 곳을 이것으로 찾는다 */
@@ -60,7 +59,7 @@ export function Envelope({ v }: { v: MysteryView }) {
   return (
     <>
       {open && mode === "spread" && <Spread v={v} items={items} />}
-      {open && mode === "panel" && <Panel v={v} items={items} onClose={() => setOpen(false)} />}
+      {open && mode === "panel" && <Panel v={v} items={items} />}
       <button
         type="button"
         className={styles.envelope}
@@ -167,7 +166,7 @@ function Spread({ v, items }: { v: MysteryView; items: Evidence[] }) {
 }
 
 /** 토론·지목: 3열 패널. 탁자로 끌어다 놓거나, 키보드로는 [탁자에 놓기] (접근성 대체 경로) */
-function Panel({ v, items, onClose }: { v: MysteryView; items: Evidence[]; onClose: () => void }) {
+function Panel({ v, items }: { v: MysteryView; items: Evidence[] }) {
   const { actions } = useRoom();
   const [drag, setDrag] = useState<{ e: Evidence; x: number; y: number } | null>(null);
   const panel = useRef<HTMLElement>(null);
@@ -181,13 +180,10 @@ function Panel({ v, items, onClose }: { v: MysteryView; items: Evidence[]; onClo
   return (
     <>
       <aside ref={panel} className={styles.panel} aria-label="봉투">
-        <div className={styles.panelHead}>
-          <h2 className={styles.panelTitle}>봉투</h2>
-          <button type="button" className={styles.panelClose} aria-label="봉투 닫기" onClick={onClose}>
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <p className={styles.panelHint}>끌어서 탁자에 놓으면 모두에게 공개돼요. 놓은 자료는 다시 가져올 수 없어요.</p>
+        {/* 제목·닫기·안내 줄은 피그마 "drawer (내 자료)"에 없어 화면에서 뺐다 (사용자 2026-11-25 "피그마랑 똑같이").
+            닫기는 봉투를 다시 누르거나 Esc. 안내는 화면 읽기용으로만 남긴다 */}
+        <h2 className="sr-only">봉투</h2>
+        <p className="sr-only">끌어서 탁자에 놓으면 모두에게 공개돼요. 놓은 자료는 다시 가져올 수 없어요.</p>
         {shown.length === 0 ? (
           <p className={styles.panelEmpty} role="status">
             봉투에 남은 자료가 없어요.
@@ -213,7 +209,12 @@ function Panel({ v, items, onClose }: { v: MysteryView; items: Evidence[]; onClo
                   });
                 }}
               >
-                <EvidencePiece v={v} e={e} small />
+                {/* 피그마 tile: 그림 칸 137×96 + 이름 한 줄 */}
+                <span className={styles.panelThumb} data-kind={e.kind}>
+                  <EvidencePiece v={v} e={e} small />
+                </span>
+                {/* 단서 원문은 카드에 이미 있어 이름 줄에는 라운드·장소 (증거물 이름은 보기에 없다) */}
+                <span className={styles.panelName} aria-hidden="true">{e.kind === "photo" ? `사진 · ${evidenceTag(v, e)}` : `단서 · ${evidenceTag(v, e)}`}</span>
                 {/* 끌기를 못 쓰는 사람용: 포커스하면 보이는 버튼. 탁자 빈 쪽에 놓인다 */}
                 <button type="button" className={styles.keyPlace} aria-label={`${evidenceLabel(v, e)} 탁자에 놓기`} onClick={() => put(e)}>
                   탁자에 놓기

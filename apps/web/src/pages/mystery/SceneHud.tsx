@@ -56,7 +56,7 @@ export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard,
         {!spectator && <VoiceBar v={v} label={voiceLabel} heard={heard ?? v.players} off={voiceOff} />}
         {beside}
       </div>
-      <div className={styles.leave}>{spectator ? <SpectatorLeave /> : <LeaveButton />}</div>
+      <div className={styles.leave}>{spectator ? <SpectatorLeave /> : <LeaveButton icon />}</div>
     </>
   );
 }

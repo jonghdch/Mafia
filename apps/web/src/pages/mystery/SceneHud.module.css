@@ -138,10 +138,14 @@
   outline-offset: 2px;
 }
 
+/* 나가기 아이콘 단추: 피그마 hud-right 1343,14 · 28×28 (단추 32 라 2px 바깥) */
 .leave {
-  right: 28px;
+  right: 67px;
   top: 12px;
   z-index: 3;
+}
+.leave button {
+  color: var(--color-text);
 }
 
 /* 오른쪽 아래 내 파일철 (닫힘, 20%만 보임). 누르면 사건 파일 */

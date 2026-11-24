@@ -84,7 +84,8 @@ function mview(over: Partial<MysteryView> = {}): MysteryView {
   return {
     viewerId: "h1",
     story: { id: "test-mansion", title: "저택 살인사건", intro: "", rounds: 2, map: { image: "test-mansion", locations: [{ id: "study", name: "서재", x: 1, y: 1 }] } },
-    phase: "discuss",
+    // 대화 칸의 음성 단추·상태 줄(VoiceControls)이 있는 지목 화면에서 본다. 토론은 피그마 장면이라 머리 가운데 막대로 바뀌었다 (2026-11-25)
+    phase: "accuse",
     round: 1,
     players: [
       { id: "h1", name: "민지", isAI: false, role: { id: "niece", name: "조카", profile: "" } },

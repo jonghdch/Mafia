@@ -22,7 +22,7 @@ export function tiltOf(id: string): number {
  * 자료를 누르면(Enter·Space 도) 그 자리에서 1.2배로 커진다. 다시 누르기·바깥 누르기·Esc 면 원래 크기 (사용자 2026-11-24).
  * 확대는 내 화면에서만 (서버로 보내지 않음, Claude 판단). 조금이라도 끌면(drag.ts DRAG_START) 끌기로 보고 확대하지 않는다
  */
-export function Table({ v, canMove }: { v: MysteryView; canMove: boolean }) {
+export function Table({ v, canMove, className }: { v: MysteryView; canMove: boolean; /** 장면 안 자리 (토론 장면이 탁자 칸을 피그마 자리에 둔다) */ className?: string }) {
   const { actions } = useRoom();
   const box = useRef<HTMLDivElement>(null);
   // 끄는 동안·보낸 뒤 서버 보기가 오기 전까지 내 화면에서 먼저 옮겨 둔다
@@ -59,7 +59,7 @@ export function Table({ v, canMove }: { v: MysteryView; canMove: boolean }) {
   if (zoomed && !v.table.some((t) => t.id === zoomed)) setZoomed(null);
 
   return (
-    <section className={styles.table} aria-labelledby="mm-table">
+    <section className={`${styles.table} ${className ?? ""}`} aria-labelledby="mm-table">
       {/* 화면 전체 카펫 (피그마 토론 배경). 본문 뒤에 깔린다 (MysteryPlay .page[data-scene="table"]) */}
       <div className={styles.tableBackdrop} aria-hidden="true" />
       <h2 id="mm-table" className="sr-only">

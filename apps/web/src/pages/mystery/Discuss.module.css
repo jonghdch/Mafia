@@ -1,0 +1,57 @@
+/* MM_PLAY_01 토론 (피그마 섹션 465:7042). 오프닝 모양(Opening.module.css)에 토론에만 있는 것만 더한다.
+   자리 값은 1440×900 프레임 기준, 가로는 화면 가운데(50%)에서 잰 거리 */
+.scene {
+  background: #0b0808;
+}
+
+/* 사회자 칸: 두 문장을 한 줄로 (피그마 691:7388). 좁으면 말줄임 */
+.narrator {
+  white-space: nowrap;
+}
+.narrText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 탁자 칸 = 피그마 러그 자리 1180×780 (130,70). 자료 자리(%)가 이 칸 기준이라 모두 같은 탁자를 본다.
+   화면이 작으면 가운데를 기준으로 줄어든다 */
+.table {
+  --tw: min(1180px, calc(100vw - 32px));
+  --th: min(780px, calc(100vh - 120px));
+  left: calc(50% - var(--tw) / 2);
+  top: calc(50% - var(--th) / 2);
+  z-index: 1;
+  width: var(--tw);
+  height: var(--th);
+  margin: 0;
+}
+.table > div {
+  height: 100%;
+}
+
+/* 사람 카드는 탁자 자료 위 (카드를 눌러 프로필을 볼 수 있게) */
+.people {
+  z-index: 2;
+}
+
+/* [조사하기]를 누른 사람: 이름표 아래 초록 글 (피그마 "✓ 조사하기") */
+.readyMark {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: normal;
+  color: var(--color-success, #73c385);
+  white-space: nowrap;
+}
+
+/* 아래 입력 줄: 피그마 340,846 · 760 폭 (아래 16px) */
+.bottom {
+  bottom: 16px;
+}
+/* 마지막 라운드 참가자: 입력 칸 오른쪽 안내 (피그마 691:7997) */
+.hostNote {
+  flex: none;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
