@@ -6,6 +6,7 @@ import { cleanText, hashPassword, isValidPassword, parseAiPersona, type AiPerson
 import type { Visibility } from '../protocol.js';
 import { ChatLineSchema, MafiaState, SeatSchema } from '../state.js';
 import { parseRoles } from './messages.js';
+import { DEFAULT_TALK_MODE } from './voice.js';
 
 // 대기실: 첫 방 상태·방 설정·밤낮 길이·AI 자리·대기실 채팅. 방장 확인·게임 중 여부는 부르는 쪽(MafiaRoom)이 먼저 본다.
 
@@ -52,6 +53,7 @@ export function initialState(name: string, visibility: Visibility, capacity: num
   st.deadline = 0;
   st.serverNow = Date.now();
   st.gameResult = '';
+  st.talkMode = DEFAULT_TALK_MODE;
   return st;
 }
 

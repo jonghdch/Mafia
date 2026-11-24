@@ -23,6 +23,7 @@ import * as members from './membership.js';
 import { authError, type Auth } from './membership.js';
 import { parseGameAction, parseMysteryAction, parseRoles } from './messages.js';
 import { saveReplay } from './replay.js';
+import { parseSignal, parseTalkMode, talkModeChange, voicePeers, VoiceRoster } from './voice.js';
 
 // Colyseus 방 수명주기와 메시지 연결만 맡는다. 명부 = membership.ts, 대기실 설정·AI 자리 = lobby.ts,
 // 판 만들기 = gameLifecycle.ts, 사건 일지 = replay.ts, 입력 검사 = messages.ts.
@@ -53,6 +54,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private scenario: Scenario | null = null;
   /** 이번 판의 사건 일지 번호. 저장에 실패했거나 아직 안 끝났으면 null */
   private replayId: number | null = null;
+  /** 음성 방식: 자리별로 마지막에 알린 연결 상대 (voice.ts) */
+  private readonly voice = new VoiceRoster();
 
   onCreate(options: unknown) {
     const o = (options ?? {}) as Record<string, unknown>;
@@ -92,7 +95,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const scenario = getScenario(o.scenarioId);
     // 머피아(범인 쪽 살인)는 없앴다 (사용자 2026-11-17 "범인이 유저를 죽이지는 못하게 하자"). 옛 클라이언트가 보내는 murder 는 무시한다
     const min = scenario ? scenario.players.min : 0;
+    // 대화 방식 (사용자 2026-11-24). 없으면 일반 채팅
+    const talkMode = parseTalkMode(o.talkMode);
     if (
+      !talkMode ||
       !scenario ||
       capacity < min || capacity > scenario.players.max
     ) {
@@ -108,6 +114,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.story = scenario.title;
     st.minPlayers = min;
     st.maxPlayers = scenario.players.max;
+    st.talkMode = talkMode;
     this.setState(st);
     this.syncMeta();
     this.registerMessages();
@@ -176,6 +183,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (!seatId) return;
     this.m.reconnecting.add(seatId);
     if (!specId) members.setConnected(this.state, seatId, false);
+    if (!specId) this.syncVoice();
     // lobby: a shorter window; when it runs out onLeave removes the seat as for any leave
     const wait = this.allowReconnection(client, this.session ? timers.reconnectSeconds : timers.lobbyReconnectSeconds);
     this.m.reconnectWaits.set(seatId, wait);
@@ -202,6 +210,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.state.serverNow = Date.now();
     this.fixHost();
     client.send('you', { seatId });
+    this.syncVoice(seatId);
     if (this.session) {
       client.send(this.session.viewChannel, this.session.view(seatId));
       if (this.session instanceof GameSession) client.send('privateChats', this.session.chatsFor(seatId));
@@ -269,6 +278,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.onMember('invite', (client, msg) => this.reply(client, this.invite(client, msg)));
     this.onMember('persona', (client, msg) => this.reply(client, this.setPersona(client, msg)));
     this.onMember('backToLobby', (client) => this.reply(client, this.backToLobby(client)));
+    // 음성 방식의 연결 신호 중계 (사용자 2026-11-24). 지금 연결 상대가 아닌 사람에게 가는 신호는 버린다
+    this.onMember('rtcSignal', (client, msg) => this.relaySignal(client, msg));
     this.onMember('getInviteToken', (client) => {
       if (!this.m.sessionToSeat.has(client.sessionId)) return this.sendError(client, 'not_member');
       this.inviteToken ??= randomBytes(16).toString('hex');
@@ -312,10 +323,38 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   private setRoom(msg: unknown): Outcome {
-    const r = lobby.setRoom(this.state, { mystery: !!this.scenario, passwordHash: this.passwordHash }, msg);
-    if (!r.ok) return r;
-    this.passwordHash = r.passwordHash;
+    // 대화 방식은 머더 미스터리만, 게임 전에만 (사용자 2026-11-24). 게임 중 거절은 inLobbyAsHost 가 한다
+    const talk = talkModeChange(!!this.scenario, msg);
+    if (!talk.ok) return talk;
+    if (talk.rest) {
+      const r = lobby.setRoom(this.state, { mystery: !!this.scenario, passwordHash: this.passwordHash }, msg);
+      if (!r.ok) return r;
+      this.passwordHash = r.passwordHash;
+    }
+    if (talk.mode) this.state.talkMode = talk.mode;
     return { ok: true };
+  }
+
+  /** 음성 방식: 보낸 사람과 받는 사람이 지금 서로 들리는 사이일 때만 연결 신호를 넘긴다 (조사 중 다른 장소면 버림) */
+  private relaySignal(client: Client, msg: unknown) {
+    const from = this.m.sessionToSeat.get(client.sessionId);
+    if (!from) return this.sendError(client, 'not_member');
+    const signal = parseSignal(msg);
+    if (!signal) return this.sendError(client, 'invalid_payload');
+    const session = this.session instanceof MysterySession ? this.session : undefined;
+    if (!voicePeers(this.state, session, from).includes(signal.to)) return;
+    this.m.clientBySeat.get(signal.to)?.send('rtcSignal', { from, kind: signal.kind, data: signal.data });
+  }
+
+  /** 연결 상대가 바뀐 사람에게만 'voicePeers' 를 보낸다. force = 그 자리에는 바뀌지 않았어도 다시 보낸다 (재접속) */
+  private syncVoice(force?: string) {
+    const session = this.session instanceof MysterySession ? this.session : undefined;
+    this.voice.sync(
+      this.m.clientBySeat.keys(),
+      (id) => voicePeers(this.state, session, id),
+      (id, peers) => this.m.clientBySeat.get(id)?.send('voicePeers', { peers }),
+      force,
+    );
   }
 
   private kick(client: Client, msg: unknown): Outcome {
@@ -513,6 +552,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (!session) return;
     const ch = session.viewChannel;
     for (const [seatId, client] of this.m.clientBySeat) client.send(ch, session.view(seatId));
+    this.syncVoice();
     if (this.m.clientBySpectator.size === 0) return;
     const pub = session.publicView(); // 관전자 모두 같은 공개 view
     for (const client of this.m.clientBySpectator.values()) client.send(ch, pub);
@@ -523,6 +563,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const status: RoomStatus = this.session ? 'playing' : total >= this.state.capacity ? 'full' : 'waiting';
     this.state.status = status;
     this.syncMeta();
+    this.syncVoice();
   }
 
   private syncMeta() {
