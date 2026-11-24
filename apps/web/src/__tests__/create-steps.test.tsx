@@ -103,7 +103,7 @@ describe("room create: murder mystery stories", () => {
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0]![0]).toEqual({
-      kind: "mystery", name: "저택 살인사건", visibility: "public", scenarioId: "test-mansion", capacity: 4,
+      kind: "mystery", name: "저택 살인사건", visibility: "public", scenarioId: "test-mansion", capacity: 4, talkMode: "text",
     });
     await waitFor(() => expect(loc()).toBe("/r/MYST"));
   });

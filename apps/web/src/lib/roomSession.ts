@@ -6,6 +6,7 @@ import { mysteryNarrate } from "./mysteryNarration";
 import { recordGame } from "./personaRecord";
 import { bufferMessages, drainMessages } from "./earlyMessages";
 import { ROLE_LABEL } from "./gameText";
+import { toTalkMode, type TalkMode } from "./talkMode";
 import {
   DISCUSSION_LINE,
   FINAL_VOTE_LINE,
@@ -46,6 +47,8 @@ export interface RoomSettings {
   roles?: SpecialRoles | null;
   nightSec?: number;
   daySec?: number;
+  /** 머더 미스터리 대화 방식 (사용자 2026-11-24) */
+  talkMode?: TalkMode;
 }
 /** 관전자: 닉네임만 안다 */
 export interface Spectator {
@@ -134,6 +137,17 @@ export interface RoomState {
   invitesSent: number;
   /** 마지막 서버 오류 코드. 같은 코드가 다시 와도 알아채도록 번호를 함께 둔다. */
   lastError: { code: string; n: number } | null;
+  /** 머더 미스터리 대화 방식: 음성 / 음성 채팅 / 일반 채팅 (사용자 2026-11-24) */
+  talkMode: TalkMode;
+  /** 음성 방식: 서버가 정한 지금 연결할 상대 자리 id (조사 중엔 같은 장소 사람만) */
+  voicePeers: string[];
+}
+
+/** 음성 방식의 연결 신호. 서버가 보낸 사람(from)을 붙여 중계한다 */
+export interface RtcSignal {
+  from: string;
+  kind: "offer" | "answer" | "ice";
+  data: unknown;
 }
 
 const EMPTY: RoomState = {
@@ -175,6 +189,8 @@ const EMPTY: RoomState = {
   inviteToken: null,
   invitesSent: 0,
   lastError: null,
+  talkMode: "text",
+  voicePeers: [],
 };
 
 /** 화면이 방에 보내는 요청. */
@@ -308,6 +324,8 @@ export class RoomSession {
   private errorN = 0;
   private narrationId = 0;
   private seenServerNow = 0;
+  private signalListeners = new Set<(s: RtcSignal) => void>();
+  private earlySignals: RtcSignal[] = [];
   readonly actions: RoomActions;
 
   constructor() {
@@ -355,6 +373,20 @@ export class RoomSession {
   };
   getState = () => this.state;
 
+  /** 음성 방식: 받은 연결 신호를 듣는다. 돌려준 함수로 그만 듣는다 */
+  onSignal = (l: (s: RtcSignal) => void) => {
+    this.signalListeners.add(l);
+    // 듣는 쪽이 붙기 전에 온 신호(화면이 바뀌는 사이)를 넘긴다
+    for (const s of this.earlySignals.splice(0)) l(s);
+    return () => {
+      this.signalListeners.delete(l);
+    };
+  };
+  /** 음성 방식: 연결 신호를 서버에 보낸다. 서버가 지금 연결 상대일 때만 넘긴다 */
+  sendSignal = (to: string, kind: RtcSignal["kind"], data: unknown) => {
+    this.room?.send("rtcSignal", { to, kind, data });
+  };
+
   private set(patch: Partial<RoomState>) {
     this.state = { ...this.state, ...patch };
     for (const l of this.listeners) l();
@@ -381,6 +413,7 @@ export class RoomSession {
     bufferMessages(room);
     this.room = room;
     this.seenServerNow = 0;
+    this.earlySignals = [];
     const code = ((room.state.toJSON() as { code?: string }).code ?? "").toUpperCase();
     this.set({ ...EMPTY, connection: "connected", code });
     saveToken(code, room.reconnectionToken);
@@ -439,6 +472,15 @@ export class RoomSession {
         });
       case "replay":
         return typeof p?.id === "number" ? this.set({ replayId: p.id }) : undefined;
+      case "voicePeers":
+        return this.set({ voicePeers: Array.isArray(p?.peers) ? (p.peers as string[]) : [] });
+      case "rtcSignal":
+        if (this.signalListeners.size === 0) {
+          this.earlySignals.push(p as RtcSignal);
+          if (this.earlySignals.length > 50) this.earlySignals.shift();
+        }
+        for (const l of this.signalListeners) l(p as RtcSignal);
+        return;
       case "privateChats":
         // 다시 들어와 받은 지난 대화는 위치를 모르니 지금까지의 공개 대화 뒤에 둔다
         return this.set({
@@ -486,6 +528,7 @@ export class RoomSession {
       deadline: s.deadline ?? 0,
       clockOffset,
       gameResult: s.gameResult ?? "",
+      talkMode: toTalkMode(s.talkMode),
       // 대기실로 돌아오면 지난 판의 개인 정보를 비운다
       ...(inLobby ? { view: null, mystery: null, casting: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),
     });

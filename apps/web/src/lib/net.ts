@@ -55,6 +55,8 @@ export interface MysterySettings {
   password?: string;
   scenarioId: string;
   capacity: number;
+  /** 대화 방식 (사용자 2026-11-24). 빼면 서버 기본값(일반 채팅) */
+  talkMode?: "voice" | "voiceChat" | "text";
 }
 
 export interface RoomSettings {

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageShell } from "../components/PageShell";
 import { Segmented } from "../components/Segmented";
+import { TalkModeField } from "../components/TalkModeField";
 import ui from "../components/ui.module.css";
 import { NET_ERROR_TEXT } from "../lib/gameText";
 import { createRoom, toNetError, type NetErrorCode } from "../lib/net";
@@ -10,6 +11,7 @@ import { useRoom } from "../lib/RoomContext";
 import { type Visibility } from "../lib/rooms";
 import type { ScenarioCard } from "../lib/scenarios";
 import { useScenarios } from "../lib/useScenarios";
+import { DEFAULT_TALK_MODE, type TalkMode } from "../lib/talkMode";
 import styles from "./RoomCreate.module.css";
 
 const NAME_MAX = 20;
@@ -51,6 +53,7 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
   const [visibility, setVisibility] = useState<Visibility>("public");
   const [password, setPassword] = useState("");
   const [capacity, setCapacity] = useState(story.players.max);
+  const [talkMode, setTalkMode] = useState<TalkMode>(DEFAULT_TALK_MODE);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<NetErrorCode | null>(null);
@@ -75,6 +78,7 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
           ...(visibility === "private" ? { password } : {}),
           scenarioId: story.id,
           capacity,
+          talkMode,
         },
         { id: profile.id, nickname: profile.nickname, photo: profile.photo },
       );
@@ -135,6 +139,8 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
           onChange={(v) => setCapacity(Number(v))}
           options={counts.map((c) => ({ value: String(c), label: `${c}명` }))}
         />
+
+        <TalkModeField value={talkMode} onChange={setTalkMode} />
 
         <div className={styles.submit}>
           <p className={ui.error} role="alert">{failure ? NET_ERROR_TEXT[failure] : ""}</p>

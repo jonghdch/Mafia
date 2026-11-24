@@ -1,4 +1,5 @@
 import { Crown, Info, Link2, Pencil } from "lucide-react";
+import { TALK_MODE_LABEL } from "../lib/talkMode";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { AiBadge } from "../components/AiBadge";
@@ -133,7 +134,7 @@ export function RoomLobby() {
             {mystery ? (
               // 머더 미스터리: 이야기 (시간은 이야기 단계별로 정해져 있다)
               // 방 목록과 같이 "스토리" (사용자 2026-10-22)
-              <>스토리 · {state.story} · 인원 {state.capacity}</>
+              <>스토리 · {state.story} · 인원 {state.capacity} · {TALK_MODE_LABEL[state.talkMode]}</>
             ) : (
               <>{/* 테마는 잠겨 있어 줄에서 뺀다 (사용자 2026-10-21) */}{modeLabel(state.mode)} · 인원 {state.capacity} · 밤 {durationLabel(state.nightSec)} · 낮 {durationLabel(state.daySec)}</>
             )}

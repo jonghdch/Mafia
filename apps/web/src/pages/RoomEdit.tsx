@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Segmented } from "../components/Segmented";
+import { TalkModeField } from "../components/TalkModeField";
+import type { TalkMode } from "../lib/talkMode";
 import ui from "../components/ui.module.css";
 import { gameErrorText } from "../lib/gameText";
 import type { Visibility } from "../lib/net";
@@ -12,7 +14,7 @@ import styles from "./RoomEdit.module.css";
 /** 방 만들기와 같은 이름 길이 */
 const NAME_MAX = 20;
 
-type Values = Omit<MafiaRoomValues, "mode" | "roles"> & { mode?: MafiaRoomValues["mode"]; roles?: MafiaRoomValues["roles"] };
+type Values = Omit<MafiaRoomValues, "mode" | "roles"> & { mode?: MafiaRoomValues["mode"]; roles?: MafiaRoomValues["roles"]; talkMode?: TalkMode };
 
 /** 지금 상태와 다른 값만 보낸다. 비공개인 채로 비밀번호를 비우면 그대로 */
 function diff(state: RoomState, v: Values, mystery: boolean): RoomSettings {
@@ -30,6 +32,7 @@ function diff(state: RoomState, v: Values, mystery: boolean): RoomSettings {
     if (v.daySec !== state.daySec) out.daySec = v.daySec;
     if (v.roles !== undefined && JSON.stringify(v.roles) !== JSON.stringify(state.roles)) out.roles = v.roles;
   }
+  if (mystery && v.talkMode && v.talkMode !== state.talkMode) out.talkMode = v.talkMode;
   return out;
 }
 
@@ -62,7 +65,8 @@ export function RoomEditPanel({ onDone }: { onDone: () => void }) {
       (s.capacity === undefined || s.capacity === state.capacity) &&
       (s.nightSec === undefined || s.nightSec === state.nightSec) &&
       (s.daySec === undefined || s.daySec === state.daySec) &&
-      (s.roles === undefined || JSON.stringify(s.roles) === JSON.stringify(state.roles));
+      (s.roles === undefined || JSON.stringify(s.roles) === JSON.stringify(state.roles)) &&
+      (s.talkMode === undefined || s.talkMode === state.talkMode);
     if (done) {
       sent.current = null;
       onDone();
@@ -108,6 +112,7 @@ function MysteryEditForm({ capacities, error, onSave, onCancel }: { capacities: 
   const [visibility, setVisibility] = useState<Visibility>(state.visibility);
   const [password, setPassword] = useState("");
   const [capacity, setCapacity] = useState(state.capacity);
+  const [talkMode, setTalkMode] = useState<TalkMode>(state.talkMode);
   const [touched, setTouched] = useState(false);
 
   const nameLen = [...name.trim()].length;
@@ -119,7 +124,7 @@ function MysteryEditForm({ capacities, error, onSave, onCancel }: { capacities: 
     e.preventDefault();
     setTouched(true);
     if (nameError || pwError) return;
-    onSave({ name: name.trim(), visibility, password, capacity, nightSec: state.nightSec, daySec: state.daySec });
+    onSave({ name: name.trim(), visibility, password, capacity, nightSec: state.nightSec, daySec: state.daySec, talkMode });
   };
 
   return (
@@ -176,6 +181,7 @@ function MysteryEditForm({ capacities, error, onSave, onCancel }: { capacities: 
         onChange={(v) => setCapacity(Number(v))}
         options={capacities.map((c) => ({ value: String(c), label: `${c}명` }))}
       />
+      <TalkModeField value={talkMode} onChange={setTalkMode} />
       <div className={createStyles.submit}>
         <p className={ui.error} role="alert">{error ?? ""}</p>
         <button type="button" className={ui.button} onClick={onCancel}>취소</button>
