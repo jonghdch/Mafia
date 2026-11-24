@@ -1,6 +1,6 @@
 import { SEARCH_TEXT_MAX, type MysteryFrame } from "@mafia/engine";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { CardTarget } from "../../components/PlayerCardDialog";
 import { MansionMap, RoomArt } from "../../components/MansionMap";
 import ui from "../../components/ui.module.css";
@@ -11,6 +11,7 @@ import { CHAT_MAX } from "./Chat";
 import cam from "./Evidence.module.css";
 import styles from "./Investigate.module.css";
 import { toPlace, type Named } from "./mysteryHelpers";
+import { useImageAspect, usePano } from "./Pano";
 import { Level, MyFolder, SceneHud, useSpeaking } from "./SceneHud";
 
 /**
@@ -42,12 +43,19 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
   // 사진 찍기 (사용자 2026-11-24): 찍을 영역을 끌어 맞추고 스페이스 바(또는 셔터)로 찍는다. 찍은 뒤에도 켜진 채
   const [frame, setFrame] = useState<MysteryFrame>(DEFAULT_FRAME);
   const [shots, setShots] = useState<{ n: number; frame: MysteryFrame }[]>([]);
+  // 방 그림 둘러보기: 끌어서 좌우로, 더블클릭 확대 (사용자 2026-11-25). 방 그림이 있는 장소만 (평면도 잘라 보기는 그대로)
+  const roomBox = useRef<HTMLElement>(null);
+  const roomImage = here?.image;
+  const aspect = useImageAspect(roomImage);
+  const pano = usePano(roomBox, roomImage ? aspect : null, here?.id ?? "");
   const canShoot = camera && !showMap && !spectator && !!you;
   const shoot = useCallback(() => {
     if (!canShoot) return;
-    actions.photo(frame);
-    setShots((s) => [...s, { n: (s.at(-1)?.n ?? 0) + 1, frame }]);
-  }, [canShoot, actions, frame]);
+    // 방 그림이 있으면 사진 전체 기준 영역으로 바꿔 보낸다 (지금 보이는 곳 그대로 찍히게)
+    const shot = pano.ready ? pano.toImage(frame) : frame;
+    actions.photo(shot);
+    setShots((s) => [...s, { n: (s.at(-1)?.n ?? 0) + 1, frame: shot }]);
+  }, [canShoot, actions, frame, pano]);
   useSpaceShutter(canShoot, shoot);
   const doneShot = useCallback((n: number) => setShots((s) => s.filter((x) => x.n !== n)), []);
 
@@ -114,8 +122,21 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
   return (
     <div className={styles.scene}>
       {/* 방 그림: 화면 위 811/900 (피그마 room-image). 카메라 영역·찍은 사진 비율이 이 틀 기준 */}
-      <figure className={styles.room} aria-label={`${here!.name} 모습`}>
-        <RoomArt mapImage={v.story.map.image} location={here!} />
+      <figure
+        ref={roomBox}
+        className={styles.room}
+        data-pano={pano.ready || undefined}
+        data-dragging={pano.dragging || undefined}
+        aria-label={`${here!.name} 모습`}
+        title={pano.ready ? "끌어서 둘러보기 · 더블클릭 확대" : undefined}
+        onPointerDown={pano.onPointerDown}
+        onDoubleClick={pano.onDoubleClick}
+      >
+        {pano.ready ? (
+          <img className={styles.pano} src={roomImage} alt="" draggable={false} style={pano.imgStyle} />
+        ) : (
+          <RoomArt mapImage={v.story.map.image} location={here!} />
+        )}
         {camera && <CameraFrame frame={frame} onChange={setFrame} />}
         {shots.map((s) => (
           <span key={s.n} className={cam.flash} aria-hidden="true" />

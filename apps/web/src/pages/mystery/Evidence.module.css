@@ -468,6 +468,12 @@
 .photoArt {
   position: absolute;
 }
+/* 사진 전체를 틀에 꽉 (틀이 이미 사진 비율) */
+.photoFull {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .photoTag {
   display: block;
   font-family: "Nanum Pen Script", var(--font-handwriting);

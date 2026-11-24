@@ -1,6 +1,7 @@
 import type { MysteryFrame, MysteryTableView, MysteryView } from "@mafia/engine";
 import { RoomArt } from "../../components/MansionMap";
 import styles from "./Evidence.module.css";
+import { useImageAspect } from "./Pano";
 import { placeOf } from "./mysteryHelpers";
 
 /**
@@ -58,15 +59,18 @@ export function EvidencePiece({ v, e, small = false, onTable = false }: { v: Mys
 export function PhotoPrint({ v, e, small = false, onTable = false }: { v: MysteryView; e: Extract<Evidence, { kind: "photo" }>; small?: boolean; onTable?: boolean }) {
   const loc = v.story.map.locations.find((l) => l.id === e.locationId);
   const f = e.frame;
+  // 방 그림이 있는 장소의 사진은 사진 전체 기준 영역 (둘러보기, 2026-11-25). 없으면 16:9 방 그림 틀 기준
+  const aspect = useImageAspect(loc?.image) ?? 3;
+  const base = loc?.image ? aspect : 16 / 9;
   return (
     <div className={`${styles.polaroid} ${small ? styles.small : ""} ${onTable ? styles.onTable : ""}`}>
-      <div className={styles.photoWin} style={{ aspectRatio: `${f.w * 16} / ${f.h * 9}` }}>
+      <div className={styles.photoWin} style={{ aspectRatio: `${f.w * base} / ${f.h}` }}>
         {loc && (
           <div
             className={styles.photoArt}
             style={{ width: `${(100 / f.w) * 100}%`, height: `${(100 / f.h) * 100}%`, left: `${(-f.x / f.w) * 100}%`, top: `${(-f.y / f.h) * 100}%` }}
           >
-            <RoomArt mapImage={v.story.map.image} location={loc} />
+            {loc.image ? <img className={styles.photoFull} src={loc.image} alt="" /> : <RoomArt mapImage={v.story.map.image} location={loc} />}
           </div>
         )}
       </div>

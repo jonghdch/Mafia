@@ -106,6 +106,20 @@
   border-radius: 17.6px;
   background: #141110;
 }
+/* 방 그림 둘러보기: 끌어서 옮긴다 */
+.room[data-pano] {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.room[data-dragging] {
+  cursor: grabbing;
+}
+.pano {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
 /* 위·아래를 어둡게 해 글이 읽히게 (피그마 scrim) */
 .scrim {
   inset: 0;
