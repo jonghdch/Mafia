@@ -1,0 +1,400 @@
+/* 라운드 조사 결과 창 (피그마 536:6515 · 536:6656). 결과 판 840×620 은 1440×900 프레임의 (300,140), 곧 화면 가운데.
+   안의 자리 값은 결과 판 왼쪽 위에서 잰 피그마 값 */
+.overlay {
+  position: fixed;
+  inset: 0;
+  /* 봉투(40)·파일철(41)보다 위, 사건 파일·규칙 창(50)보다 아래 */
+  z-index: 45;
+  overflow: clip;
+  color: var(--color-text);
+  font-family: "Noto Sans KR", var(--font-sans, sans-serif);
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+.result {
+  position: absolute;
+  outline: none;
+  left: calc(50% - 420px);
+  top: calc(50% - 310px);
+  width: 840px;
+  height: 620px;
+}
+/* 창 자체에 둔 포커스는 테두리 없이 (Tab 은 안쪽 단추부터) */
+.result:focus,
+.result:focus-visible {
+  outline: none;
+}
+.result > * {
+  position: absolute;
+}
+
+.header {
+  left: 0;
+  top: 0;
+  width: 400px;
+}
+.title {
+  margin: 0;
+  font-family: "Noto Serif KR", serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: normal;
+  color: #f5ede3;
+  white-space: nowrap;
+}
+.sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: normal;
+  color: #d8c9b5;
+  white-space: nowrap;
+}
+
+/* 장소 사진: 피그마 "사진 (현장)" 297×341.55, 2° (바깥 틀 308.7×351.7 at -1.92,70) */
+.photo {
+  left: 3.95px;
+  top: 75.08px;
+  width: 297px;
+  height: 341.55px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 13.5px;
+  padding: 16.2px 16.2px 18.9px;
+  background: #edebe5 url("/mystery/paper-photo.webp") center / cover;
+  filter: drop-shadow(0 4.05px 5.4px rgba(0, 0, 0, 0.3));
+  transform: rotate(2deg);
+}
+.photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 16.2px rgba(107, 82, 56, 0.3),
+    inset 0 0 8.1px rgba(198, 198, 198, 0.2);
+  pointer-events: none;
+}
+.photoWin {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #1a1414;
+  box-shadow: inset 0 1.35px 4.05px rgba(0, 0, 0, 0.45);
+}
+.photoWin img,
+.miniWin img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photoCap {
+  font-family: "Nanum Pen Script", var(--font-handwriting, cursive);
+  font-size: 22.95px;
+  line-height: normal;
+  color: #1f2945;
+}
+
+/* 마주친 사람: 페르소나 카드 84×133.2, 6° (바깥 틀 97.46×141.25 at 236.08,52) */
+.met {
+  left: 242.8px;
+  top: 56px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.metCard {
+  position: absolute;
+  top: 0;
+  width: 84px;
+  height: 133.2px;
+  overflow: hidden;
+  border-radius: 5.4px;
+  background: #333;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transform: rotate(var(--tilt, 6deg));
+}
+.metCard > * {
+  position: absolute;
+}
+.pShade {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 30px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+.metCard::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 94.2px;
+  width: 100%;
+  height: 39px;
+  background: linear-gradient(to top, rgba(46, 46, 46, 0.72), rgba(46, 46, 46, 0));
+}
+.pLanyard {
+  left: 33.6px;
+  top: 5.4px;
+  width: 16.8px;
+  height: 3px;
+  border-radius: 1.5px;
+  background: #0b0808;
+}
+.pInitial {
+  left: 0;
+  right: 0;
+  top: 39px;
+  text-align: center;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  color: #717171;
+}
+.pCaption {
+  left: 0;
+  top: 108px;
+  width: 100%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+.pName {
+  font-size: 6px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.36px;
+  color: #f5f5f5;
+}
+.pRole {
+  font-size: 3.9px;
+  line-height: 1.6;
+  color: #cecece;
+}
+.pTexture {
+  inset: 0;
+  background: url("../../assets/card-texture.jpg") center / cover;
+  mix-blend-mode: multiply;
+}
+
+/* 찾은 단서: 단서 카드 192 폭 + 왼쪽 위 클립, 피그마 카드 자리(376,280 · 624,272) 그대로. 둘씩 한 줄 */
+.clues {
+  left: 376px;
+  top: 276px;
+  width: 464px;
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px 56px;
+}
+.clue {
+  position: relative;
+  width: 192px;
+  transform: rotate(var(--tilt, 0deg));
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6.4px;
+  padding: 12.8px;
+  border-radius: 3.2px;
+  background: #ebe7e6;
+  box-shadow: 0 9.6px 22.4px rgba(0, 0, 0, 0.5);
+  color: #0b0808;
+}
+.tag {
+  padding: 1.6px 6.4px;
+  background: var(--color-accent, #b63132);
+  color: #fcf7f7;
+  font-size: 8.8px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.352px;
+  white-space: nowrap;
+}
+.clueText {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+.clueMeta {
+  margin: 0;
+  font-size: 9.6px;
+  line-height: 1.5;
+}
+/* 클립: 피그마 paperclip 12.8×41.6 (-4°), 그림자 칸까지 19.5×48.3 */
+.clip {
+  position: absolute;
+  left: -0.56px;
+  top: -19.76px;
+  z-index: 1;
+  width: 19.52px;
+  height: 48.32px;
+  transform: rotate(-4deg);
+}
+
+/* 찾은 것 없는 장소: 빈 상태 종이 320×86, -1.5° (바깥 틀 322.7×94.1 at 380,170) */
+.empty {
+  left: 381.35px;
+  top: 174.06px;
+  width: 320px;
+  height: 86px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: #f4eee2;
+  filter: drop-shadow(0 2px 1.5px rgba(40, 26, 14, 0.18)) drop-shadow(0 1px 0.75px rgba(40, 26, 14, 0.45));
+  transform: rotate(-1.5deg);
+  font-family: "Noto Serif KR", serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #2a2016;
+}
+
+/* 아래 유리 띠 840×156 (0,462): 다닌 순서 + [다음 장소] */
+.strip {
+  left: 0;
+  top: 462px;
+  width: 840px;
+  height: 156px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.35));
+}
+.visited {
+  position: absolute;
+  left: 23px;
+  top: 17px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 63.6px;
+}
+/* 장소가 다섯 곳 넘으면 화살표 없이 촘촘히 */
+.visited[data-many] {
+  gap: 12px;
+}
+.stop {
+  position: relative;
+}
+/* 장소 사이 줄 40px + 화살표 (피그마 line · arrow) */
+.stop + .stop::before {
+  content: "";
+  position: absolute;
+  left: -52.6px;
+  top: 53.13px;
+  width: 40px;
+  height: 1px;
+  background: rgba(74, 58, 40, 0.7);
+}
+.stop + .stop::after {
+  content: "";
+  position: absolute;
+  left: -13.6px;
+  top: 50.13px;
+  border-left: 6px solid rgba(74, 58, 40, 0.9);
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+}
+.visited[data-many] .stop::before,
+.visited[data-many] .stop::after {
+  display: none;
+}
+.stopBtn {
+  position: relative;
+  display: block;
+  width: 92.4px;
+  height: 130px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ebe5e5;
+  font: inherit;
+  cursor: pointer;
+}
+.stopBtn:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
+}
+/* 작은 사진 92.4×106.26 */
+.mini {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92.4px;
+  height: 106.26px;
+  display: flex;
+  padding: 5.04px 5.04px 5.88px;
+  background: #edebe5 url("/mystery/paper-photo.webp") center / cover;
+  filter: drop-shadow(0 1.26px 1.68px rgba(0, 0, 0, 0.3));
+}
+.stopBtn[data-on] .mini {
+  box-shadow: inset 0 0 0 1.5px #b4322b;
+  outline: 1.5px solid #b4322b;
+  outline-offset: -1.5px;
+}
+.miniWin {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: #1a1414;
+  box-shadow: inset 0 0.42px 1.26px rgba(0, 0, 0, 0.45);
+}
+.count {
+  position: absolute;
+  left: 77.9px;
+  top: -7px;
+  min-width: 21px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: #b4322b;
+  color: #ebe5e5;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: normal;
+}
+.count[data-zero] {
+  background: #615c59;
+}
+.stopName {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 112.26px;
+  text-align: center;
+  font-size: 12px;
+  line-height: normal;
+  white-space: nowrap;
+}
+.stopBtn[data-on] .stopName {
+  font-weight: 700;
+}
+.next {
+  position: absolute;
+  right: 24px;
+  top: 56px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+}

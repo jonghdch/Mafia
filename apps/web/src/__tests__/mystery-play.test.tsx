@@ -737,7 +737,8 @@ describe("atmosphere and help (사용자 2026-10-20)", () => {
     expect(screen.getByRole("dialog", { name: "게임 규칙" })).toHaveTextContent("범인");
   });
 
-  it("after an investigation, the clues I found are shown one by one", async () => {
+  // 피그마 536:6515 (사용자 2026-11-25 "피그마랑 똑같이"): 다닌 장소마다 한 곳씩 — 장소 사진·마주친 사람·그곳 단서, 아래 다닌 순서와 찾은 수
+  it("after an investigation, the result shows each place I visited in order with what I found there", async () => {
     const { room, user } = await open(mview({ phase: "investigate", round: 1 }, { move: "study" }));
     room.emit(
       "mview",
@@ -748,17 +749,39 @@ describe("atmosphere and help (사용자 2026-10-20)", () => {
             { id: "a", text: "흙 발자국", round: 1, locationId: "study", revealed: false },
             { id: "b", text: "쓴 찻잔", round: 1, locationId: "study", revealed: false },
           ],
-          seen: [{ round: 1, locationId: "study", with: ["ai1"] }],
+          seen: [
+            { round: 1, locationId: "study", with: ["ai1"] },
+            { round: 1, locationId: "garden", with: [] },
+          ],
         },
       ),
     );
     const dlg = await screen.findByRole("dialog", { name: "1라운드 조사 결과" });
-    expect(dlg).toHaveTextContent("흙 발자국");
-    expect(dlg).not.toHaveTextContent("쓴 찻잔");
-    expect(dlg).toHaveTextContent("안개");
-    await user.click(within(dlg).getByRole("button", { name: "다음 단서" }));
-    expect(dlg).toHaveTextContent("쓴 찻잔");
+    expect(dlg).toHaveTextContent("서재 · 마주친 사람: 안개");
+    const found = within(dlg).getByRole("list", { name: "찾은 단서" });
+    expect(within(found).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringContaining("흙 발자국"),
+      expect.stringContaining("쓴 찻잔"),
+    ]);
+    const visited = within(dlg).getByRole("list", { name: "다닌 순서" });
+    expect(within(visited).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["서재, 찾은 단서 2개", "정원, 찾은 단서 0개"]);
+    await user.click(within(dlg).getByRole("button", { name: "다음 장소" }));
+    expect(dlg).toHaveTextContent("정원 · 아무도 마주치지 않았어요.");
+    expect(dlg).toHaveTextContent("아무것도 찾지 못했어요.");
+    expect(within(dlg).queryByText("흙 발자국")).toBeNull();
+    // 띠에서 눌러 되돌아갈 수 있다
+    await user.click(within(visited).getByRole("button", { name: "서재, 찾은 단서 2개" }));
+    expect(within(dlg).getByText("흙 발자국")).toBeInTheDocument();
+    await user.click(within(visited).getByRole("button", { name: "정원, 찾은 단서 0개" }));
     await user.click(within(dlg).getByRole("button", { name: "닫기" }));
+    expect(screen.queryByRole("dialog", { name: "1라운드 조사 결과" })).toBeNull();
+  });
+
+  it("the result window closes with Esc", async () => {
+    const { room, user } = await open(mview({ phase: "investigate", round: 1 }, { move: "garden" }));
+    room.emit("mview", mview({ phase: "discuss", round: 1 }, { seen: [{ round: 1, locationId: "garden", with: [] }] }));
+    await screen.findByRole("dialog", { name: "1라운드 조사 결과" });
+    await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "1라운드 조사 결과" })).toBeNull();
   });
 
