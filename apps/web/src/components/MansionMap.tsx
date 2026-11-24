@@ -22,7 +22,7 @@ interface Props {
 export function MansionMap({ image, locations, selected, locked, onPick, display = false }: Props) {
   return (
     <div className={styles.map} role="group" aria-label="저택 지도">
-      {image === "test-mansion" ? <TestMansionPlan /> : <div className={styles.plain} aria-hidden="true" />}
+      {image === "test-mansion" ? <MansionPlan /> : <div className={styles.plain} aria-hidden="true" />}
       {locations.map((l) => {
         const mine = selected === l.id;
         if (display) {
@@ -49,6 +49,18 @@ export function MansionMap({ image, locations, selected, locked, onPick, display
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * 저택 살인사건 평면도 그림 (피그마 "저택 평면도" 477:7043, 사용자 2026-11-24 "도면 이미지도 안넣었고").
+ * 그림 위에 필름 그레인(곱하기 40%)과 가장자리 어둡게. 장소 이름표는 위에 따로 단다
+ */
+function MansionPlan() {
+  return (
+    <div className={styles.planArt} aria-hidden="true">
+      <img src="/mystery/mansion-plan.webp" alt="" />
     </div>
   );
 }
