@@ -1,4 +1,4 @@
-import { DEFAULT_TIMES, type GameMode, type MysteryAnswer, type MysteryView, type PlayerView, type SpecialRoles } from "@mafia/engine";
+import { DEFAULT_TIMES, type CastingView, type GameMode, type MysteryAnswer, type MysteryView, type PlayerView, type SpecialRoles } from "@mafia/engine";
 import { clearToken, saveToken, type RoomStatus, type Visibility } from "./net";
 import { clearCharacter } from "./characterChoice";
 import { addExp, addGameExp } from "./exp";
@@ -122,6 +122,8 @@ export interface RoomState {
   view: PlayerView | null;
   /** 머더 미스터리 판의 내 보기 (마피아는 `view`) */
   mystery: MysteryView | null;
+  /** 머더 미스터리 배역 고르기 보기 (대본 읽기 전, 서버 'mcast'). 판 보기(mview)가 오면 비운다 */
+  casting: CastingView | null;
   mafiaChat: PrivateLine[];
   deadChat: PrivateLine[];
   narration: Narration[];
@@ -165,6 +167,7 @@ const EMPTY: RoomState = {
   spectator: false,
   view: null,
   mystery: null,
+  casting: null,
   mafiaChat: [],
   deadChat: [],
   narration: [],
@@ -224,6 +227,8 @@ export interface RoomActions {
   reveal(clueId: string): void;
   /** 머더 미스터리: 범인 지목. 범인 쪽이 아니면 동기·수단·수법 답을 함께 (v2.74) */
   accuse(targetId: string, answer?: MysteryAnswer): void;
+  /** 머더 미스터리 배역 고르기: 이 배역을 맡는다. null = [다시 고르기] (2026-11-24) */
+  pickRole(roleId: string | null): void;
   leave(): Promise<void>;
 }
 
@@ -339,6 +344,7 @@ export class RoomSession {
       conclude: () => send("conclude")({}),
       reveal: (clueId) => send("reveal")({ clueId }),
       accuse: (targetId, answer) => send("accuse")({ targetId, ...(answer ? { answer } : {}) }),
+      pickRole: (roleId) => send("pickRole")({ roleId }),
       leave: () => this.leave(),
     };
   }
@@ -413,6 +419,8 @@ export class RoomSession {
         return this.onView(p as PlayerView);
       case "mview":
         return this.onMysteryView(p as MysteryView);
+      case "mcast":
+        return this.set({ casting: p as CastingView, mySeatId: this.state.mySeatId ?? (p as CastingView).viewerId });
       case "error":
         return this.set({ lastError: { code: (p as { code: string }).code, n: ++this.errorN } });
       case "kicked":
@@ -479,7 +487,7 @@ export class RoomSession {
       clockOffset,
       gameResult: s.gameResult ?? "",
       // 대기실로 돌아오면 지난 판의 개인 정보를 비운다
-      ...(inLobby ? { view: null, mystery: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),
+      ...(inLobby ? { view: null, mystery: null, casting: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),
     });
   }
 
@@ -511,7 +519,7 @@ export class RoomSession {
     const narration = lines.length
       ? [...this.state.narration, ...lines.map((text) => ({ id: ++this.narrationId, at: v.messages.length, text }))]
       : this.state.narration;
-    this.set({ mystery: v, narration, mySeatId: this.state.mySeatId ?? v.viewerId });
+    this.set({ mystery: v, casting: null, narration, mySeatId: this.state.mySeatId ?? v.viewerId });
   }
 
   async leave() {

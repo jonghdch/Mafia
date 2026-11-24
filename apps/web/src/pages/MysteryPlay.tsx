@@ -14,6 +14,7 @@ import { SpectatorLeave } from "../components/SpectatorLeave";
 import ui from "../components/ui.module.css";
 import { formatTime } from "../lib/gameText";
 import { useRoom } from "../lib/RoomContext";
+import { MysteryCasting } from "./MysteryCasting";
 import { MysteryRole } from "./MysteryRole";
 import { useCountdown } from "../lib/useCountdown";
 import styles from "./MysteryPlay.module.css";
@@ -48,6 +49,8 @@ export function MysteryPlay() {
   // 조사 중 [다른 장소로]를 눌러 지도를 다시 연 상태. 지도가 폭을 다 쓰게 두 칸 배치를 끈다. 옮기거나 라운드가 바뀌면 닫는다
   const [browsing, setBrowsing] = useState(false);
   useEffect(() => setBrowsing(false), [raw?.round, raw?.you?.move]);
+  // 대본 읽기 전 배역 고르기 (2026-11-24). 판 보기(mview)가 오면 casting 은 비워진다
+  if (state.casting && !raw) return <MysteryCasting v={state.casting} spectator={state.spectator || state.casting.viewerId === null} />;
   if (!raw) {
     return (
       <div className={styles.page}>

@@ -93,6 +93,9 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   not_last_round: "마지막 라운드 토론에서만 할 수 있어요.",
   max_rounds: "라운드를 더 늘릴 수 없어요.",
   invalid_answer: "동기·수단·수법을 모두 적어 주세요.",
+  // 머더 미스터리 배역 고르기 (2026-11-24)
+  role_taken: "다른 사람이 먼저 고른 배역이에요.",
+  role_closed: "이번 인원에서는 이 배역을 고를 수 없어요.",
 };
 export function gameErrorText(code: string): string {
   return GAME_ERROR_TEXT[code] ?? "처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";

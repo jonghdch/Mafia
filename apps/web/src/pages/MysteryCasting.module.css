@@ -1,0 +1,104 @@
+/* MM_ROLE_01 배역 고르기. 배역 카드 = 사건 파일과 같은 크라프트지 서류철 (피그마 468:7056) */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.head {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.card {
+  --kraft: oklch(0.6 0.07 70);
+  --paper-ink: oklch(0.26 0.012 60);
+  --paper-faint: oklch(0.4 0.02 60);
+  width: 100%;
+  min-height: 150px;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  color: var(--paper-ink);
+  background:
+    linear-gradient(var(--kraft), var(--kraft)),
+    url("../assets/folder-texture.jpg") center / 200px auto,
+    var(--kraft);
+  background-blend-mode: multiply, normal;
+  border: 2px solid transparent;
+  border-radius: 4px 10px 10px 10px;
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.5), 0 8px 20px oklch(0 0 0 / 0.4);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 120ms ease-out, border-color 120ms ease-out;
+}
+button.card:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+button.card:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 2px;
+}
+.mine {
+  border-color: var(--color-accent);
+}
+/* 남이 고른 배역·닫힌 배역: 흐리게, 누를 수 없음 */
+.taken {
+  filter: grayscale(0.6) brightness(0.6);
+  cursor: default;
+}
+.name {
+  font-size: 20px;
+  font-weight: 700;
+}
+.profile {
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  color: var(--paper-faint);
+}
+.status {
+  margin-top: auto;
+  font-size: var(--text-small);
+  font-weight: 650;
+}
+.statusMine {
+  color: oklch(0.45 0.18 25);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}
+@media (max-width: 719px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 479px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
