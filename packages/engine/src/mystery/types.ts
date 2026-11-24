@@ -95,6 +95,8 @@ export interface MysteryState {
   revealed: { clueId: string; by: string }[];
   /** 토론 탁자에 놓인 자료와 자리. 뒤에 있을수록 위에 놓인다 (사용자 2026-11-24 "끌어서 자유 배치") */
   table: MysteryTablePiece[];
+  /** 조사 중 찍은 사진. 한 장뿐이고 찍은 사람만 갖는다(복제 없음) (사용자 2026-11-24) */
+  photos: MysteryPhoto[];
   messages: MysteryMessage[];
   votes: Record<string, MysteryVote>;
   /** 첫 지목 때 낸 답 (범인 쪽은 없음) */
@@ -144,6 +146,8 @@ export type MysteryAction =
   | { type: 'searchResult'; playerId: string; clueId: string | null; narration: string; failed?: boolean }
   /** 봉투에서 탁자로 끌어다 놓기 = 공개 (사용자 2026-11-24). x·y = 탁자 위 자리(%). 없으면 엔진이 빈 쪽에 놓는다 */
   | { type: 'reveal'; playerId: string; clueId: string; x?: number; y?: number }
+  /** 조사 중 지금 있는 방에서 사진 찍기. frame = 방 그림 위 찍을 영역(%) */
+  | { type: 'photo'; playerId: string; frame: MysteryFrame }
   /** 탁자에 놓인 자료를 옮긴다 (누구나, 모두 같은 탁자를 본다) */
   | { type: 'place'; playerId: string; itemId: string; x: number; y: number }
   /** 범인 쪽이 아니면 answer 가 있어야 한다 */
@@ -222,6 +226,8 @@ export interface MysteryView {
     /** 내 행동과 판정 결과 (모든 라운드). 찾은 단서는 원문 그대로 */
     searches: { round: number; locationId: string; text: string; narration: string; clue: { id: string; text: string } | null }[];
     vote: MysteryVote | null;
+    /** 내가 찍은 사진 (탁자에 놓은 것 포함) */
+    photos: MysteryPhotoView[];
     /** 내가 낸 지목 답과 (끝나고 채점됐으면) 맞음·틀림 */
     answer: (MysteryAnswer & { marks: MysteryMarks | null }) | null;
   } | null;
@@ -259,10 +265,31 @@ export interface MysteryTablePiece {
   y: number;
 }
 
-/** 탁자 위 자료 보기. 단서면 원문과 찾은 라운드·장소 */
-export interface MysteryTableView extends MysteryTablePiece {
-  kind: 'clue';
-  text: string;
+/** 탁자 위 자료 보기. 단서면 원문, 사진이면 찍은 영역. 둘 다 찾은(찍은) 라운드·장소 */
+export type MysteryTableView = MysteryTablePiece &
+  ({ kind: 'clue'; text: string; round: number; locationId: string } | { kind: 'photo'; round: number; locationId: string; frame: MysteryFrame });
+
+/** 방 그림 위 영역(%, 0~100). 사진이 찍은 곳 */
+export interface MysteryFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 사진 한 장 (사용자 2026-11-24 "단서나 찍은 사진은 무조건 1개여야하고 복제되지 않아야해") */
+export interface MysteryPhoto {
+  id: string;
+  playerId: string;
   round: number;
   locationId: string;
+  frame: MysteryFrame;
+}
+
+export interface MysteryPhotoView {
+  id: string;
+  round: number;
+  locationId: string;
+  frame: MysteryFrame;
+  revealed: boolean;
 }

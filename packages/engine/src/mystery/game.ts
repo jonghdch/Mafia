@@ -12,7 +12,7 @@ import {
   type MysteryState,
 } from './types.js';
 import { accuse, grade, resolveAccusation } from './voting.js';
-import { place, reveal } from './table.js';
+import { photo, place, reveal } from './table.js';
 
 /**
  * 머더 미스터리 한 판의 진행. 순수 함수만 — 시간·봇은 서버가 맡는다.
@@ -51,6 +51,7 @@ export function createMystery(config: MysteryConfig): MysteryState {
     pending: {},
     revealed: [],
     table: [],
+    photos: [],
     messages: [],
     votes: {},
     answers: {},
@@ -137,6 +138,8 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
       return reveal(s, me, a);
     case 'place':
       return place(s, me, a);
+    case 'photo':
+      return photo(s, me, a);
     case 'accuse':
       return accuse(s, me, a);
   }

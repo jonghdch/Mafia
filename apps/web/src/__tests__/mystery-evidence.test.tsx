@@ -44,6 +44,7 @@ function mview(over: Partial<MysteryView> = {}, you: Partial<NonNullable<Mystery
       here: [],
       searching: null,
       searches: [],
+      photos: [],
       vote: null,
       answer: null,
       ...you,
@@ -222,5 +223,80 @@ describe("토론 탁자", () => {
   it("the table is there during the accusation too", async () => {
     await open(mview({ phase: "accuse", table: onTable }));
     expect(screen.getByRole("region", { name: "탁자" })).toHaveTextContent("흙 발자국");
+  });
+});
+
+describe("카메라 · 사진 (사용자 2026-11-24)", () => {
+  const inStudy = () => mview({ phase: "investigate" }, { move: "study" });
+  const photo = { id: "photo-1", round: 1, locationId: "study", frame: { x: 38, y: 28.6, w: 24, h: 42.7 }, revealed: false };
+
+  it("turning the camera on hides the place name and the place chat and shows how to shoot", async () => {
+    const { user } = await open(inStudy());
+    expect(screen.getByRole("region", { name: "대화" })).toBeInTheDocument();
+    const room = screen.getByRole("figure", { name: "서재 모습" });
+    expect(within(room).getByText("서재")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "카메라" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "사진 찍기" })).toBeDisabled();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(within(room).queryByText("서재")).toBeNull();
+    expect(screen.queryByRole("region", { name: "대화" })).toBeNull();
+    expect(screen.getByText("끌어서 찍을 곳을 맞추고 [스페이스 바]를 누르세요")).toBeInTheDocument();
+    expect(within(room).getByRole("img", { name: /찍을 영역/ })).toBeInTheDocument();
+  });
+
+  it("space shoots while the camera is on and stays on; not while typing, not when off", async () => {
+    const { room, user } = await open(inStudy());
+    await user.keyboard(" ");
+    expect(room.sentOf("photo")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "카메라" }));
+    // 켜면 포커스가 찍을 영역으로 가서 스페이스 바가 카메라 버튼을 다시 누르지 않는다
+    expect(screen.getByRole("img", { name: /찍을 영역/ })).toHaveFocus();
+    await user.keyboard(" ");
+    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 38, y: 28.6, w: 24, h: 42.7 } });
+    expect(screen.getByRole("button", { name: "카메라" })).toHaveAttribute("aria-pressed", "true");
+    await user.type(screen.getByRole("textbox", { name: "무엇을 할까요?" }), "책 뒤 를");
+    expect(room.sentOf("photo")).toHaveLength(1);
+  });
+
+  it("the frame moves with arrow keys (no corner handles) and the shutter button shoots too", async () => {
+    const { room, user } = await open(inStudy());
+    await user.click(screen.getByRole("button", { name: "카메라" }));
+    const frame = screen.getByRole("img", { name: /찍을 영역/ });
+    frame.focus();
+    await user.keyboard("{ArrowLeft}{ArrowUp}");
+    await user.click(screen.getByRole("button", { name: "사진 찍기" }));
+    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 35, y: 25.6, w: 24, h: 42.7 } });
+  });
+
+  it("dragging the frame moves it inside the room picture", async () => {
+    const { room, user } = await open(inStudy());
+    await user.click(screen.getByRole("button", { name: "카메라" }));
+    const frame = screen.getByRole("img", { name: /찍을 영역/ });
+    sizeAs(frame.parentElement!, { left: 0, top: 0, width: 1000, height: 500 });
+    drag(frame, { x: 500, y: 250 }, { x: 900, y: 0 });
+    await user.click(screen.getByRole("button", { name: "사진 찍기" }));
+    // 오른쪽·위 끝에서 멈춘다
+    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 76, y: 0, w: 24, h: 42.7 } });
+  });
+
+  it("photos live in the envelope next to clues; only one each", async () => {
+    const { user } = await open(mview({ phase: "investigate" }, { move: "study", photos: [photo] }));
+    await user.click(screen.getByRole("button", { name: "봉투 열기, 자료 3개" }));
+    expect(screen.getByRole("listitem", { name: "사진 (1R · 서재)" })).toBeInTheDocument();
+  });
+
+  it("in the discussion a photo goes onto the table like a clue", async () => {
+    const { room, user } = await open(mview({}, { photos: [photo] }));
+    await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
+    await user.click(screen.getByRole("button", { name: "사진 (1R · 서재) 탁자에 놓기" }));
+    expect(room.sentOf("reveal")[0]!.payload).toEqual({ clueId: "photo-1" });
+  });
+
+  it("a photo on the table shows who put it there", async () => {
+    await open(mview({ table: [{ id: "photo-1", by: "h1", x: 50, y: 50, kind: "photo", round: 1, locationId: "study", frame: photo.frame }] }, { photos: [{ ...photo, revealed: true }] }));
+    expect(within(screen.getByRole("region", { name: "탁자" })).getByRole("listitem", { name: "사진 (1R · 서재), 민지 공개" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "봉투 열기, 자료 2개" })).toBeInTheDocument();
   });
 });

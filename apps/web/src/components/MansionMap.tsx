@@ -1,4 +1,5 @@
 import type { MapLocation } from "@mafia/engine";
+import type { ReactNode } from "react";
 import styles from "./MansionMap.module.css";
 
 interface Props {
@@ -56,19 +57,37 @@ export function MansionMap({ image, locations, selected, locked, onPick, display
  * 장소에 간 뒤 지도 대신 보여 주는 그 방 그림 (사용자 2026-10-23 "지도 사라지고 그 장소 이미지").
  * 이야기 파일에 방 그림(image)이 있으면 그것을, 없으면 평면도에서 그 방만 잘라 보여 준다. 방 이름표를 단다.
  */
-export function RoomView({ mapImage, location }: { mapImage?: string; location: MapLocation }) {
-  const crop = mapImage === "test-mansion" ? TEST_MANSION_ROOMS[location.id] : undefined;
+export function RoomView({
+  mapImage,
+  location,
+  hideName = false,
+  children,
+}: {
+  mapImage?: string;
+  location: MapLocation;
+  /** 카메라를 켜면 장소 이름표를 숨긴다 (사용자 2026-11-24) */
+  hideName?: boolean;
+  /** 그림 위에 겹칠 것 (카메라 찍을 영역) */
+  children?: ReactNode;
+}) {
   return (
     <figure className={styles.room} aria-label={`${location.name} 모습`}>
-      {location.image ? (
-        <img className={styles.roomImg} src={location.image} alt="" />
-      ) : crop ? (
-        <TestMansionPlan viewBox={crop} slice />
-      ) : (
-        <div className={styles.plain} aria-hidden="true" />
-      )}
-      <figcaption className={styles.roomName}>{location.name}</figcaption>
+      <RoomArt mapImage={mapImage} location={location} />
+      {!hideName && <figcaption className={styles.roomName}>{location.name}</figcaption>}
+      {children}
     </figure>
+  );
+}
+
+/** 방 그림만 (틀 없이, 부모를 꽉 채움). 방 그림 틀과 찍은 사진이 같이 쓴다 */
+export function RoomArt({ mapImage, location }: { mapImage?: string; location: MapLocation }) {
+  const crop = mapImage === "test-mansion" ? TEST_MANSION_ROOMS[location.id] : undefined;
+  return location.image ? (
+    <img className={styles.roomImg} src={location.image} alt="" />
+  ) : crop ? (
+    <TestMansionPlan viewBox={crop} slice />
+  ) : (
+    <div className={styles.plain} aria-hidden="true" />
   );
 }
 

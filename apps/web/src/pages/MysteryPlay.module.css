@@ -173,6 +173,10 @@
   gap: var(--space-5);
   align-items: start;
 }
+/* 카메라를 켜면 장소 대화를 숨겨 한 칸 (사용자 2026-11-24) */
+.roomColsSolo {
+  grid-template-columns: minmax(0, 1fr);
+}
 .roomCol {
   display: flex;
   flex-direction: column;

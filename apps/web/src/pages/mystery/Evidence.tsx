@@ -1,23 +1,28 @@
-import type { MysteryView } from "@mafia/engine";
+import type { MysteryFrame, MysteryTableView, MysteryView } from "@mafia/engine";
+import { RoomArt } from "../../components/MansionMap";
 import styles from "./Evidence.module.css";
 import { placeOf } from "./mysteryHelpers";
 
 /**
- * 봉투·탁자에 놓이는 자료 하나. 단서는 하나뿐이라 한 사람만 갖고 복제되지 않는다
+ * 봉투·탁자에 놓이는 자료 하나: 단서 또는 찍은 사진. 둘 다 하나뿐이라 한 사람만 갖고 복제되지 않는다
  * (사용자 2026-11-24 "단서나 찍은 사진은 무조건 1개여야하고 복제되지 않아야해")
  */
-export interface Evidence {
-  kind: "clue";
-  id: string;
-  text: string;
-  round: number;
-  locationId: string;
-}
+export type Evidence =
+  | { kind: "clue"; id: string; text: string; round: number; locationId: string }
+  | { kind: "photo"; id: string; round: number; locationId: string; frame: MysteryFrame };
 
-/** 내 봉투 속 자료: 내가 찾은 단서 */
+/** 내 봉투 속 자료: 내가 찾은 단서 + 내가 찍은 사진 (찾은·찍은 순서) */
 export function myEvidence(v: MysteryView): Evidence[] {
   if (!v.you) return [];
-  return v.you.clues.map((c) => ({ kind: "clue", id: c.id, text: c.text, round: c.round, locationId: c.locationId }));
+  const clues: Evidence[] = v.you.clues.map((c) => ({ kind: "clue", id: c.id, text: c.text, round: c.round, locationId: c.locationId }));
+  const photos: Evidence[] = (v.you.photos ?? []).map((p) => ({ kind: "photo", id: p.id, round: p.round, locationId: p.locationId, frame: p.frame }));
+  return [...clues, ...photos].sort((a, b) => a.round - b.round);
+}
+
+export function tableEvidence(t: MysteryTableView): Evidence {
+  return t.kind === "photo"
+    ? { kind: "photo", id: t.id, round: t.round, locationId: t.locationId, frame: t.frame }
+    : { kind: "clue", id: t.id, text: t.text, round: t.round, locationId: t.locationId };
 }
 
 /** 자료 꼬리표: "1R · 서재" (피그마 단서 카드의 빨간 꼬리표) */
@@ -28,18 +33,43 @@ export function evidenceTag(v: MysteryView, e: Evidence): string {
 
 /** 화면 읽기용 이름 */
 export function evidenceLabel(v: MysteryView, e: Evidence): string {
-  return `${e.text} (${evidenceTag(v, e)})`;
+  return `${e.kind === "photo" ? "사진" : e.text} (${evidenceTag(v, e)})`;
 }
 
 /**
- * 자료 모양: 단서 = 종이 쪽지(꼬리표 + 원문). 증거물 그림은 이야기 파일에 아직 없어 종이만 쓴다 (Claude 판단).
- * "공개함" 도장은 두지 않는다 (사용자 2026-11-24)
+ * 자료 모양: 단서 = 종이 쪽지(꼬리표 + 원문), 사진 = 폴라로이드(찍은 영역 + 손글씨 꼬리표).
+ * 증거물 그림은 이야기 파일에 아직 없어 단서는 종이만 쓴다 (Claude 판단). "공개함" 도장은 두지 않는다 (사용자 2026-11-24)
  */
 export function EvidencePiece({ v, e, small = false }: { v: MysteryView; e: Evidence; small?: boolean }) {
+  if (e.kind === "photo") return <PhotoPrint v={v} e={e} small={small} />;
   return (
     <div className={`${styles.slip} ${small ? styles.small : ""}`} title={e.text}>
       <span className={styles.tag}>{evidenceTag(v, e)}</span>
       <p className={styles.slipText}>{e.text}</p>
+    </div>
+  );
+}
+
+/**
+ * 찍은 사진: 방 그림에서 찍은 영역만 보이게 잘라 폴라로이드에 붙인다. 그림을 다시 그리는 것이라 서버는 영역만 들고 있다.
+ * 방 그림 틀은 16:9 라서 사진 비율 = (w×16) : (h×9)
+ */
+export function PhotoPrint({ v, e, small = false }: { v: MysteryView; e: Extract<Evidence, { kind: "photo" }>; small?: boolean }) {
+  const loc = v.story.map.locations.find((l) => l.id === e.locationId);
+  const f = e.frame;
+  return (
+    <div className={`${styles.polaroid} ${small ? styles.small : ""}`}>
+      <div className={styles.photoWin} style={{ aspectRatio: `${f.w * 16} / ${f.h * 9}` }}>
+        {loc && (
+          <div
+            className={styles.photoArt}
+            style={{ width: `${(100 / f.w) * 100}%`, height: `${(100 / f.h) * 100}%`, left: `${(-f.x / f.w) * 100}%`, top: `${(-f.y / f.h) * 100}%` }}
+          >
+            <RoomArt mapImage={v.story.map.image} location={loc} />
+          </div>
+        )}
+      </div>
+      <span className={styles.photoTag}>{evidenceTag(v, e)}</span>
     </div>
   );
 }

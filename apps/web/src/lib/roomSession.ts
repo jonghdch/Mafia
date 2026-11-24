@@ -248,6 +248,8 @@ export interface RoomActions {
   leave(): Promise<void>;
   /** 머더 미스터리: 탁자 위 자료 옮기기 (탁자 위 %, 2026-11-24) */
   place(itemId: string, x: number, y: number): void;
+  /** 머더 미스터리: 조사 중 사진 찍기. frame = 방 그림 위 영역(%) (2026-11-24) */
+  photo(frame: { x: number; y: number; w: number; h: number }): void;
 }
 
 /** SDK Room 중 쓰는 부분. 테스트에서 가짜로 바꾸기 쉽게 좁혀 둔다. */
@@ -367,6 +369,7 @@ export class RoomSession {
       pickRole: (roleId) => send("pickRole")({ roleId }),
       leave: () => this.leave(),
       place: (itemId, x, y) => send("place")({ itemId, x, y }),
+      photo: (frame) => send("photo")({ frame }),
     };
   }
 

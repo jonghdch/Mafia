@@ -1,6 +1,6 @@
 import { cluesFor } from './scenario.js';
 import { culpritSide, introLines, lastRound, theCase } from './rules.js';
-import { MYSTERY_MAX_ROUNDS, OPENING_LINES, type MysteryMessage, type MysteryState, type MysteryView } from './types.js';
+import { MYSTERY_MAX_ROUNDS, OPENING_LINES, type MysteryMessage, type MysteryState, type MysteryTableView, type MysteryView } from './types.js';
 
 // 보기: 한 사람(또는 관전자·공개 = null)이 볼 수 있는 것만 걸러 낸다. 끝나기 전에는 진실·남의 비밀을 넣지 않는다
 
@@ -51,6 +51,9 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
           narration: x.narration,
           clue: x.clueId ? { id: x.clueId, text: clueText(x.clueId) } : null,
         })),
+      photos: s.photos
+        .filter((x) => x.playerId === me.id)
+        .map((x) => ({ id: x.id, round: x.round, locationId: x.locationId, frame: { ...x.frame }, revealed: s.table.some((t) => t.id === x.id) })),
       vote: s.votes[me.id] ?? null,
       answer: s.answers[me.id] ? { ...s.answers[me.id]!, marks: s.marks?.[me.id] ? { ...s.marks[me.id]! } : null } : null,
     };
@@ -86,9 +89,11 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
     canAddRound: s.phase === 'discuss' && lastRound(s) && s.rounds < MYSTERY_MAX_ROUNDS,
     voted: s.phase === 'accuse' ? Object.keys(s.votes) : [],
     revealed: s.revealed.map((r) => ({ id: r.clueId, text: clueText(r.clueId), by: r.by })),
-    table: s.table.map((p) => {
+    table: s.table.map((p): MysteryTableView => {
+      const ph = s.photos.find((x) => x.id === p.id);
+      if (ph) return { ...p, kind: 'photo', round: ph.round, locationId: ph.locationId, frame: { ...ph.frame } };
       const f = s.finds.find((x) => x.clueId === p.id);
-      return { ...p, kind: 'clue' as const, text: clueText(p.id), round: f?.round ?? 0, locationId: f?.locationId ?? '' };
+      return { ...p, kind: 'clue', text: clueText(p.id), round: f?.round ?? 0, locationId: f?.locationId ?? '' };
     }),
     messages: s.messages.filter(wasThere).map(({ to: _, ...m }) => m),
     result: ended

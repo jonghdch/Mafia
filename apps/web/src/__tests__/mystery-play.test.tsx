@@ -44,6 +44,7 @@ function mview(over: Partial<MysteryView> = {}, you: Partial<NonNullable<Mystery
       here: [],
       searching: null,
       searches: [],
+      photos: [],
       vote: null,
       answer: null,
       ...you,

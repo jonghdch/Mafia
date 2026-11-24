@@ -410,6 +410,30 @@ describe('mystery game: discussion', () => {
     expect(applyMystery(s, { type: 'place', playerId: 'p1', itemId: 'x', x: 1, y: 1 })).toEqual({ ok: false, error: 'wrong_phase' });
   });
 
+  // 사진 (사용자 2026-11-24 "단서나 찍은 사진은 무조건 1개여야하고 복제되지 않아야해")
+  it('a photo is taken in the room I am in, only I have it, and it goes onto the table like a clue', () => {
+    let s = toInvestigate(make());
+    expect(applyMystery(s, { type: 'photo', playerId: 'p1', frame: { x: 10, y: 10, w: 20, h: 30 } })).toEqual({ ok: false, error: 'not_moved' });
+    for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: 'garden' });
+    s = act(s, { type: 'photo', playerId: 'p1', frame: { x: 90, y: -5, w: 24, h: 42.7 } });
+    // 영역은 방 그림 안으로 맞춘다
+    expect(s.photos).toEqual([{ id: 'photo-1', playerId: 'p1', round: 1, locationId: 'garden', frame: { x: 76, y: 0, w: 24, h: 42.7 } }]);
+    expect(applyMystery(s, { type: 'photo', playerId: 'p1', frame: { x: 0, y: 0, w: 1, h: 1 } })).toEqual({ ok: false, error: 'invalid_target' });
+    expect(getMysteryView(s, 'p1').you!.photos).toEqual([{ id: 'photo-1', round: 1, locationId: 'garden', frame: { x: 76, y: 0, w: 24, h: 42.7 }, revealed: false }]);
+    expect(getMysteryView(s, 'p2').you!.photos).toEqual([]);
+    s = endInvestigation(s);
+    expect(applyMystery(s, { type: 'photo', playerId: 'p1', frame: { x: 0, y: 0, w: 20, h: 20 } })).toEqual({ ok: false, error: 'wrong_phase' });
+    // 남의 사진은 낼 수 없다
+    expect(applyMystery(s, { type: 'reveal', playerId: 'p2', clueId: 'photo-1' })).toEqual({ ok: false, error: 'invalid_target' });
+    s = act(s, { type: 'reveal', playerId: 'p1', clueId: 'photo-1', x: 50, y: 50 });
+    expect(getMysteryView(s, 'p3').table).toEqual([
+      { id: 'photo-1', by: 'p1', x: 50, y: 50, kind: 'photo', round: 1, locationId: 'garden', frame: { x: 76, y: 0, w: 24, h: 42.7 } },
+    ]);
+    expect(getMysteryView(s, 'p1').you!.photos[0]!.revealed).toBe(true);
+    // 공개된 단서 기록(엔딩·봇)에는 들어가지 않는다
+    expect(s.revealed).toEqual([]);
+  });
+
   // 2라운드 진행 (사용자 2026-11-19): 1라운드 토론은 모두 [조사하기]를 누르면 넘어가고, 마지막 토론은 방장이 고른다
   it('round 1 discussion ends when everyone is ready; the last one waits for the host', () => {
     let s = toInvestigate(make());

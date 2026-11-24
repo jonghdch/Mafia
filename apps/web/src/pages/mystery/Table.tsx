@@ -3,11 +3,9 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { useRoom } from "../../lib/RoomContext";
 import { arrowMove, percentIn, startDrag } from "./drag";
 import { TABLE_ATTR } from "./Envelope";
-import { EvidencePiece, evidenceLabel, type Evidence } from "./Evidence";
+import { EvidencePiece, evidenceLabel, tableEvidence } from "./Evidence";
 import styles from "./Evidence.module.css";
 import { nameOf } from "./mysteryHelpers";
-
-const asEvidence = (t: MysteryTableView): Evidence => ({ kind: "clue", id: t.id, text: t.text, round: t.round, locationId: t.locationId });
 
 /**
  * 토론 탁자 (사용자 2026-11-24): 봉투에서 끌어다 놓은 자료가 놓인다. 라운드 열·장소 필터 탭 없이 끌어서 자유 배치.
@@ -39,7 +37,7 @@ export function Table({ v, canMove }: { v: MysteryView; canMove: boolean }) {
         <ul className={styles.tableList} aria-label="탁자에 놓인 자료">
           {v.table.map((t) => {
             const p = at(t);
-            const e = asEvidence(t);
+            const e = tableEvidence(t);
             const label = `${evidenceLabel(v, e)}, ${nameOf(v, t.by)} 공개`;
             const onKey = (ev: KeyboardEvent) => {
               const next = arrowMove(ev.key, p);

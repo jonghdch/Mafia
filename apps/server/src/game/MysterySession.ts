@@ -34,7 +34,9 @@ export type ClientMysteryAction =
   /** 봉투에서 탁자로 끌어다 놓은 공개: 놓은 자리(%) (사용자 2026-11-24) */
   | { type: 'reveal'; clueId: string; x?: number; y?: number }
   /** 탁자 위 자료 옮기기 */
-  | { type: 'place'; itemId: string; x: number; y: number };
+  | { type: 'place'; itemId: string; x: number; y: number }
+  /** 조사 중 사진 찍기: 방 그림 위 영역(%) */
+  | { type: 'photo'; frame: { x: number; y: number; w: number; h: number } };
 
 /** 배역 고르기 중의 진행 칸 이름 (대기실 다음, 대본 읽기 전) */
 export const CASTING_PHASE = 'casting';
@@ -366,6 +368,7 @@ function toEngine(id: string, a: Exclude<ClientMysteryAction, { type: 'pickRole'
     case 'conclude': return { type: 'conclude', playerId: id };
     case 'reveal': return { type: 'reveal', playerId: id, clueId: a.clueId, ...('x' in a && a.x !== undefined && a.y !== undefined ? { x: a.x, y: a.y } : {}) };
     case 'place': return { type: 'place', playerId: id, itemId: a.itemId, x: a.x, y: a.y };
+    case 'photo': return { type: 'photo', playerId: id, frame: a.frame };
     case 'accuse': return { type: 'accuse', playerId: id, targetId: a.targetId, ...(a.answer !== undefined ? { answer: a.answer } : {}) };
   }
 }

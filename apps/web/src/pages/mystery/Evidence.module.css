@@ -303,3 +303,134 @@
     transition: none;
   }
 }
+
+/* ── 사진: 폴라로이드 (피그마 "사진 (1R · 서재)": 흰 테두리, 아래 넓은 여백에 손글씨 꼬리표) ── */
+.polaroid {
+  width: 128px;
+  padding: 6px 6px 4px;
+  background: oklch(0.96 0.005 85);
+  box-shadow:
+    0 1px 0 oklch(0 0 0 / 0.2),
+    0 6px 16px oklch(0 0 0 / 0.45);
+}
+.polaroid.small {
+  width: 100%;
+}
+.photoWin {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: oklch(0.16 0.006 60);
+}
+.photoArt {
+  position: absolute;
+}
+.photoTag {
+  display: block;
+  padding: 4px 2px 0;
+  font-family: var(--font-handwriting);
+  font-size: 12px;
+  line-height: 1.2;
+  color: oklch(0.3 0.02 40);
+}
+
+/* ── 카메라 바 (피그마 camera-bar: 꺼짐/켜짐) ── */
+.roomTools {
+  display: flex;
+  justify-content: flex-end;
+}
+.cameraBar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: oklch(0.16 0.006 20 / 0.88);
+}
+.camBtn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.camBtn[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.shutter {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid var(--color-text-muted);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.shutter span {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--color-text);
+}
+.shutter:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* 찍을 영역: 흰 테두리, 바깥은 살짝 어둡게. 모서리 손잡이 없음 */
+.camFrame {
+  position: absolute;
+  border: 1.5px solid oklch(0.98 0 0);
+  box-shadow: 0 0 0 9999px oklch(0 0 0 / 0.35);
+  cursor: grab;
+  touch-action: none;
+}
+.camFrame:active {
+  cursor: grabbing;
+}
+.camHint {
+  text-align: center;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+/* 찍는 순간 한 번 번쩍임 */
+.flash {
+  position: absolute;
+  inset: 0;
+  background: oklch(1 0 0);
+  pointer-events: none;
+  animation: flash 320ms ease-out forwards;
+}
+@keyframes flash {
+  from { opacity: 0.85; }
+  to { opacity: 0; }
+}
+/* 찍은 사진이 오른쪽 아래 봉투로 날아 들어감 */
+.fly {
+  position: fixed;
+  left: 50%;
+  top: 40%;
+  z-index: 50;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: fly 850ms ease-in forwards;
+}
+@keyframes fly {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  30% { transform: translate(-50%, -50%) scale(0.9) rotate(-4deg); opacity: 1; }
+  100% { transform: translate(calc(50vw - 160px), calc(60vh - 40px)) scale(0.35) rotate(-10deg); opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash,
+  .fly {
+    display: none;
+  }
+}

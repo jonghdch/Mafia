@@ -44,6 +44,12 @@ export function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg:
     }
     case 'place':
       return str(o.itemId) && num(o.x) && num(o.y) ? { type, itemId: o.itemId as string, x: o.x as number, y: o.y as number } : null;
+    case 'photo': {
+      // 사진 찍을 영역(방 그림 위 %). 범위는 엔진이 맞춘다 (사용자 2026-11-24)
+      const f = (o.frame && typeof o.frame === 'object' ? o.frame : null) as Record<string, unknown> | null;
+      if (!f || !num(f.x) || !num(f.y) || !num(f.w) || !num(f.h)) return null;
+      return { type, frame: { x: f.x as number, y: f.y as number, w: f.w as number, h: f.h as number } };
+    }
     case 'addRound':
     case 'conclude':
       return { type };

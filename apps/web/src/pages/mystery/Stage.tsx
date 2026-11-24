@@ -1,4 +1,5 @@
 import type { MysteryView } from "@mafia/engine";
+import { useEffect, useState } from "react";
 import ui from "../../components/ui.module.css";
 import { useRoom } from "../../lib/RoomContext";
 import styles from "../MysteryPlay.module.css";
@@ -20,6 +21,9 @@ export function Stage({
   browsing: boolean;
   setBrowsing: (b: boolean) => void;
 }) {
+  // 카메라: 켜면 장소 대화를 숨긴다 (사용자 2026-11-24). 장소를 옮기거나 단계가 바뀌면 끈다
+  const [camera, setCamera] = useState(false);
+  useEffect(() => setCamera(false), [v.phase, v.round, v.you?.move, browsing]);
   switch (v.phase) {
     case "reading":
       return (
@@ -43,15 +47,18 @@ export function Stage({
       // 간 뒤에는 넓은 화면에서 두 칸: 왼쪽 = 방 그림·행동·범인 칸, 오른쪽 = 장소 대화. 840px 이하는 위아래로 (사용자 2026-10-23).
       // 고르기 전에는 지도가 폭을 다 써야 눌러 보기 편해서 한 줄 그대로 (Claude 판단)
       if (inRoom(v) && !browsing) {
+        // 카메라를 켜면 장소 대화를 숨기고 방 그림이 폭을 다 쓴다 (사용자 2026-11-24). 조사 칸은 같은 자리에 두어 쓰던 글이 지워지지 않게
         return (
-          <div className={styles.roomCols}>
+          <div className={`${styles.roomCols} ${camera ? styles.roomColsSolo : ""}`}>
             <div className={styles.roomCol}>
-              <Investigate v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />
+              <Investigate v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} camera={camera} setCamera={setCamera} />
             </div>
-            <div className={styles.roomCol}>
-              {/* 대화 아래 "○○에 있는 사람에게만 보여요." 안내는 뺐다. 줄마다 장소 꼬리표는 그대로 (사용자 2026-10-23 "창고에 있는 사람에게만 보여요. 이 문구 지워") */}
-              <Chat v={v} canSend />
-            </div>
+            {!camera && (
+              <div className={styles.roomCol}>
+                {/* 대화 아래 "○○에 있는 사람에게만 보여요." 안내는 뺐다. 줄마다 장소 꼬리표는 그대로 (사용자 2026-10-23 "창고에 있는 사람에게만 보여요. 이 문구 지워") */}
+                <Chat v={v} canSend />
+              </div>
+            )}
           </div>
         );
       }

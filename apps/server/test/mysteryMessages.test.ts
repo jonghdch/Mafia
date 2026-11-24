@@ -21,4 +21,11 @@ describe('parseMysteryAction: table', () => {
     expect(parseMysteryAction('place', { x: 1, y: 2 })).toBeNull();
     expect(parseMysteryAction('place', { itemId: 'will', x: Infinity, y: 2 })).toBeNull();
   });
+
+  it('photo needs a frame of four numbers', () => {
+    expect(MYSTERY_MESSAGES).toContain('photo');
+    expect(parseMysteryAction('photo', { frame: { x: 1, y: 2, w: 24, h: 42.7 } })).toEqual({ type: 'photo', frame: { x: 1, y: 2, w: 24, h: 42.7 } });
+    expect(parseMysteryAction('photo', { frame: { x: 1, y: 2, w: 24 } })).toBeNull();
+    expect(parseMysteryAction('photo', {})).toBeNull();
+  });
 });
