@@ -13,6 +13,8 @@ export const SeatSchema = schema(
     personaPhoto: t.string(),
     /** AI 자리의 기본 이름. 방장이 페르소나를 입히면 nickname 만 바뀌고 이 값은 남는다 (사람은 빈 문자열) */
     aiName: t.string(),
+    /** AI 자리의 기본 사진. 페르소나를 벗기면 이 값으로 돌아간다 (없거나 사람이면 빈 문자열) */
+    aiPhoto: t.string(),
   },
   'Seat',
 );

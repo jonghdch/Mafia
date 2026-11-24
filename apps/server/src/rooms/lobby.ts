@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { isValidTimes, rolesFit, type GameMode, type SpecialRoles } from '@mafia/engine';
-import { AI_NAMES, AI_NAMES_FALLBACK, limits } from '../config.js';
+import { AI_NAMES, AI_NAMES_FALLBACK, AI_PHOTOS, limits } from '../config.js';
 import type { Outcome } from '../game/GameSession.js';
 import { cleanText, hashPassword, isValidPassword, parseAiPersona, type AiPersona } from '../profile.js';
 import type { Visibility } from '../protocol.js';
@@ -102,7 +102,7 @@ export function setAiPersona(st: MafiaState, ai: AiRoster, msg: unknown): Outcom
   // 한 방에서 같은 이름이 둘이면 누가 누군지 모른다
   if (st.seats.some((s) => s.id !== seat.id && s.nickname === name)) return { ok: false, code: 'name_taken' };
   seat.nickname = name;
-  seat.photo = persona?.photo ?? '';
+  seat.photo = persona ? persona.photo : seat.aiPhoto;
   if (persona) ai.personas.set(seat.id, { intro: persona.intro, personality: persona.personality });
   else ai.personas.delete(seat.id);
   return { ok: true };
@@ -127,8 +127,9 @@ export function setAiSeats(st: MafiaState, ai: AiRoster, humans: number, msg: un
   }
   while (current < n) {
     const name = pickAiName(st, ai);
+    const photo = AI_PHOTOS[name] ?? '';
     st.seats.push(
-      new SeatSchema({ id: `ai${++ai.counter}`, nickname: name, photo: '', isAI: true, connected: true, personaName: '', personaPhoto: '', aiName: name }),
+      new SeatSchema({ id: `ai${++ai.counter}`, nickname: name, photo, isAI: true, connected: true, personaName: '', personaPhoto: '', aiName: name, aiPhoto: photo }),
     );
     current++;
   }

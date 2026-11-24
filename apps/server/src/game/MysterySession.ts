@@ -68,6 +68,11 @@ export class MysterySession {
   }
 
   /** 참가자 소개 단계인가 (대본 읽기와 오프닝 사이) */
+  /** 페르소나 이름으로 부른다 (사용자 2026-10-24). 대본 읽기 때만 부른다(부르는 쪽이 확인) */
+  rename(seatId: string, name: string): void {
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.id === seatId ? { ...p, name } : p)) };
+  }
+
   get inLineup(): boolean {
     return this.lineup !== null;
   }

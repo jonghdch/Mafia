@@ -69,6 +69,10 @@ export const limits = {
   aiReactChanceToAi: 0.12,
   /** 한 판에서 AI 전체가 OpenAI 를 부르는 최대 횟수 */
   aiCallsPerGame: 600,
+  /** 방장이 1분에 보낼 수 있는 코드 초대 수 (사용자 2026-10-28 코드 추가, 횟수는 Claude 판단) */
+  invitesPerMinute: 10,
+  /** 초대 알림이 떠 있는 시간 (Claude 판단) */
+  inviteTtlMs: 60_000,
 };
 
 export const DEFAULT_THEME = 'fog-village';
@@ -78,3 +82,10 @@ export const AI_NAMES: Record<string, string[]> = {
   'fog-village': ['안개', '이끼', '그림자', '등불', '까마귀', '솔잎', '여울', '달무리'],
 };
 export const AI_NAMES_FALLBACK = AI_NAMES['fog-village']!;
+
+/** AI 캐릭터 기본 사진: 이름 → 웹 정적 파일 주소 (사용자 2026-11-04). 파일은 apps/web/public/ai/ 에 있고 저장소에는 올리지 않는다(.gitignore). */
+export const AI_PHOTOS: Record<string, string> = {
+  여울: '/ai/yeoul.jpg',
+  달무리: '/ai/dalmuri.jpg',
+  까마귀: '/ai/kkamagwi.jpg',
+};

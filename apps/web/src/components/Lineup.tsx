@@ -8,6 +8,7 @@ import { useCountdown } from "../lib/useCountdown";
 import { useDocTitle } from "./PageShell";
 import { IdCard } from "./IdCard";
 import { LeaveButton } from "./LeaveButton";
+import { AiCard } from "./AiCard";
 import { MyCard } from "./PlayerCardDialog";
 import { SpectatorLeave } from "./SpectatorLeave";
 import type { CSSProperties } from "react";
@@ -56,15 +57,18 @@ export function Lineup() {
           <ul className={styles.grid} aria-label="참가자 카드" data-cols={cols} style={{ "--cols": cols } as CSSProperties}>
             {state.seats.map((s) => {
               const mine = s.id === state.mySeatId && !state.spectator && profile !== null;
-              const name = (mystery && s.personaName) || s.nickname;
-              const photo = (mystery && s.personaPhoto) || s.photo || null;
+              // 마피아도 고른 페르소나 이름·사진 (사용자 2026-10-24 "공개로 바꿈")
+              const name = s.personaName || s.nickname;
+              const photo = s.personaPhoto || s.photo || null;
               return (
                 <li key={s.id} className={styles.cell} aria-label={mine ? `${name} (나)` : name}>
                   <div className={styles.card}>
                     {mine ? (
                       <MyCard roomCode={state.code ?? undefined} />
+                    ) : s.isAI ? (
+                      <AiCard id={s.id} name={name} photo={photo} flippable={false} />
                     ) : (
-                      <IdCard agent={{ id: s.id, name, photo, title: s.isAI ? "AI 플레이어" : DEFAULT_TITLE }} code={null} />
+                      <IdCard agent={{ id: s.id, name, photo, title: DEFAULT_TITLE }} code={null} />
                     )}
                   </div>
                 </li>

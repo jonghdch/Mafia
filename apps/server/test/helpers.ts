@@ -73,7 +73,7 @@ export interface TestClient {
   send(type: string, data?: unknown): void;
 }
 
-const LISTENED = ['you', 'replay', 'view', 'mview', 'error', 'kicked', 'inviteToken', 'mafiaChat', 'deadChat', 'privateChats', 'closed'];
+const LISTENED = ['you', 'replay', 'view', 'mview', 'error', 'kicked', 'inviteToken', 'mafiaChat', 'deadChat', 'privateChats', 'closed', 'inviteSent'];
 
 let n = 0;
 export function profile(nickname: string, extra: Record<string, unknown> = {}) {

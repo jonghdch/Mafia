@@ -23,3 +23,5 @@ apps/web/public/fonts/KyoboHandwriting*
 apps/web/public/fonts/Griun_*
 # 첫 화면 임시 배경(핀터레스트, 라이선스 모름): 저장소에 올리지 않는다 (2026-10-23)
 apps/web/public/bg/
+# AI 캐릭터 사진(사용자 제공, 출처·이용 허락 미확인): 저장소에 올리지 않는다 (2026-11-04)
+apps/web/public/ai/

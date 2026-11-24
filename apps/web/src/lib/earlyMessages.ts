@@ -1,5 +1,5 @@
 /** 서버가 방 메시지(`you`, `view` 등)를 보내는 종류. 받을 핸들러가 없으면 SDK 는 그 메시지를 버린다. */
-const TYPES = ["you", "view", "mview", "error", "kicked", "inviteToken", "mafiaChat", "deadChat", "privateChats", "replay", "closed"] as const;
+const TYPES = ["you", "view", "mview", "error", "kicked", "inviteToken", "inviteSent", "mafiaChat", "deadChat", "privateChats", "replay", "closed"] as const;
 
 type Sink = (type: string, payload: any) => void;
 interface Buffer {

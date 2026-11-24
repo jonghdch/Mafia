@@ -1,0 +1,104 @@
+/* 방 만들기 카드(RoomCreateKind)처럼 5:4 카드 두 장. 아래 그라데이션 위에 이름 (사용자 2026-10-28 "방 만들기 페이지처럼 카드 두개") */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  overflow: hidden;
+  padding: var(--space-4) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  background: var(--card-tint);
+  transition: transform var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
+}
+.card[data-tone="code"] {
+  --card-tint: radial-gradient(120% 90% at 30% 20%, oklch(0.42 0.12 25), oklch(0.16 0.02 25));
+}
+.card[data-tone="ai"] {
+  --card-tint: radial-gradient(120% 90% at 70% 20%, oklch(0.4 0.06 250), oklch(0.15 0.02 250));
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, oklch(0 0 0 / 0.85), oklch(0 0 0 / 0.35) 45%, transparent 75%);
+  pointer-events: none;
+}
+.label,
+.sub {
+  position: relative;
+  z-index: 1;
+}
+.label {
+  font-size: 20px;
+  font-weight: 700;
+}
+.sub {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.card:hover {
+  border-color: var(--color-text-muted);
+  transform: translateY(-2px);
+}
+.card:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ok {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--color-success);
+  font-size: var(--text-small);
+}
+.back {
+  display: flex;
+}
+@media (max-width: 479px) {
+  .cards {
+    gap: var(--space-3);
+  }
+  .sub {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+  .card:hover {
+    transform: none;
+  }
+}

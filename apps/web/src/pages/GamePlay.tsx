@@ -150,8 +150,8 @@ function statusOf(view: PlayerView, p: PlayerView["players"][number]): string {
 }
 
 /**
- * 이번 판에 고른 내 페르소나. 마피아 페르소나는 나만 본다(서버로 보내지 않음) — 내 화면의 내 자리·내 대화에만 쓴다
- * (사용자 2026-10-21 "페르소나를 선택했는데 여기에는 기본 프로필로 보여")
+ * 이번 판에 고른 내 페르소나 (사용자 2026-10-21 "페르소나를 선택했는데 여기에는 기본 프로필로 보여").
+ * 2026-10-24 부터 서버에도 보내 모두에게 보이고 보기의 이름도 바뀐다(사용자 2026-10-24 "공개로 바꿈"). 내 자리는 서버 반영 전에도 바로 보이게 이것을 먼저 쓴다
  */
 function useMyPersona(): { name: string; photo: string | null } | null {
   const { state } = useRoom();
@@ -166,7 +166,9 @@ function PlayerList({ view }: { view: PlayerView }) {
   const persona = useMyPersona();
   const mine = (id: string) => id === view.viewerId && persona !== null;
   const nameOf = (p: PlayerView["players"][number]) => (mine(p.id) ? persona!.name : p.name);
-  const photoOf = (id: string) => (mine(id) ? persona!.photo : null) || state.seats.find((s) => s.id === id)?.photo || null;
+  // 다른 사람도 고른 페르소나 사진 (사용자 2026-10-24 "공개로 바꿈")
+  const seatOf = (id: string) => state.seats.find((s) => s.id === id);
+  const photoOf = (id: string) => (mine(id) ? persona!.photo : null) || seatOf(id)?.personaPhoto || seatOf(id)?.photo || null;
   const [card, setCard] = useState<CardTarget | null>(null);
   return (
     <>

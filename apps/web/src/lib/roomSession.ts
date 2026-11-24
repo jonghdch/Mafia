@@ -33,6 +33,7 @@ export interface Seat {
   personaPhoto?: string;
   /** AI 자리의 기본 이름. 방장이 페르소나를 입히면 nickname 만 바뀐다 */
   aiName?: string;
+  aiPhoto?: string;
 }
 /** 방 설정 수정 창이 보내는 값. 비공개인 채로 password 를 빼면 비밀번호는 그대로 */
 export interface RoomSettings {
@@ -127,6 +128,8 @@ export interface RoomState {
   /** 이번 판이 사건 일지로 저장된 번호. 서버가 판이 끝나면 알려 준다 */
   replayId: number | null;
   inviteToken: string | null;
+  /** 코드 초대를 서버가 보냈다고 알려 온 횟수 (보낼 때마다 1씩, 화면이 "보냈어요"를 띄운다) */
+  invitesSent: number;
   /** 마지막 서버 오류 코드. 같은 코드가 다시 와도 알아채도록 번호를 함께 둔다. */
   lastError: { code: string; n: number } | null;
 }
@@ -167,6 +170,7 @@ const EMPTY: RoomState = {
   narration: [],
   replayId: null,
   inviteToken: null,
+  invitesSent: 0,
   lastError: null,
 };
 
@@ -190,6 +194,8 @@ export interface RoomActions {
   start(): void;
   backToLobby(): void;
   requestInviteToken(): void;
+  /** 방장이 빈자리에 프로필 카드 코드로 사람을 부른다 (사용자 2026-10-28 "코드 추가") */
+  invite(code: string): void;
   ready(): void;
   /** 다른 사람이 다 준비하기 전에 준비를 되돌린다 */
   unready(): void;
@@ -309,6 +315,7 @@ export class RoomSession {
       kick: (seatId) => send("kick")({ seatId }),
       spectate: () => send("spectate")(),
       takeSeat: () => send("takeSeat")(),
+      invite: (code) => send("invite")({ code }),
       start: () => send("start")(),
       backToLobby: () => send("backToLobby")(),
       requestInviteToken: () => send("getInviteToken")(),
@@ -411,6 +418,8 @@ export class RoomSession {
         return this.set({ closeReason: "host_left" });
       case "inviteToken":
         return this.set({ inviteToken: (p as { token: string }).token });
+      case "inviteSent":
+        return this.set({ invitesSent: this.state.invitesSent + 1 });
       case "mafiaChat":
         return this.set({ mafiaChat: [...this.state.mafiaChat, p as PrivateLine] });
       case "deadChat":

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
 import { Lineup } from "../components/Lineup";
@@ -64,6 +64,14 @@ function PlayerRole() {
     setChoice(c);
     saveCharacter(code, c);
   };
+  // 마피아 페르소나도 이름·사진을 모두에게 (사용자 2026-10-24 "공개로 바꿈", 2026-10-19 "본인만 보는 캐릭터"를 뒤집음).
+  // 고를 때(처음 열 때 저장된 것도) 바로 보낸다. 소개·성격은 보내지 않는다
+  const persona = characters.find((c) => c.id === choice);
+  const sentKey = persona ? `${persona.id}:${persona.name}:${persona.photo ?? ""}` : NONE;
+  useEffect(() => {
+    actions.persona(persona ? { name: persona.name, photo: persona.photo } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 고른 카드(이름·사진)가 바뀔 때만
+  }, [sentKey]);
 
   const confirmReady = () => {
     saveCharacter(code, choice);
@@ -98,7 +106,7 @@ function PlayerRole() {
           )}
         </section>
 
-        <PersonaPicker note="고른 페르소나는 나만 보여요." choice={choice} onPick={pick} disabled={ready} />
+        <PersonaPicker note="고른 페르소나의 이름·사진은 모두에게 보여요." choice={choice} onPick={pick} disabled={ready} />
 
         <div className={styles.readyRow}>
           <ErrorLine error={state.lastError} />

@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Room, ServerError, type Client } from '@colyseus/core';
-import { DEFAULT_TIMES, MURDER_MIN_PLAYERS, isValidTimes, rolesFit, supportsHard, type GameMode, type Scenario } from '@mafia/engine';
+import { DEFAULT_TIMES, isValidTimes, normalizeUserCode, rolesFit, type GameMode, type Scenario } from '@mafia/engine';
+import { presence } from '../presence.js';
+import { accountForToken } from '../auth/routes.js';
 import { MysterySession } from '../game/MysterySession.js';
 import { getScenario } from '../mystery/scenarios.js';
 import { DEFAULT_THEME, limits, timers } from '../config.js';
@@ -31,6 +33,10 @@ const INVALID_OPTIONS = 4002;
 export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }> {
   /** 4-letter codes of live rooms in this process. */
   private static liveCodes = new Set<string>();
+  /** 살아 있는 방 전부. 코드로 초대할 때 그 사람이 지금 게임 중인지 본다 (사용자 2026-10-28) */
+  private static live = new Set<MafiaRoom>();
+  /** 방장 연결별 최근 1분 초대 시각 */
+  private inviteTimes = new Map<string, number[]>();
 
   private passwordHash: string | null = null;
   private inviteToken: string | null = null;
@@ -115,6 +121,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   /** 두 종류 방에 공통인 첫 상태 (방 코드 포함) */
   private initState(name: string, visibility: Visibility, capacity: number): MafiaState {
+    MafiaRoom.live.add(this);
     const code = lobby.newRoomCode(MafiaRoom.liveCodes);
     this.maxMessagesPerSecond = 30;
     return lobby.initialState(name, visibility, capacity, code);
@@ -122,18 +129,23 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   onDispose() {
     this.session?.dispose();
+    MafiaRoom.live.delete(this);
     if (this.state) MafiaRoom.liveCodes.delete(this.state.code);
   }
 
   // ---- join / leave ----
 
   onAuth(_client: Client, options: unknown): Auth {
-    return members.authenticate(
+    const auth = members.authenticate(
       this.m,
       this.state,
       { started: !!this.session, passwordHash: this.passwordHash, inviteToken: this.inviteToken },
       options,
     );
+    // 로그인했으면 계정 코드를 붙여 둔다 — 초대할 때 '내 코드·이미 이 방·게임 중'을 계정으로 판단 (사용자 2026-10-28 "계정에 묶어야지")
+    const token = (options as { token?: unknown } | null)?.token;
+    const account = typeof token === 'string' && token.length <= 200 ? accountForToken(token) : null;
+    return account ? { ...auth, accountCode: account.code } : auth;
   }
 
   onJoin(client: Client, _options: unknown, auth?: Auth) {
@@ -142,7 +154,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     // 인증과 입장 사이에 게임이 시작될 수 있다. 엔진에 없는 자리가 생기지 않게 한 번 더 막는다
     if (this.session) throw authError('game_started');
     if (this.state.seats.length >= this.state.capacity) throw authError('room_full');
-    const seatId = members.addHuman(this.m, this.state, client, { profileId: profile.profileId, nickname: profile.nickname, photo: profile.photo ?? '' });
+    const seatId = members.addHuman(this.m, this.state, client, { profileId: profile.profileId, accountCode: profile.accountCode, nickname: profile.nickname, photo: profile.photo ?? '' });
     if (!this.state.hostId) this.state.hostId = seatId;
     this.state.serverNow = Date.now();
     client.send('you', { seatId });
@@ -152,7 +164,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private joinSpectator(client: Client, profile: Auth) {
     if (this.session) throw authError('game_started');
     if (this.m.spectators.size >= limits.spectatorMax) throw authError('spectators_full');
-    members.addSpectator(this.m, this.state, client, { profileId: profile.profileId, nickname: profile.nickname, photo: profile.photo ?? '' });
+    members.addSpectator(this.m, this.state, client, { profileId: profile.profileId, accountCode: profile.accountCode, nickname: profile.nickname, photo: profile.photo ?? '' });
     this.state.serverNow = Date.now();
     client.send('you', { spectator: true });
     this.refresh();
@@ -254,6 +266,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.onMessage('takeSeat', (client) =>
       this.reply(client, this.refreshIfOk(members.takeSeat(this.m, this.state, client, !!this.session))));
     this.onMember('start', (client) => this.reply(client, this.startGame(client)));
+    this.onMember('invite', (client, msg) => this.reply(client, this.invite(client, msg)));
     this.onMember('persona', (client, msg) => this.reply(client, this.setPersona(client, msg)));
     this.onMember('backToLobby', (client) => this.reply(client, this.backToLobby(client)));
     this.onMember('getInviteToken', (client) => {
@@ -345,16 +358,60 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     return { ok: true };
   }
 
-  /** 머더 미스터리 대본 읽기 단계에서만: 내 자리의 페르소나 (사용자 2026-10-20 "페르소나 결정할 수 있게") */
+  /**
+   * 내 자리의 이번 판 페르소나: 이름·사진만 모두에게 (머더 미스터리 대본 읽기, 사용자 2026-10-20 "페르소나 결정할 수 있게").
+   * 마피아도 직업 확인 때 공개 (사용자 2026-10-24 "공개로 바꿈" — 2026-10-19 "본인만 보는 캐릭터"를 뒤집음)
+   */
   private setPersona(client: Client, msg: unknown): Outcome {
     const seat = members.seatOf(this.m, this.state, client);
     if (!seat || !this.session) return { ok: false, code: 'not_in_game' };
-    if (!(this.session instanceof MysterySession)) return { ok: false, code: 'wrong_mode' }; // 마피아 페르소나는 나만 본다
-    if (this.session.snapshot.phase !== 'reading' || this.session.inLineup) return { ok: false, code: 'wrong_phase' };
+    const choosing = this.session instanceof MysterySession ? this.session.snapshot.phase === 'reading' : this.session.snapshot.phase === 'role_reveal';
+    if (!choosing || this.session.inLineup) return { ok: false, code: 'wrong_phase' };
     const persona = parsePersona(msg);
     if (persona === undefined) return { ok: false, code: 'invalid_payload' };
     seat.personaName = persona?.name ?? '';
     seat.personaPhoto = persona?.photo ?? '';
+    // 보기의 이름도 바꿔 사회자 줄·투표·AI 가 모두 페르소나 이름으로 부른다
+    this.session.rename(seat.id, persona?.name ?? seat.nickname);
+    this.publishViews();
+    return { ok: true };
+  }
+
+  /** 이 계정 코드의 사람이 어느 방에서든 게임 중(참가·관전, 대기실 다음 단계)인가 */
+  private static inGame(code: string): boolean {
+    for (const r of MafiaRoom.live) {
+      if (!r.session) continue;
+      for (const x of [...r.m.humans.values(), ...r.m.spectators.values()]) if (x.accountCode === code) return true;
+    }
+    return false;
+  }
+
+  /**
+   * 빈자리 [코드 추가]: 방장이 프로필 카드 코드로 사람을 부른다 (사용자 2026-10-28 "코드 입력하고 추가하기 버튼을 누르면 해당 코드의 사람을 초대하는데
+   * 초대받은 사람이 게임을 플레이 중이라면 초대 이벤트팝업이 안뜨고"). 대기실에서 방장만, 1분에 limits.invitesPerMinute 번.
+   * 없는 코드·접속하지 않은 사람·게임 중인 사람은 모두 같은 'invite_unavailable' — 코드로 누가 접속했는지·뭘 하는지 캐 볼 수 없게 (Claude 판단)
+   */
+  private invite(client: Client, msg: unknown): Outcome {
+    const denied = members.requireHost(this.m, this.state, client);
+    if (denied) return denied;
+    if (this.session) return { ok: false, code: 'game_started' };
+    const code = normalizeUserCode((msg as { code?: unknown } | undefined)?.code);
+    if (!code) return { ok: false, code: 'invite_bad_code' };
+    const now = Date.now();
+    const recent = (this.inviteTimes.get(client.sessionId) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= limits.invitesPerMinute) return { ok: false, code: 'rate_limited' };
+    this.inviteTimes.set(client.sessionId, [...recent, now]);
+    const hostSeat = this.m.sessionToSeat.get(client.sessionId)!;
+    // 게스트 방장도 보낼 수 있다(받기만 로그인 필요). 그때는 '내 코드'가 없다
+    if (this.m.humans.get(hostSeat)?.accountCode === code) return { ok: false, code: 'invite_self' };
+    if ([...this.m.humans.values(), ...this.m.spectators.values()].some((x) => x.accountCode === code)) return { ok: false, code: 'invite_here' };
+    if (MafiaRoom.inGame(code) || !presence.isOnline(code)) return { ok: false, code: 'invite_unavailable' };
+    // 수락하면 방으로만 이동한다(자리를 잡아 두지 않음, 사용자 "방으로만 이동"). 비공개 방은 초대 링크 토큰을 붙인다
+    let path = `/r/${this.state.code}`;
+    if (this.state.visibility === 'private') path += `?invite=${(this.inviteToken ??= randomBytes(16).toString('hex'))}`;
+    const hostName = this.state.seats.find((x) => x.id === hostSeat)?.nickname ?? '';
+    presence.deliver(code, { id: randomBytes(8).toString('hex'), roomName: this.state.name, hostName, path, expiresAt: now + limits.inviteTtlMs });
+    client.send('inviteSent', {});
     return { ok: true };
   }
 

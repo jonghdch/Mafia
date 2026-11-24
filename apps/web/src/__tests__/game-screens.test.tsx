@@ -147,11 +147,17 @@ describe("/r/:code entry", () => {
   });
 });
 
+/** 방장이 빈자리를 눌러 창에서 [AI 넣기] (사용자 2026-10-28: 빈자리는 이제 고르는 창을 띄운다) */
+async function addAi(user: ReturnType<typeof userEvent.setup>, i = 0) {
+  await user.click((await screen.findAllByRole("button", { name: "빈자리 채우기" }))[i]!);
+  await user.click(within(await screen.findByRole("dialog", { name: "빈자리 채우기" })).getByRole("button", { name: /AI 넣기/ }));
+}
+
 describe("lobby", () => {
   it("host sees AI seats and start, but no ⋯ menu on cards (사용자 2026-10-21); non-host sees none of them", async () => {
     const { room } = await enter({ me: "h1" });
-    // AI 자리 칸은 없어지고, 빈자리를 누르면 AI가 들어간다 (사용자 2026-10-20)
-    expect((await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" })).length).toBeGreaterThan(0);
+    // AI 자리 칸은 없어지고, 빈자리를 누르면 고르는 창 (사용자 2026-10-20, 2026-10-28)
+    expect((await screen.findAllByRole("button", { name: "빈자리 채우기" })).length).toBeGreaterThan(0);
     expect(screen.queryByRole("group", { name: "AI 자리" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "하늘 메뉴" })).not.toBeInTheDocument();
     expect(screen.queryByText("⋯")).not.toBeInTheDocument();
@@ -162,7 +168,7 @@ describe("lobby", () => {
   it("non-host: no host controls", async () => {
     await enter({ me: "h2" });
     await screen.findByRole("heading", { name: /참가자/ });
-    expect(screen.queryByRole("button", { name: "빈자리에 AI 넣기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "빈자리 채우기" })).not.toBeInTheDocument();
     expect(screen.getAllByText("빈자리").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /메뉴/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "게임 시작" })).not.toBeInTheDocument();
@@ -174,7 +180,7 @@ describe("lobby", () => {
     const { user, room } = await enter({ state: { seats, capacity: 6 } });
     expect(await screen.findByText("방장")).toBeInTheDocument();
     expect(screen.getAllByText("AI").length).toBeGreaterThanOrEqual(5);
-    expect(screen.queryByRole("button", { name: "빈자리에 AI 넣기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "빈자리 채우기" })).not.toBeInTheDocument();
     await user.dblClick(screen.getByRole("button", { name: "등불 클론 설정" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("클론을 삭제하시겠습니까?");
@@ -219,7 +225,7 @@ describe("lobby", () => {
   it("a clicked empty seat turns into a waiting AI seat in place, so the grid never shrinks (사용자 2026-10-20)", async () => {
     const { user, room } = await enter({ state: { capacity: 8 } });
     const before = within(await screen.findByRole("list", { name: /참가자/ })).getAllByRole("listitem").length;
-    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
+    await addAi(user);
     const list = screen.getByRole("list", { name: /참가자/ });
     expect(within(list).getAllByRole("listitem")).toHaveLength(before);
     expect(within(list).getByText("AI 부르는 중")).toBeInTheDocument();
@@ -230,11 +236,12 @@ describe("lobby", () => {
 
   it("the clicked empty seat is replaced in place; the next empty seat button doesn't slide under the pointer", async () => {
     const { user } = await enter({ state: { capacity: 8 } });
-    const [clicked, next] = await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" });
+    const [clicked, next] = await screen.findAllByRole("button", { name: "빈자리 채우기" });
     const nextSlot = next!.closest("li")!;
     const at = (li: Element) => Array.from(li.parentElement!.children).indexOf(li);
     const nextAt = at(nextSlot);
     await user.click(clicked!);
+    await user.click(within(await screen.findByRole("dialog", { name: "빈자리 채우기" })).getByRole("button", { name: /AI 넣기/ }));
     // 누른 버튼이 옆 칸으로 밀려나면 브라우저가 호버 상태를 그대로 들고 간다 (사용자 2026-10-20)
     expect(clicked!.isConnected).toBe(false);
     expect(next!.isConnected).toBe(true);
@@ -258,7 +265,7 @@ describe("lobby", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "안개 프로필 카드" }));
     dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("AI 플레이어")).toBeInTheDocument();
+    expect(within(within(dialog).getByRole("group", { name: "카드 앞면" })).getByText("AI 플레이어")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(room.sent).toEqual([]);
@@ -372,13 +379,13 @@ describe("lobby", () => {
       });
     });
 
-    it("the centred persona card flips to its back when pressed; side cards and the AI's own card don't flip", async () => {
+    it("the centred card flips to its back when pressed, including the AI's own card; side cards don't flip", async () => {
       const seats = [seat("h1", "민지"), seat("ai1", "안개", { isAI: true, aiName: "안개" })];
       const { user } = await enter({ state: { seats }, profile: { characters } });
       await user.click(await screen.findByRole("button", { name: "안개 클론 설정" }));
       const dialog = await screen.findByRole("dialog");
-      // 가운데가 AI 기본 카드면 뒤집기 없음
-      expect(within(dialog).queryByRole("button", { name: "카드 뒤집기" })).not.toBeInTheDocument();
+      // 가운데가 AI 기본 카드여도 뒤집힌다 (사용자 2026-11-04)
+      expect(within(dialog).getAllByRole("button", { name: "카드 뒤집기" })).toHaveLength(1);
       await user.click(within(dialog).getByRole("button", { name: "다음 페르소나" }));
       const flips = within(dialog).getAllByRole("button", { name: "카드 뒤집기" });
       expect(flips).toHaveLength(1);
@@ -403,7 +410,7 @@ describe("lobby", () => {
       const { user } = await enter({ state: { seats } });
       await user.click(await screen.findByRole("button", { name: "안개 클론 설정" }));
       const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByText("AI 플레이어")).toBeInTheDocument();
+      expect(within(within(dialog).getByRole("group", { name: "카드 앞면" })).getByText("AI 플레이어")).toBeInTheDocument();
       expect(within(dialog).getByText("페르소나를 만들면 클론에게 입힐 수 있어요.")).toBeInTheDocument();
     });
 
@@ -413,21 +420,22 @@ describe("lobby", () => {
       await user.click(await screen.findByRole("button", { name: "검은 고양이 프로필 카드" }));
       const dialog = screen.getByRole("dialog", { name: "검은 고양이 프로필 카드" });
       expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
-      expect(within(dialog).getByText("AI 플레이어")).toBeInTheDocument();
+      expect(within(within(dialog).getByRole("group", { name: "카드 앞면" })).getByText("AI 플레이어")).toBeInTheDocument();
       expect(room.sent).toEqual([]);
     });
   });
 
   it("adding then removing an AI before the server answers leaves no stuck placeholder (review 2026-10-20)", async () => {
     const { user, room } = await enter({ state: { capacity: 8, seats: [...humans, seat("ai1", "안개", { isAI: true })] } });
-    await user.click((await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" }))[0]!);
+    await addAi(user);
     expect(screen.getByText("AI 부르는 중")).toBeInTheDocument();
     await user.dblClick(screen.getByRole("button", { name: "안개 클론 설정" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "삭제" }));
+    // 빈자리 창이 닫히는 중일 수 있어 이름으로 찾는다
+    await user.click(within(await screen.findByRole("dialog", { name: "클론 삭제" })).getByRole("button", { name: "삭제" }));
     // 서버는 둘을 한 번에 반영: 안개가 빠지고 새 AI 가 들어와 AI 수는 그대로 1
     act(() => room.setState({ seats: [...humans, seat("ai2", "이끼", { isAI: true })] }));
     expect(screen.queryByText("AI 부르는 중")).not.toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
+    await addAi(user);
     expect(room.sentOf("setAiSeats").map((m) => m.payload)).toEqual([{ count: 2 }, { count: 2 }]);
   });
 
@@ -444,9 +452,9 @@ describe("lobby", () => {
 
   it("clicking empty seats quickly keeps counting up before the server answers", async () => {
     const { user, room } = await enter({ state: { capacity: 8 } });
-    await user.click((await screen.findAllByRole("button", { name: "빈자리에 AI 넣기" }))[0]!);
-    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
-    await user.click(screen.getAllByRole("button", { name: "빈자리에 AI 넣기" })[0]!);
+    await addAi(user);
+    await addAi(user);
+    await addAi(user);
     expect(room.sentOf("setAiSeats").map((m) => m.payload)).toEqual([{ count: 1 }, { count: 2 }, { count: 3 }]);
   });
 
@@ -530,7 +538,8 @@ describe("GAME_ROLE_01", () => {
     expect(within(bar.children[1] as HTMLElement).getByLabelText("남은 시간")).toBeInTheDocument();
     expect(screen.queryByText("(나만 보임)")).toBeNull();
     await user.click(screen.getByRole("button", { name: "페르소나 공개 범위" }));
-    expect(screen.getByRole("note")).toHaveTextContent("고른 페르소나는 나만 보여요.");
+    // 마피아 페르소나도 공개 (사용자 2026-10-24 "공개로 바꿈")
+    expect(screen.getByRole("note")).toHaveTextContent("고른 페르소나의 이름·사진은 모두에게 보여요.");
   });
 
   it("citizens see no teammate line", async () => {
@@ -539,15 +548,18 @@ describe("GAME_ROLE_01", () => {
     expect(screen.queryByText(/동료 마피아/)).not.toBeInTheDocument();
   });
 
-  it("ready sends only `ready`, and the chosen character stays local", async () => {
-    const characters = [{ id: "c1", name: "한서린", intro: "", personality: "", photo: null }];
+  // 페르소나는 고르는 즉시 이름·사진만 보낸다(소개·성격은 안 보냄). [준비 완료]는 ready 만 (사용자 2026-10-24 "공개로 바꿈")
+  it("picking a persona sends its name and photo right away (not intro/personality); ready sends only `ready`", async () => {
+    const characters = [{ id: "c1", name: "한서린", intro: "비밀 소개", personality: "숨길 성격", photo: null }];
     const { user, room } = await enter({ state: inGame, view: roleView("police"), profile: { characters } });
     await user.click(await screen.findByRole("radio", { name: "한서린" }));
     expect(screen.getByRole("radio", { name: "한서린" })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(room.sentOf("persona").at(-1)!.payload).toEqual({ name: "한서린", photo: null }));
+    expect(room.sentOf("ready")).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "준비 완료" }));
-    expect(room.sent).toEqual([{ type: "ready", payload: undefined }]);
+    expect(room.sent.at(-1)).toEqual({ type: "ready", payload: undefined });
     expect(loadCharacter("ABCD")).toBe("c1");
-    expect(JSON.stringify(room.sent)).not.toContain("c1");
+    expect(JSON.stringify(room.sent)).not.toMatch(/c1|비밀 소개|숨길 성격/);
     // 다른 사람이 아직이면 준비를 취소할 수 있다
     const cancel = screen.getByRole("button", { name: "준비 취소" });
     expect(cancel).toBeEnabled();
@@ -564,7 +576,8 @@ describe("GAME_ROLE_01", () => {
     expect(within(group).getByRole("radio", { name: "내 프로필" })).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByText(/캐릭터 없이/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /새 페르소나/ })).not.toBeInTheDocument();
-    expect(room.sent).toEqual([]);
+    // 내 프로필로 하기 = persona null
+    await waitFor(() => expect(room.sent).toEqual([{ type: "persona", payload: null }]));
   });
 
   it("personas sit on both sides of the profile card; arrows and keys move the pick", async () => {
@@ -626,6 +639,28 @@ describe("GAME_PLAY_01 my persona (사용자 2026-10-21)", () => {
     await enter({ state: { ...play, phase: "discussion", day: 2 }, view: makeView({ phase: "discussion", day: 2 }) });
     const list = await screen.findByRole("list", { name: "플레이어" });
     expect(within(list).getByRole("button", { name: /민지/ })).toHaveTextContent("민지 (나)");
+  });
+});
+
+// 다른 사람의 페르소나 사진·이름이 보인다 (사용자 2026-10-24 "공개로 바꿈"). 이름은 서버가 보기에 바꿔 넣고, 사진은 자리의 personaPhoto
+describe("GAME_PLAY_01 others' personas", () => {
+  it("another player's persona photo shows in the players row and on their card", async () => {
+    const photo = "data:image/png;base64,BBBB";
+    const room = new FakeRoom({ seats: [seat("h1", "민지"), seat("ai1", "안개", { isAI: true, personaName: "검은 고양이", personaPhoto: photo })], ...play, phase: "discussion", day: 2 });
+    seedProfile();
+    const session = new RoomSession();
+    await session.adopt(room);
+    room.emit("you", { seatId: "h1" });
+    const view = makeView({ phase: "discussion", day: 2 });
+    room.emit("view", { ...view, players: view.players.map((p) => (p.id === "ai1" ? { ...p, name: "검은 고양이" } : p)) });
+    renderApp("/r/ABCD", session);
+    const user = userEvent.setup();
+    const list = await screen.findByRole("list", { name: "플레이어" });
+    const other = within(list).getByRole("button", { name: /검은 고양이/ });
+    expect(other.querySelector("img")).toHaveAttribute("src", photo);
+    await user.click(other);
+    const card = await screen.findByRole("dialog", { name: "검은 고양이 프로필 카드" });
+    expect(card.querySelector("img")).toHaveAttribute("src", photo);
   });
 });
 
@@ -735,7 +770,7 @@ describe("GAME_PLAY_01 panels", () => {
     const list = await screen.findByRole("list", { name: "플레이어" });
     await user.click(within(list).getByRole("button", { name: "안개 프로필 카드" }));
     let dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("AI 플레이어")).toBeInTheDocument();
+    expect(within(within(dialog).getByRole("group", { name: "카드 앞면" })).getByText("AI 플레이어")).toBeInTheDocument();
     await user.click(dialog.parentElement!);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     // 내 자리는 고른 페르소나 이름으로 보인다 (사용자 2026-10-21)

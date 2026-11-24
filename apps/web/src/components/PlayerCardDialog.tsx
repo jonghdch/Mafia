@@ -5,6 +5,7 @@ import { getRecord } from "../lib/personaRecord";
 import { DEFAULT_TITLE } from "../lib/profile";
 import { useProfile } from "../lib/ProfileContext";
 import { userCode } from "../lib/auth";
+import { AiCard } from "./AiCard";
 import { Dialog } from "./Dialog";
 import { IdCard } from "./IdCard";
 import { PersonaCard } from "./PersonaCard";
@@ -34,8 +35,10 @@ export function PlayerCardDialog({ target, roomCode, onClose }: { target: CardTa
   let card = null;
   if (shown?.mine && profile) {
     card = <MyCard roomCode={roomCode} />;
+  } else if (shown?.isAI) {
+    card = <AiCard id={shown.id} name={shown.name} photo={shown.photo} />;
   } else if (shown) {
-    card = <IdCard agent={{ id: shown.id, name: shown.name, photo: shown.photo, title: shown.isAI ? "AI 플레이어" : DEFAULT_TITLE }} code={null} />;
+    card = <IdCard agent={{ id: shown.id, name: shown.name, photo: shown.photo, title: DEFAULT_TITLE }} code={null} />;
   }
 
   return (

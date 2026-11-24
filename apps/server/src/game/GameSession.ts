@@ -119,6 +119,15 @@ export class GameSession {
     return this.state.phase === 'ended';
   }
 
+  /**
+   * 페르소나 이름으로 부른다 (사용자 2026-10-24 "사용하고 있는 페르소나로 이름이 불리지 않아"). 모든 보기·봇·비밀 대화 이름이 따라간다.
+   * 직업 확인 때만 부른다(부르는 쪽이 확인)
+   */
+  rename(seatId: string, name: string): void {
+    this.nicknames.set(seatId, name);
+    this.state = { ...this.state, players: this.state.players.map((p) => (p.id === seatId ? { ...p, name } : p)) };
+  }
+
   /** 참가자 소개 단계인가 (직업 확인과 첫 밤 사이) */
   get inLineup(): boolean {
     return this.lineup !== null;

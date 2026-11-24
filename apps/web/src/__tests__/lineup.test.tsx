@@ -1,5 +1,5 @@
 import type { MysteryView } from "@mafia/engine";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { lineupColumns, lineupLine } from "../components/Lineup";
 import { RoomSession } from "../lib/roomSession";
@@ -68,6 +68,17 @@ describe("GAME_LINEUP_01 mafia", () => {
     const grid = await screen.findByRole("list", { name: "참가자 카드" });
     expect(within(grid).getAllByRole("listitem")[0]).toHaveTextContent("한서린");
     expect(within(grid).getAllByRole("listitem")[1]).toHaveTextContent("서준");
+  });
+
+  // 마피아도 다른 사람 카드에 그 사람이 고른 페르소나 이름·사진 (사용자 2026-10-24 "공개로 바꿈")
+  it("mafia: others' cards show the persona they picked", async () => {
+    seedProfile();
+    const room = await mafia();
+    act(() => room.setState({ seats: EIGHT.map((s) => (s.id === "h2" ? { ...s, personaName: "검은 고양이", personaPhoto: "data:image/png;base64,CCCC" } : s)) }));
+    const grid = await screen.findByRole("list", { name: "참가자 카드" });
+    const second = within(grid).getAllByRole("listitem")[1]!;
+    await waitFor(() => expect(second).toHaveTextContent("검은 고양이"));
+    expect(second.querySelector("img")).toHaveAttribute("src", "data:image/png;base64,CCCC");
   });
 
   it("spectators see the lineup too", async () => {

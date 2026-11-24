@@ -224,7 +224,7 @@ describe("lobby as a spectator", () => {
     expect(room.sentOf("chat")).toEqual([{ type: "chat", payload: { text: "구경 왔어요" } }]);
     expect(screen.queryByRole("button", { name: "게임 시작" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "빈자리에 AI 넣기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "빈자리 채우기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /메뉴/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "나가기" })).toBeInTheDocument();
     expect(screen.queryByText(/\(나\)/)).not.toBeInTheDocument();

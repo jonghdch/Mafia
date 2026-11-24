@@ -241,32 +241,38 @@ describe('mystery room', () => {
     expect(host.errors().slice(1)).toEqual(['invalid_payload', 'invalid_payload']);
   });
 
-  it('persona is refused in a mafia room (personas stay private there)', async () => {
+  // 마피아 페르소나도 공개 (사용자 2026-10-24 "공개로 바꿈", 2026-10-19 "본인만 보는 캐릭터"를 뒤집음): 이름·사진만, 직업 확인 때만
+  it('mafia: during role reveal a persona name/photo goes on the seat and every view calls me by it', async () => {
     const room: any = await ts.createRoom('mafia', { name: '마피아', visibility: 'public', mode: 'basic', capacity: 5 });
     const host = await join(ts, room.roomId, profile('방장'));
     host.send('setAiSeats', 4);
     await waitFor(() => room.state.seats.length === 5);
     host.send('start');
     await waitFor(() => room.state.phase === 'role_reveal');
-    host.send('persona', { name: '에이다' });
-    await waitFor(() => host.errors().length === 1);
-    expect(host.errors()).toEqual(['wrong_mode']);
+    const photo = 'data:image/png;base64,iVBORw0KGgo=';
+    host.send('persona', { name: '에이다', photo, intro: '비밀 소개', personality: '숨길 성격' });
+    const seat = () => (room.state.seats.toJSON() as any[]).find((x) => x.id === host.seatId());
+    await waitFor(() => seat()?.personaName === '에이다');
+    expect(seat().personaPhoto).toBe(photo);
+    expect(JSON.stringify(room.state.toJSON())).not.toMatch(/비밀 소개|숨길 성격/);
+    // 내 화면·다른 자리(AI 포함) 보기 모두 페르소나 이름
+    await waitFor(() => host.views.at(-1)?.players.find((p) => p.id === host.seatId())?.name === '에이다');
+    const session = room.session;
+    const aiId = room.state.seats.toJSON().find((x: any) => x.isAI).id;
+    expect(session.view(aiId).players.find((p: any) => p.id === host.seatId()).name).toBe('에이다');
+    // 되돌리면 닉네임
+    host.send('persona', null);
+    await waitFor(() => seat()?.personaName === '' && session.view(aiId).players.find((p: any) => p.id === host.seatId()).name === '방장');
   });
 
-  it('머피아: needs capacity 6+, sets the minimum to 6, and a full game with kills runs to the end', async () => {
-    await expect(ts.createRoom('mafia', { ...base, murder: true, capacity: 5 })).rejects.toThrow();
-    const { room, host, all } = await makeFull(5, { murder: true, capacity: 6 });
-    await waitFor(() => room.state.murder === true);
-    expect(room.state.minPlayers).toBe(6);
-    host.send('start');
-    await waitFor(() => host.errors().includes('not_enough_players'));
-    all.push(await join(ts, room.roomId, { ...base, murder: true, capacity: 6, ...profile('손님5') }));
-    await waitFor(() => room.state.seats.length === 6);
-    host.send('start');
-    await waitFor(() => all.every((c) => last(c)?.phase === 'reading'), 5000, 'reading');
-    expect(last(host)!.murder).toBe(true);
-    await Promise.all(all.map((c) => drive(c, { kill: true })));
-    expect(last(host)!.result).not.toBeNull();
-    for (const c of all) expect(c.errors().filter((e) => e !== 'not_enough_players' && e !== 'dead_actor')).toEqual([]);
-  }, 30_000);
+  // 머피아(범인 쪽 살인)는 없앴다 (사용자 2026-11-17 "범인이 유저를 죽이지는 못하게 하자"). 전에는 murder: true 면 정원 6 아래를 거절했다
+  it('an old murder option is ignored: the room keeps the story minimum and has no murder flag', async () => {
+    const { room, host } = await makeRoom({ murder: true, capacity: 4 });
+    await waitFor(() => room.state.seats.length === 1);
+    expect(room.state.minPlayers).toBe(getScenario('test-mansion')!.players.min);
+    expect(room.state.toJSON()).not.toHaveProperty('murder');
+    host.send('kill');
+    await sleep(100);
+    expect(room.state.seats.length).toBe(1);
+  });
 });

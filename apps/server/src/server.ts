@@ -3,6 +3,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { limits } from './config.js';
 import type express from 'express';
 import { MafiaRoom, ROOM_NAME } from './rooms/MafiaRoom.js';
+import { PRESENCE_ROOM, PresenceRoom } from './rooms/PresenceRoom.js';
 import type { RoomListing } from './protocol.js';
 import { scenarioCards } from './mystery/scenarios.js';
 import { getReplayStore, setReplayStore, type ReplayStore } from './replay/ReplayStore.js';
@@ -115,7 +116,7 @@ export function createServer(opts: { replays?: ReplayStore; accounts?: AccountSt
   if (opts.replays) setReplayStore(opts.replays);
   if (opts.accounts) setAccountStore(opts.accounts);
   return defineServer({
-    rooms: { [ROOM_NAME]: defineRoom(MafiaRoom) },
+    rooms: { [ROOM_NAME]: defineRoom(MafiaRoom), [PRESENCE_ROOM]: defineRoom(PresenceRoom) },
     transport: new WebSocketTransport({ maxPayload: limits.messageMaxBytes }),
     express: (app) => registerRoutes(app),
     greet: false,

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import styles from "./Avatar.module.css";
 
 interface Props {
@@ -14,8 +15,11 @@ export function Avatar({ photo, name, size = 40, shape = "circle" }: Props) {
   const height = shape === "id" ? Math.round((size * 4) / 3) : size;
   const style = { width: size, height, fontSize: Math.round(size * 0.42) };
   const cls = `${styles.avatar} ${shape === "id" ? styles.idPhoto : ""}`;
-  if (photo) {
-    return <img className={cls} src={photo} alt="" aria-hidden="true" style={style} data-photo-shape={shape} />;
+  // 사진 파일을 못 불러오면 첫 글자로 (AI 캐릭터 사진은 저장소에 없어 서버에 파일이 없을 수 있다)
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [photo]);
+  if (photo && !failed) {
+    return <img className={cls} src={photo} alt="" aria-hidden="true" style={style} data-photo-shape={shape} onError={() => setFailed(true)} />;
   }
   const initial = [...name.trim()][0] ?? "?";
   return (

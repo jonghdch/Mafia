@@ -6,6 +6,7 @@ import { AiPersonaDialog } from "../components/AiPersonaDialog";
 import { Avatar } from "../components/Avatar";
 import { Dialog } from "../components/Dialog";
 import { ErrorLine } from "../components/ErrorLine";
+import { FillSeatDialog } from "../components/FillSeatDialog";
 import { PageShell } from "../components/PageShell";
 import { PlayerCardDialog } from "../components/PlayerCardDialog";
 import { RoomEditPanel } from "./RoomEdit";
@@ -45,6 +46,8 @@ export function RoomLobby() {
   const empty = Math.max(0, state.capacity - total);
 
   const [cardOf, setCardOf] = useState<Seat | null>(null);
+  // 빈자리 채우기 창 ([코드 추가] / [AI 넣기]) (사용자 2026-10-28)
+  const [filling, setFilling] = useState(false);
   const [removing, setRemoving] = useState<Seat | null>(null);
   const [editing, setEditing] = useState(false);
   const closeEditing = useCallback(() => setEditing(false), []);
@@ -240,8 +243,8 @@ export function RoomLobby() {
               }
               return isHost ? (
                 <li key={key}>
-                  {/* 방장은 빈자리를 눌러 AI를 넣는다 */}
-                  <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="빈자리에 AI 넣기" onClick={() => setAi(aiCount + 1)}>
+                  {/* 방장이 빈자리를 누르면 [코드 추가] / [AI 넣기]를 고르는 창 (사용자 2026-10-28 "빈자리 + AI 눌렀을 때 ai 플레이어 넣는게 아니라 코드 추가를 할지 ai플레이어를 넣을지 버튼을 선택하는 팝업") */}
+                  <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="빈자리 채우기" aria-haspopup="dialog" onClick={() => setFilling(true)}>
                     <span className={styles.emptyText}>빈자리</span>
                     <span className={styles.emptyAdd} aria-hidden="true">+ AI</span>
                   </button>
@@ -287,6 +290,14 @@ export function RoomLobby() {
         <LobbyChat />
 
         <ErrorLine error={state.lastError} />
+        <FillSeatDialog
+          open={filling}
+          onClose={() => setFilling(false)}
+          onAddAi={() => setAi(aiCount + 1)}
+          onInvite={actions.invite}
+          invitesSent={state.invitesSent}
+          lastError={state.lastError}
+        />
 
         <div className={styles.startRow}>
           {isHost ? (

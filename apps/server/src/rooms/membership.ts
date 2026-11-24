@@ -10,6 +10,8 @@ import { SeatSchema, SpectatorSchema, type MafiaState } from '../state.js';
 export interface Human {
   seatId: string;
   profileId: string;
+  /** 로그인한 사람의 계정 코드 (초대: 내 코드·이미 이 방·게임 중 판단). 게스트는 없음 */
+  accountCode?: string;
   joinSeq: number;
 }
 
@@ -17,13 +19,14 @@ export interface Human {
 export interface Spectator {
   id: string;
   profileId: string;
+  accountCode?: string;
   /** 다시 참가자로 들어갈 때 자리에 쓸 이름·사진 */
   nickname: string;
   photo: string;
 }
 
 /** onAuth 가 돌려주는 값: 검증된 프로필 + 관전 여부 */
-export type Auth = Profile & { spectate: boolean };
+export type Auth = Profile & { spectate: boolean; accountCode?: string };
 
 /** 방 하나의 사람 명부. 클라이언트 동기화 상태에는 올리지 않는다 */
 export interface Members {
@@ -93,21 +96,21 @@ export function authenticate(
 }
 
 /** 사람 자리를 하나 만든다 (새로 들어옴·관전자가 빈자리로). 들어온 순서는 지금부터 센다 */
-export function addHuman(m: Members, st: MafiaState, client: Client, p: { profileId: string; nickname: string; photo: string }): string {
+export function addHuman(m: Members, st: MafiaState, client: Client, p: { profileId: string; accountCode?: string; nickname: string; photo: string }): string {
   const seatId = `h${++m.joinCounter}`;
-  m.humans.set(seatId, { seatId, profileId: p.profileId, joinSeq: m.joinCounter });
+  m.humans.set(seatId, { seatId, profileId: p.profileId, accountCode: p.accountCode, joinSeq: m.joinCounter });
   m.sessionToSeat.set(client.sessionId, seatId);
   m.clientBySeat.set(seatId, client);
   st.seats.push(
-    new SeatSchema({ id: seatId, nickname: p.nickname, photo: p.photo, isAI: false, connected: true, personaName: '', personaPhoto: '', aiName: '' }),
+    new SeatSchema({ id: seatId, nickname: p.nickname, photo: p.photo, isAI: false, connected: true, personaName: '', personaPhoto: '', aiName: '', aiPhoto: '' }),
   );
   return seatId;
 }
 
 /** 관전자를 하나 들인다 (새로 들어옴·참가자가 자리를 내놓음) */
-export function addSpectator(m: Members, st: MafiaState, client: Client, p: { profileId: string; nickname: string; photo: string }): string {
+export function addSpectator(m: Members, st: MafiaState, client: Client, p: { profileId: string; accountCode?: string; nickname: string; photo: string }): string {
   const id = `s${++m.spectatorCounter}`;
-  m.spectators.set(id, { id, profileId: p.profileId, nickname: p.nickname, photo: p.photo });
+  m.spectators.set(id, { id, profileId: p.profileId, accountCode: p.accountCode, nickname: p.nickname, photo: p.photo });
   m.sessionToSpectator.set(client.sessionId, id);
   m.clientBySpectator.set(id, client);
   st.spectators.push(new SpectatorSchema({ id, nickname: p.nickname }));
@@ -138,7 +141,7 @@ export function moveToSpectators(m: Members, st: MafiaState, client: Client, sta
   m.lastChatAt.delete(seatId);
   removeSeat(st, seatId);
   m.humans.delete(seatId);
-  addSpectator(m, st, client, { profileId: human.profileId, nickname, photo });
+  addSpectator(m, st, client, { profileId: human.profileId, accountCode: human.accountCode, nickname, photo });
   st.serverNow = Date.now();
   client.send('you', { spectator: true });
   return { ok: true };

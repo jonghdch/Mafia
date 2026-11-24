@@ -4,16 +4,15 @@ import { getRecord } from "../lib/personaRecord";
 import type { Character } from "../lib/profile";
 import { useProfile } from "../lib/ProfileContext";
 import { useRoom } from "../lib/RoomContext";
+import { AiCard, AI_TITLE } from "./AiCard";
 import styles from "./AiPersonaDialog.module.css";
 import { CardCarousel, type CarouselItem } from "./CardCarousel";
 import { Dialog } from "./Dialog";
-import { IdCard } from "./IdCard";
 import { PersonaCard } from "./PersonaCard";
 import ui from "./ui.module.css";
 
 /** 기본 카드(원래 AI) 자리의 key */
 const BASE = "base";
-const AI_TITLE = "AI 플레이어";
 
 /** 지금 입은 페르소나: 이름·사진이 같은 내 페르소나 (서버는 페르소나 id 를 모른다) */
 const wornBy = (characters: Character[], name: string, photo: string) =>
@@ -44,11 +43,18 @@ export function AiPersonaDialog({ seatId, onClose }: { seatId: string | null; on
   const base = seat.aiName || seat.nickname;
   const worn = seat.nickname === base ? null : wornBy(characters, seat.nickname, seat.photo);
   const code = userCode(profile);
-  const baseCard = (
-    <IdCard agent={{ id: seat.id, name: base, photo: worn ? null : seat.photo || null, title: AI_TITLE }} code={null} />
-  );
   const current = worn?.id ?? BASE;
   const value = browse ?? current;
+  // 페르소나 카드처럼 가운데 있을 때만 뒤집히고, 옆으로 가면 앞면으로 돌아온다
+  const baseCard = (
+    <AiCard
+      key={`${BASE}-${value === BASE}`}
+      id={seat.id}
+      name={base}
+      photo={(worn ? seat.aiPhoto : seat.photo) || null}
+      flippable={value === BASE}
+    />
+  );
   const items: CarouselItem[] = [
     { key: BASE, label: `${base} (기본)`, card: baseCard },
     ...characters.map((c) => ({

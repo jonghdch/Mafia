@@ -1,4 +1,4 @@
-import { limits } from '../src/config.js';
+import { AI_NAMES, AI_PHOTOS, limits } from '../src/config.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ColyseusTestServer } from '@colyseus/testing/TestServer';
 import { bootServer, FAST, join, joinError, profile, setTimers, sleep, waitFor } from './helpers.js';
@@ -243,8 +243,34 @@ describe('lobby controls', () => {
     host.send('aiPersona', { seatId: a!.id, persona: null });
     await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!.nickname === base);
     seat = (room.state.seats.toJSON() as any[]).find((s) => s.id === a!.id)!;
-    expect(seat.photo).toBe('');
+    expect(seat.photo).toBe(a!.aiPhoto);
     expect((room as any).aiPersonas.has(a!.id)).toBe(false);
+  });
+
+  it('an AI character with its own photo wears it by default and gets it back after a persona (2026-11-04)', async () => {
+    // 사용자 2026-11-04 "ai 캐릭터 중의 한명에게 이 이미지 입혀줄래?"
+    AI_NAMES['photo-test'] = ['여울'];
+    const { room, host } = await makeRoom({ capacity: 6 });
+    room.state.theme = 'photo-test';
+    host.send('setAiSeats', 1);
+    await waitFor(() => room.state.seats.length === 2);
+    const ai = (room.state.seats.toJSON() as any[]).find((s) => s.isAI)!;
+    expect(AI_PHOTOS['여울']).toBeTruthy();
+    expect(ai).toMatchObject({ nickname: '여울', photo: AI_PHOTOS['여울'], aiPhoto: AI_PHOTOS['여울'] });
+
+    host.send('aiPersona', { seatId: ai.id, persona: { name: '검은 고양이', photo: '' } });
+    await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === ai.id)!.nickname === '검은 고양이');
+    expect((room.state.seats.toJSON() as any[]).find((s) => s.id === ai.id)!.photo).toBe('');
+
+    host.send('aiPersona', { seatId: ai.id, persona: null });
+    await waitFor(() => (room.state.seats.toJSON() as any[]).find((s) => s.id === ai.id)!.nickname === '여울');
+    expect((room.state.seats.toJSON() as any[]).find((s) => s.id === ai.id)!.photo).toBe(AI_PHOTOS['여울']);
+  });
+
+  it('AI characters with their own photos are in the name pool (2026-11-05)', () => {
+    // 사용자 2026-11-05 "docs에 있는 클론 이미지를 사이트의 ai 캐릭터에 추가해줘"
+    expect(AI_PHOTOS).toMatchObject({ 여울: '/ai/yeoul.jpg', 달무리: '/ai/dalmuri.jpg', 까마귀: '/ai/kkamagwi.jpg' });
+    for (const name of Object.keys(AI_PHOTOS)) expect(AI_NAMES['fog-village']).toContain(name);
   });
 
   it('a persona with a real-size photo (up to the 100KB limit) does not drop the connection (bug 2026-10-21)', async () => {

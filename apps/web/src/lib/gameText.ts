@@ -53,6 +53,11 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   invalid_text: "내용을 확인해 주세요. 1자 이상 입력해야 해요.",
   rate_limited: "너무 빨리 보냈어요. 잠시 뒤에 다시 보내 주세요.",
   not_host: "방장만 할 수 있어요.",
+  // 코드 추가 (사용자 2026-10-28). 없는 코드·접속 안 함·게임 중은 같은 문장 — 누가 접속했는지 캐 볼 수 없게 (Claude 판단)
+  invite_bad_code: "코드는 영문·숫자 14자예요. 프로필 카드에 있는 코드를 넣어 주세요.",
+  invite_unavailable: "초대할 수 없는 코드예요. 코드를 확인하거나 잠시 뒤에 다시 해 보세요.",
+  invite_self: "내 코드예요. 초대할 사람의 코드를 넣어 주세요.",
+  invite_here: "이미 이 방에 있는 사람이에요.",
   host_cannot_spectate: "방장은 관전할 수 없어요.",
   spectators_full: "관전 자리가 가득 찼어요.",
   room_full: "빈자리가 없어요.",

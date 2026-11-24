@@ -1,5 +1,6 @@
 import { Client, type Room } from "@colyseus/sdk";
 import type { GameMode, SpecialRoles } from "@mafia/engine";
+import { loadAuth } from "./auth";
 import { bufferMessages } from "./earlyMessages";
 
 /** 서버와 주고받는 값의 모양. 서버의 protocol.ts 와 맞춘다. */
@@ -120,6 +121,23 @@ function sdk(): Client {
   return client;
 }
 
+/** 코드 초대 한 건 (서버 presence.ts InviteMessage 와 같은 모양) */
+export interface InviteMessage {
+  id: string;
+  roomName: string;
+  hostName: string;
+  path: string;
+  expiresAt: number;
+}
+
+/**
+ * 사이트 어디서나 초대를 받는 연결 (사용자 2026-10-28). 로그인한 사람만: 로그인 토큰을 보내면 서버가 계정 코드로
+ * 이 탭을 등록한다(사용자 "계정에 묶어야지"). 나가면(leave) 더는 받지 않는다
+ */
+export async function joinPresence(token: string): Promise<Room> {
+  return sdk().joinOrCreate("presence", { token });
+}
+
 export async function listRooms(signal?: AbortSignal): Promise<RoomListing[]> {
   let res: Response;
   try {
@@ -155,8 +173,10 @@ export function toNetError(e: unknown): NetError {
   return new NetError("network");
 }
 
+/** 로그인했으면 토큰도 같이 보낸다 — 서버가 계정 코드로 '내 코드·이미 이 방·게임 중'을 판단한다 (초대, 2026-10-28) */
 function profileOptions(p: NetProfile) {
-  return { profileId: p.id, nickname: p.nickname, photo: p.photo };
+  const token = loadAuth()?.token;
+  return { profileId: p.id, nickname: p.nickname, photo: p.photo, ...(token ? { token } : {}) };
 }
 
 /** 첫 상태가 오기 전에는 방 코드가 비어 있다. */
