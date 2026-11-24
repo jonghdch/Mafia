@@ -155,8 +155,8 @@
   position: fixed;
   left: calc(100% - 286px);
   top: calc(100% - 85px);
-  /* 봉투(z 40) 앞에 파일철 (피그마: 봉투가 파일철 뒤) */
-  z-index: 41;
+  /* 봉투(z 40) 앞에 파일철 (피그마: 봉투가 파일철 뒤). 41 은 봉투에 꽂히는 찍은 사진(Camera ShotFly) */
+  z-index: 42;
   width: 286px;
   height: 381px;
   padding: 0;

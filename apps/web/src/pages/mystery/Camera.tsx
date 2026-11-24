@@ -1,5 +1,6 @@
 import type { MysteryFrame, MysteryView } from "@mafia/engine";
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { arrowMove, startDrag } from "./drag";
 import { PhotoPrint } from "./Evidence";
 import styles from "./Evidence.module.css";
@@ -96,17 +97,19 @@ export function CameraFrame({ frame, onChange }: { frame: MysteryFrame; onChange
 }
 
 /**
- * 찍은 직후: 방 그림이 한 번 번쩍이고, 작은 폴라로이드가 오른쪽 아래 봉투로 날아 들어간다. 카메라는 켜진 채 (사용자 2026-11-24).
- * 움직임 줄이기 설정이면 날아가는 것은 보이지 않는다(CSS)
+ * 찍은 직후 (피그마 607:6494 "사진 찍은 직후"): 방 그림이 한 번 번쩍이고, 찍은 사진(폴라로이드 132px)이 찍을 영역에서 줄어들며
+ * 오른쪽 아래로 날아가 봉투와 파일철 사이에 꽂힌 뒤(피그마 x 1181 · y 700) 봉투 속으로 내려간다. 카메라는 켜진 채 (사용자 2026-11-24).
+ * 봉투(z 40)와 파일철(z 42) 사이에 끼우려고 body 로 꺼낸다. 움직임 줄이기 설정이면 날아가는 것은 보이지 않는다(CSS)
  */
 export function ShotFly({ v, frame, locationId, round, onDone }: { v: MysteryView; frame: MysteryFrame; locationId: string; round: number; onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 900);
+    const t = setTimeout(onDone, 1300);
     return () => clearTimeout(t);
   }, [onDone]);
-  return (
+  return createPortal(
     <div className={styles.fly} aria-hidden="true">
       <PhotoPrint v={v} e={{ kind: "photo", id: "shot", round, locationId, frame }} />
-    </div>
+    </div>,
+    document.body,
   );
 }

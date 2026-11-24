@@ -120,4 +120,14 @@ describe("MM_PLAY_01 investigate · Figma state frames", () => {
     await user.click(screen.getByRole("button", { name: "서재 채팅 펼치기" }));
     expect(screen.getByRole("region", { name: "대화" })).toHaveTextContent("초안은 없었어요.");
   });
+
+  // 사진 찍은 직후 = 607:6494: 찍은 사진이 봉투(z 40)와 파일철(z 42) 사이에 꽂힌다 → 장면 밖 body 로 꺼내 그린다
+  it("the shot photo flies at body level so it can sit between the envelope and the folder", async () => {
+    const { room, user } = await open(mview());
+    await user.click(screen.getByRole("button", { name: "카메라" }));
+    await user.keyboard(" ");
+    expect(room.sentOf("photo")).toHaveLength(1);
+    const fly = Array.from(document.body.children).find((el) => /fly/.test(el.className));
+    expect(fly).toBeTruthy();
+  });
 });
