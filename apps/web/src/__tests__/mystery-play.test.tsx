@@ -356,7 +356,9 @@ describe("MM_PLAY_01 investigate", () => {
     const box = screen.getByRole("region", { name: "조사 활동" });
     expect(box).not.toHaveTextContent("남은 행동");
     const run = within(box).getByRole("button", { name: "실행하기" });
-    expect(run).toBeDisabled();
+    // 빈 칸이면 눌러도 아무것도 보내지 않는다 (버튼은 피그마처럼 밝게 둔다, 2026-11-25)
+    await user.click(run);
+    expect(fake.sentOf("search")).toHaveLength(0);
     await user.type(within(box).getByRole("textbox", { name: "무엇을 할까요?" }), "책상 서랍을 열어 본다");
     await user.click(run);
     expect(fake.sentOf("search")[0]!.payload).toEqual({ text: "책상 서랍을 열어 본다" });

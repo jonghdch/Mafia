@@ -322,10 +322,15 @@ function SearchBox({ v, onLeave }: { v: Named; onLeave: () => void }) {
           <>
             <p className={styles.act}>› {last.text}</p>
             {last.narration && <p className={styles.result}>{last.narration}</p>}
+            {/* 특별 단서 = 피그마 692:815: 결과 글 아래 단서 카드(종이 · 기본, 359:1414). 꼬리표 · 원문 · "N라운드 · 장소" */}
             {last.clue && (
-              <p className={styles.found}>
-                <span className={styles.foundTag}>단서 발견</span> {last.clue.text}
-              </p>
+              <div className={styles.found} role="note" aria-label="특별 단서">
+                <span className={styles.foundTag}>특별 단서</span>
+                <p className={styles.foundText}>{last.clue.text}</p>
+                <p className={styles.foundMeta}>
+                  {last.round}라운드 · {v.story.map.locations.find((l) => l.id === last.locationId)?.name ?? ""}
+                </p>
+              </div>
             )}
           </>
         ) : (
@@ -346,7 +351,8 @@ function SearchBox({ v, onLeave }: { v: Named; onLeave: () => void }) {
                 onChange={(e) => setText(e.target.value)}
               />
             </label>
-            <button type="submit" className={`${ui.button} ${ui.primary} ${styles.run}`} disabled={!text.trim() || you.searching !== null}>
+            {/* 피그마 350:1702·692:434: 빈 칸이어도 [실행하기]는 밝게, 흐린 것은 판정 중(692:40)뿐. 빈 칸 실행은 무시 */}
+            <button type="submit" className={`${ui.button} ${ui.primary} ${styles.run}`} disabled={you.searching !== null}>
               실행하기
             </button>
           </form>

@@ -1,5 +1,5 @@
 import type { MysteryView } from "@mafia/engine";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { RoomSession } from "../lib/roomSession";
@@ -90,5 +90,20 @@ describe("MM_PLAY_01 investigate · Figma state frames", () => {
     const status = within(box).getByRole("status");
     const lines = Array.from(status.querySelectorAll("p")).map((p) => p.textContent);
     expect(lines).toEqual(["› 책상 서랍을 열어 본다", "살펴보는 중…"]);
+  });
+
+  // 허탕 = 692:434: 결과 글만, 단서 카드 없음. 특별 단서 = 692:815: 결과 글 아래 단서 카드
+  it("a miss shows only the scene; a found clue shows a 특별 단서 card with round and place", async () => {
+    const miss = { round: 2, locationId: "study", text: "책상 서랍을 열어 본다", narration: "서랍 안쪽까지 뒤졌지만 별다른 것은 없다.", clue: null };
+    const { room } = await open(mview({ searches: [miss] }));
+    const box = screen.getByRole("region", { name: "조사 활동" });
+    expect(box).toHaveTextContent("서랍 안쪽까지 뒤졌지만 별다른 것은 없다.");
+    expect(within(box).queryByRole("note", { name: "특별 단서" })).toBeNull();
+    const hit = { ...miss, narration: "접힌 종이가 끼어 있다.", clue: { id: "pills", text: "찻주전자 바닥에 녹다 만 알약 찌꺼기가 남아 있다." } };
+    act(() => room.emit("mview", mview({ searches: [hit] })));
+    const card = within(screen.getByRole("region", { name: "조사 활동" })).getByRole("note", { name: "특별 단서" });
+    expect(card).toHaveTextContent("특별 단서");
+    expect(card).toHaveTextContent("찻주전자 바닥에 녹다 만 알약 찌꺼기가 남아 있다.");
+    expect(card).toHaveTextContent("2라운드 · 서재");
   });
 });
