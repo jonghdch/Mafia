@@ -1,8 +1,12 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
 import type { Server } from 'node:http';
 import express from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryAccountStore, type AccountStore } from '../src/auth/AccountStore.js';
+import { SqliteAccountStore, createMemoryAccountStore, type AccountStore } from '../src/auth/AccountStore.js';
 import { AUTH, maskLoginId, registerAuthRoutes, type AuthOptions } from '../src/auth/routes.js';
 
 let srv: Server | undefined;
@@ -36,10 +40,12 @@ describe('auth: sign-up', () => {
     const { post, me } = await serve();
     const res = await post('signup', USER);
     expect(res.status).toBe(201);
-    const body = (await res.json()) as { token: string; loginId: string };
+    const body = (await res.json()) as { token: string; loginId: string; code: string };
     expect(body.loginId).toBe('minji_01');
     expect(body.token.length).toBeGreaterThan(30);
-    expect(await (await me(body.token)).json()).toEqual({ loginId: 'minji_01' });
+    // 카드에 찍을 계정 코드 (사용자 2026-10-28 "계정에 묶어야지")
+    expect(body.code).toMatch(/^[A-Z0-9]{14}$/);
+    expect(await (await me(body.token)).json()).toEqual({ loginId: 'minji_01', code: body.code });
 
     const dup = await post('signup', { ...USER, email: 'other@example.com' });
     expect(dup.status).toBe(409);
@@ -73,6 +79,41 @@ describe('auth: sign-up', () => {
   it('rejects a body over the size limit', async () => {
     const { post } = await serve();
     expect((await post('signup', { ...USER, pad: 'x'.repeat(5000) })).status).toBe(413);
+  });
+});
+
+// 계정 코드 (사용자 2026-10-28 "계정에 묶어야지"): 계정마다 무작위 14자, 로그인할 때마다 같은 값
+describe('auth: account code', () => {
+  it('login gives back the same code as sign-up; two accounts get different codes', async () => {
+    const { post } = await serve();
+    const a = (await (await post('signup', USER)).json()) as { code: string };
+    const b = (await (await post('signup', { ...USER, loginId: 'haneul_02' })).json()) as { code: string };
+    expect(a.code).not.toBe(b.code);
+    const again = (await (await post('login', { loginId: USER.loginId, password: USER.password })).json()) as { code: string };
+    expect(again.code).toBe(a.code);
+  });
+
+  it('an account file from before codes gets a code for every account and keeps everything else', () => {
+    const dir = mkdtempSync(joinPath(tmpdir(), 'acct-'));
+    try {
+      const file = joinPath(dir, 'old.sqlite');
+      const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
+      const old = new DatabaseSync(file);
+      old.exec(`CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, login_id TEXT NOT NULL UNIQUE, email TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+        INSERT INTO accounts (login_id, email, password_hash, created_at) VALUES ('old_one', 'a@x.io', 'h1', 1), ('old_two', 'b@x.io', 'h2', 2);`);
+      old.close();
+      const store = new SqliteAccountStore(file);
+      const one = store.byLoginId('old_one')!;
+      const two = store.byLoginId('old_two')!;
+      expect(one).toMatchObject({ id: 1, loginId: 'old_one', email: 'a@x.io', passwordHash: 'h1' });
+      expect(one.code).toMatch(/^[A-Z0-9]{14}$/);
+      expect(two.code).toMatch(/^[A-Z0-9]{14}$/);
+      expect(one.code).not.toBe(two.code);
+      // 다시 열어도 코드는 그대로
+      expect(new SqliteAccountStore(file).byLoginId('old_one')!.code).toBe(one.code);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

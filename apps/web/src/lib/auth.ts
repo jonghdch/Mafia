@@ -1,5 +1,6 @@
 import { apiBase } from "./net";
-import { idCode, type Profile } from "./profile";
+import { normalizeUserCode } from "@mafia/engine";
+import type { Profile } from "./profile";
 
 /**
  * 로그인 기능이 생겼다 (사용자 2026-10-23). 로그인하지 않은 사람은 게스트 프로필로 쓴다.
@@ -7,9 +8,13 @@ import { idCode, type Profile } from "./profile";
  */
 export const LOGIN_AVAILABLE = true;
 
-/** 카드에 찍는 유저 코드. 게스트면 null */
-export function userCode(profile: Profile | null): string | null {
-  return LOGIN_AVAILABLE && profile && !profile.guest ? idCode(profile.id) : null;
+/**
+ * 카드에 찍는 유저 코드 = 로그인한 계정의 코드(서버가 정함). 게스트면 null(카드에 대시).
+ * 브라우저 프로필 ID 에서 만들던 코드는 남이 그 ID 를 대면 초대를 가로챌 수 있어 계정 코드로 바꿨다 (사용자 2026-10-28 "계정에 묶어야지").
+ * 예전에 저장된 세션처럼 코드를 아직 모르면 null — 서버 확인(checkSession)이 채운다
+ */
+export function userCode(profile: Profile | null, account: AuthSession | null = loadAuth()): string | null {
+  return LOGIN_AVAILABLE && profile && !profile.guest ? account?.code ?? null : null;
 }
 
 export const AUTH_KEY = "mafia.auth.v1";
@@ -17,6 +22,8 @@ export const AUTH_KEY = "mafia.auth.v1";
 export interface AuthSession {
   token: string;
   loginId: string;
+  /** 계정 코드 (2026-10-28 부터 서버가 준다. 그 전에 저장된 세션에는 없다) */
+  code?: string;
 }
 
 export function loadAuth(): AuthSession | null {
@@ -24,7 +31,9 @@ export function loadAuth(): AuthSession | null {
     const raw = window.localStorage.getItem(AUTH_KEY);
     if (!raw) return null;
     const o = JSON.parse(raw) as Record<string, unknown>;
-    return typeof o.token === "string" && o.token && typeof o.loginId === "string" ? { token: o.token, loginId: o.loginId } : null;
+    if (!(typeof o.token === "string" && o.token && typeof o.loginId === "string")) return null;
+    const code = normalizeUserCode(o.code);
+    return code ? { token: o.token, loginId: o.loginId, code } : { token: o.token, loginId: o.loginId };
   } catch {
     return null;
   }
@@ -122,11 +131,10 @@ export const findLoginIds = (email: string) => call<{ loginIds: string[] }>("fin
 export const requestReset = (loginId: string) => call<{ ok: true }>("reset-request", { body: { loginId } });
 export const resetPassword = (token: string, password: string) => call<{ ok: true }>("reset", { body: { token, password } });
 
-/** 저장된 세션이 아직 살아 있는지. 서버가 401 이면 false, 연결이 안 되면 판단하지 않고 null */
-export async function checkSession(token: string): Promise<boolean | null> {
+/** 저장된 세션이 아직 살아 있는지. 살아 있으면 계정(아이디·코드), 서버가 401 이면 false, 연결이 안 되면 판단하지 않고 null */
+export async function checkSession(token: string): Promise<{ loginId: string; code?: string } | false | null> {
   try {
-    await call<{ loginId: string }>("me", { token, method: "GET" });
-    return true;
+    return await call<{ loginId: string; code?: string }>("me", { token, method: "GET" });
   } catch (e) {
     return (e as AuthFailure).code === "network" ? null : false;
   }

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROFILE_KEY, idCode } from "../lib/profile";
-import { renderApp, seedProfile } from "../test/utils";
+import { TEST_ACCOUNT_CODE, renderApp, seedProfile } from "../test/utils";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -111,10 +111,12 @@ describe("persona page", () => {
     seedProfile({ guest: false, characters: [seraph] });
     renderApp("/persona/c1");
     const front = within(card()).getByRole("group", { name: "카드 앞면" });
-    expect(within(front).getByText(idCode("test-id"))).toBeInTheDocument();
+    // 계정 코드 (사용자 2026-10-28 "계정에 묶어야지") — 브라우저 프로필 ID 에서 만든 값이 아니다
+    expect(within(front).getByText(TEST_ACCOUNT_CODE)).toBeInTheDocument();
+    expect(within(front).queryByText(idCode("test-id"))).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "카드 뒤집기" }));
     const back = within(card()).getByRole("group", { name: "카드 뒷면" });
-    expect(within(back).getByText(idCode("test-id"))).toBeInTheDocument();
+    expect(within(back).getByText(TEST_ACCOUNT_CODE)).toBeInTheDocument();
     expect(back.querySelector("svg[data-barcode]")).not.toBeNull();
   });
 

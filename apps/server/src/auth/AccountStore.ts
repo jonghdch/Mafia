@@ -1,7 +1,9 @@
+import { randomInt } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import type { DatabaseSync as Db } from 'node:sqlite';
+import { USER_CODE_CHARS } from '@mafia/engine';
 
 // ReplayStore 와 같은 이유로 런타임 require
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
@@ -29,11 +31,23 @@ CREATE TABLE IF NOT EXISTS reset_tokens (
 );
 `;
 
+/**
+ * 계정 코드: 프로필 카드에 찍히고 [코드 추가] 초대에 쓰는 영문·숫자 14자 (사용자 2026-10-28 "계정에 묶어야지").
+ * 계정 번호에서 계산하면 차례로 짐작할 수 있어서 무작위로 만들어 저장한다 (Claude 판단).
+ */
+export function newAccountCode(): string {
+  let out = '';
+  for (let i = 0; i < 14; i++) out += USER_CODE_CHARS[randomInt(USER_CODE_CHARS.length)];
+  return out;
+}
+
 export interface Account {
   id: number;
   loginId: string;
   email: string;
   passwordHash: string;
+  /** 계정 코드 (newAccountCode) */
+  code: string;
 }
 
 export interface AccountStore {
@@ -44,7 +58,7 @@ export interface AccountStore {
   setPassword(accountId: number, passwordHash: string): void;
   addSession(tokenHash: string, accountId: number, expiresAt: number): void;
   /** 만료됐거나 없으면 null */
-  session(tokenHash: string, now: number): { accountId: number; loginId: string } | null;
+  session(tokenHash: string, now: number): { accountId: number; loginId: string; code: string } | null;
   deleteSession(tokenHash: string): void;
   deleteSessionsOf(accountId: number): void;
   addResetToken(tokenHash: string, accountId: number, expiresAt: number): void;
@@ -57,6 +71,7 @@ interface AccountRow {
   login_id: string;
   email: string;
   password_hash: string;
+  code: string;
 }
 
 export class SqliteAccountStore implements AccountStore {
@@ -66,13 +81,38 @@ export class SqliteAccountStore implements AccountStore {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(SCHEMA);
+    this.migrateCodes();
+  }
+
+  /**
+   * 계정 코드 칸 (2026-10-28 추가). 예전 파일에는 칸이 없으므로 더하고, 코드 없는 계정에 하나씩 채운다.
+   * 기존 계정의 다른 값은 건드리지 않는다
+   */
+  private migrateCodes() {
+    const cols = this.db.prepare('PRAGMA table_info(accounts)').all() as unknown as { name: string }[];
+    if (!cols.some((c) => c.name === 'code')) this.db.exec('ALTER TABLE accounts ADD COLUMN code TEXT');
+    this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS accounts_code ON accounts (code)');
+    const missing = this.db.prepare('SELECT id FROM accounts WHERE code IS NULL').all() as unknown as { id: number }[];
+    const set = this.db.prepare('UPDATE accounts SET code = ? WHERE id = ?');
+    for (const { id } of missing) this.withFreshCode((code) => set.run(code, id));
+  }
+
+  /** 새 코드로 한 번 해 보고, 드물게 코드가 겹치면 다른 코드로 다시 */
+  private withFreshCode<T>(fn: (code: string) => T): T {
+    for (let i = 0; ; i++) {
+      try {
+        return fn(newAccountCode());
+      } catch (e) {
+        if (i < 5 && /UNIQUE.*accounts\.code/.test(String((e as Error).message))) continue;
+        throw e;
+      }
+    }
   }
 
   create(rec: { loginId: string; email: string; passwordHash: string; createdAt: number }): number | null {
     try {
-      const r = this.db
-        .prepare('INSERT INTO accounts (login_id, email, password_hash, created_at) VALUES (?, ?, ?, ?)')
-        .run(rec.loginId, rec.email, rec.passwordHash, rec.createdAt);
+      const insert = this.db.prepare('INSERT INTO accounts (login_id, email, password_hash, created_at, code) VALUES (?, ?, ?, ?, ?)');
+      const r = this.withFreshCode((code) => insert.run(rec.loginId, rec.email, rec.passwordHash, rec.createdAt, code));
       return Number(r.lastInsertRowid);
     } catch (e) {
       if (/UNIQUE/.test(String((e as Error).message))) return null;
@@ -81,10 +121,10 @@ export class SqliteAccountStore implements AccountStore {
   }
 
   byLoginId(loginId: string): Account | null {
-    const r = this.db.prepare('SELECT id, login_id, email, password_hash FROM accounts WHERE login_id = ?').get(loginId) as unknown as
+    const r = this.db.prepare('SELECT id, login_id, email, password_hash, code FROM accounts WHERE login_id = ?').get(loginId) as unknown as
       | AccountRow
       | undefined;
-    return r ? { id: r.id, loginId: r.login_id, email: r.email, passwordHash: r.password_hash } : null;
+    return r ? { id: r.id, loginId: r.login_id, email: r.email, passwordHash: r.password_hash, code: r.code } : null;
   }
 
   loginIdsByEmail(email: string): string[] {
@@ -100,16 +140,16 @@ export class SqliteAccountStore implements AccountStore {
     this.db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, accountId, expiresAt);
   }
 
-  session(tokenHash: string, now: number): { accountId: number; loginId: string } | null {
+  session(tokenHash: string, now: number): { accountId: number; loginId: string; code: string } | null {
     const r = this.db
-      .prepare('SELECT s.account_id, s.expires_at, a.login_id FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?')
-      .get(tokenHash) as unknown as { account_id: number; expires_at: number; login_id: string } | undefined;
+      .prepare('SELECT s.account_id, s.expires_at, a.login_id, a.code FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?')
+      .get(tokenHash) as unknown as { account_id: number; expires_at: number; login_id: string; code: string } | undefined;
     if (!r) return null;
     if (r.expires_at <= now) {
       this.deleteSession(tokenHash);
       return null;
     }
-    return { accountId: r.account_id, loginId: r.login_id };
+    return { accountId: r.account_id, loginId: r.login_id, code: r.code };
   }
 
   deleteSession(tokenHash: string): void {

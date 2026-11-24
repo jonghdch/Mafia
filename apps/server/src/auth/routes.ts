@@ -88,6 +88,11 @@ const logResetLink = (_loginId: string, path: string) => {
   console.log(`auth: 비밀번호 재설정 링크 (메일 서비스 전 임시) ${path}`);
 };
 
+/** 로그인 토큰이 살아 있는 세션이면 그 계정(코드 포함). 초대 알림 연결(PresenceRoom)·방 입장이 계정 코드를 알 때 쓴다 (2026-10-28) */
+export function accountForToken(token: string, store: AccountStore = getAccountStore()): { accountId: number; loginId: string; code: string } | null {
+  return store.session(sha256(token), Date.now());
+}
+
 export function registerAuthRoutes(app: express.Application, store: () => AccountStore = getAccountStore, opts: AuthOptions = {}) {
   const now = opts.now ?? Date.now;
   const per = opts.ratePerMinute ?? AUTH.ratePerMinute;
@@ -136,7 +141,8 @@ export function registerAuthRoutes(app: express.Application, store: () => Accoun
       res.status(409).json({ error: 'login_id_taken' });
       return;
     }
-    res.status(201).json({ token: startSession(id), loginId: b.loginId });
+    // 카드에 찍을 계정 코드도 같이 준다 (사용자 2026-10-28 "계정에 묶어야지")
+    res.status(201).json({ token: startSession(id), loginId: b.loginId, code: store().byLoginId(b.loginId)?.code ?? '' });
   }));
 
   app.post('/api/auth/login', json, handle(async (req, res) => {
@@ -154,7 +160,7 @@ export function registerAuthRoutes(app: express.Application, store: () => Accoun
       res.status(401).json({ error: 'invalid_credentials' });
       return;
     }
-    res.json({ token: startSession(account.id), loginId: account.loginId });
+    res.json({ token: startSession(account.id), loginId: account.loginId, code: account.code });
   }));
 
   app.post('/api/auth/logout', handle((req, res) => {
@@ -170,7 +176,7 @@ export function registerAuthRoutes(app: express.Application, store: () => Accoun
       res.status(401).json({ error: 'unauthorized' });
       return;
     }
-    res.json({ loginId: s.loginId });
+    res.json({ loginId: s.loginId, code: s.code });
   }));
 
   app.post('/api/auth/find-id', json, handle((req, res) => {

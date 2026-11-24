@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_KEY } from "../lib/auth";
 import { PROFILE_KEY } from "../lib/profile";
 import { RESET_SENT } from "../pages/FindAccount";
+import { NO_CODE } from "../components/IdCard";
+import { idCode } from "../lib/profile";
 import { renderApp, seedLogin, seedProfile } from "../test/utils";
 
 // 로그인·회원가입·찾기 (사용자 2026-10-23)
@@ -76,8 +78,8 @@ describe("LOGIN_01", () => {
   it("logging in turns the guest into a member; 로그아웃 turns it back", async () => {
     const user = userEvent.setup();
     routes({
-      "/api/auth/login": () => reply(200, { token: "tok-1", loginId: "minji_01" }),
-      "/api/auth/me": () => reply(200, { loginId: "minji_01" }),
+      "/api/auth/login": () => reply(200, { token: "tok-1", loginId: "minji_01", code: "LOGINCODE00001" }),
+      "/api/auth/me": () => reply(200, { loginId: "minji_01", code: "LOGINCODE00001" }),
       "/api/auth/logout": () => reply(204),
     });
     renderApp("/login");
@@ -85,8 +87,11 @@ describe("LOGIN_01", () => {
     await user.type(screen.getByLabelText("비밀번호"), "correct-horse");
     await user.click(screen.getByRole("button", { name: "로그인" }));
     await waitFor(() => expect(loc()).toBe("/profile"));
-    expect(JSON.parse(window.localStorage.getItem(AUTH_KEY)!)).toEqual({ token: "tok-1", loginId: "minji_01" });
+    expect(JSON.parse(window.localStorage.getItem(AUTH_KEY)!)).toEqual({ token: "tok-1", loginId: "minji_01", code: "LOGINCODE00001" });
     expect(stored().guest).toBe(false);
+    // 카드 코드 = 서버가 준 계정 코드 (사용자 2026-10-28 "계정에 묶어야지")
+    expect(screen.getByText("LOGINCODE00001")).toBeInTheDocument();
+    expect(screen.queryByText(idCode(stored().id))).not.toBeInTheDocument();
     expect(screen.getByText("minji_01")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "페르소나 추가" })).toBeInTheDocument();
     expect(screen.queryByText(/게스트는 페르소나를/)).not.toBeInTheDocument();
@@ -97,6 +102,17 @@ describe("LOGIN_01", () => {
     expect(screen.queryByRole("button", { name: "페르소나 추가" })).not.toBeInTheDocument();
     await waitFor(() => expect(calls("/api/auth/logout")).toHaveLength(1));
     expect(calls("/api/auth/logout")[0]![1].headers).toMatchObject({ authorization: "Bearer tok-1" });
+  });
+
+  it("a session saved before account codes shows a dash, then the code the server gives", async () => {
+    routes({ "/api/auth/me": () => reply(200, { loginId: "minji_01", code: "OLDSESSION0001" }) });
+    seedProfile({ guest: false });
+    seedLogin("minji_01", null);
+    renderApp("/profile");
+    expect(screen.getByText(NO_CODE)).toBeInTheDocument();
+    expect(await screen.findByText("OLDSESSION0001")).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem(AUTH_KEY)!)).toEqual({ token: "test-token", loginId: "minji_01", code: "OLDSESSION0001" });
+    expect(screen.queryByText(idCode(stored().id))).not.toBeInTheDocument();
   });
 
   it("a stored session the server no longer knows falls back to guest", async () => {

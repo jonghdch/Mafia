@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { normalizeUserCode } from "@mafia/engine";
 import { checkSession, loadAuth, logOut, saveAuth, type AuthSession } from "./auth";
 import { guestProfile, hasValidProfile, loadProfile, saveProfile, type Character, type Profile } from "./profile";
 
@@ -60,11 +61,21 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!token) return;
     let live = true;
-    checkSession(token).then((ok) => {
-      if (live && ok === false) {
+    checkSession(token).then((me) => {
+      if (!live) return;
+      if (me === false) {
         saveAuth(null);
         setAccount(null);
         setGuest(true);
+        return;
+      }
+      // 카드에 찍을 계정 코드를 서버 값으로 맞춘다 (예전에 저장된 세션은 코드가 없다, 사용자 2026-10-28 "계정에 묶어야지")
+      const cur = loadAuth();
+      const code = me ? normalizeUserCode(me.code) : null;
+      if (code && cur?.token === token && cur.code !== code) {
+        const next = { ...cur, code };
+        saveAuth(next);
+        setAccount(next);
       }
     });
     return () => {

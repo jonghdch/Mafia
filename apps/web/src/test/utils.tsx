@@ -20,8 +20,11 @@ export function seedProfile(over: Partial<Profile> = {}) {
   return p;
 }
 
-export function seedLogin(loginId = "minji_01") {
-  window.localStorage.setItem(AUTH_KEY, JSON.stringify({ token: "test-token", loginId }));
+/** 계정 코드는 서버가 정한다 (2026-10-28 "계정에 묶어야지"). 테스트 계정의 코드 */
+export const TEST_ACCOUNT_CODE = "ACCT0000000001";
+
+export function seedLogin(loginId = "minji_01", code: string | null = TEST_ACCOUNT_CODE) {
+  window.localStorage.setItem(AUTH_KEY, JSON.stringify({ token: "test-token", loginId, ...(code ? { code } : {}) }));
 }
 
 export function renderApp(path: string, session?: RoomSession) {

@@ -1,3 +1,4 @@
+import { hashId } from "@mafia/engine";
 export const PROFILE_KEY = "mafia.profile.v1";
 
 export const LIMITS = {
@@ -43,26 +44,8 @@ export function newId(): string {
 
 const len = (s: string) => [...s].length;
 
-const CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-
-/** 프로필 카드에 찍는 꾸밈용 코드번호(대문자·숫자 14자). 같은 ID면 늘 같은 값. */
-function hashId(id: string): number {
-  let h = 2166136261; // FNV-1a
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  return h;
-}
-
-export function idCode(id: string): string {
-  let h = hashId(id);
-  let out = "";
-  for (let i = 0; i < 14; i++) {
-    h ^= h << 13;
-    h ^= h >>> 17;
-    h ^= h << 5;
-    out += CODE_CHARS[(h >>> 0) % CODE_CHARS.length];
-  }
-  return out;
-}
+/** 프로필 카드에 찍는 코드번호(대문자·숫자 14자). 같은 ID면 늘 같은 값. 서버도 같은 값을 쓴다(코드로 초대, 2026-10-28) — 그래서 engine 에 둔다 */
+export { idCode } from "@mafia/engine";
 
 /** 페르소나 카드 뒷면 스탯. 꾸밈용 고정 디자인이라 ID에서 값을 만든다 (사용자 2026-10-19). */
 export const PERSONA_STAT_LABELS = ["HP", "STR", "INT", "LUK"] as const;
