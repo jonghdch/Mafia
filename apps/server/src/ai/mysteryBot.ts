@@ -68,11 +68,13 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
       switch (v.phase) {
         case 'reading':
           return ready ? null : { type: 'ready' };
-        case 'opening':
-          // 소개는 두 줄까지: 첫 줄은 배역, 둘째 줄은 연기 도우미 대사 (사용자 2026-10-20)
-          if (you.introLeft >= 2) return { type: 'speak', text: `저는 ${me.role.name}입니다. ${me.role.profile}` };
-          if (you.introLeft === 1) return { type: 'speak', text: pick(you.talk, rand) ?? '잘 부탁드려요.' };
+        case 'opening': {
+          // 봇 소개는 두 줄: 첫 줄은 배역, 둘째 줄은 연기 도우미 대사. 사람은 줄 수 제한이 없다 (사용자 2026-11-25)
+          const said = v.messages.filter((m) => m.round === 0 && m.playerId === me.id).length;
+          if (said === 0) return { type: 'speak', text: `저는 ${me.role.name}입니다. ${me.role.profile}` };
+          if (said === 1) return { type: 'speak', text: pick(you.talk, rand) ?? '잘 부탁드려요.' };
           return ready ? null : { type: 'ready' };
+        }
         case 'investigate': {
           if (!v.moved.includes(me.id)) {
             const loc = pick(v.story.map.locations, rand);

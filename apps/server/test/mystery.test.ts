@@ -223,24 +223,22 @@ describe('mystery room', () => {
     for (const c of all) expect(c.errors().filter((e) => e !== 'not_moved')).toEqual([]);
   }, 20_000);
 
-  // 소개는 한 사람당 두 줄, 모두 두 줄을 쓰면 바로 조사로 (사용자 2026-10-20)
-  it('opening: each person writes two intro lines; once everyone has two lines it moves on', async () => {
+  // 소개 줄 수 제한 없음 (사용자 2026-11-25). 모두 [다음으로]를 누르면 조사로
+  it('opening: no intro line limit; it moves on once everyone presses next', async () => {
     setTimers({ ...FAST, secondMs: 1_000 });
     const { host, all } = await makeFull(4);
     host.send('start');
     await waitFor(() => all.every((c) => last(c)?.phase === 'reading'), 5000, 'reading');
     for (const c of all) c.send('ready');
     await waitFor(() => last(host)?.phase === 'opening', 5000, 'opening');
-    for (const c of all) c.send('speak', { text: '안녕하세요' });
-    await waitFor(() => all.every((c) => last(c)!.you!.introLeft === 1), 5000, 'first lines');
-    await sleep(1100);
-    const [lastOne, ...rest] = all;
-    for (const c of rest) c.send('speak', { text: '잘 부탁해요' });
-    await waitFor(() => rest.every((c) => last(c)!.you!.introLeft === 0), 5000, 'second lines');
-    // 한 사람이 남았으니 아직 소개 중
+    for (const text of ['안녕하세요', '잘 부탁해요', '하나 더']) {
+      host.send('speak', { text });
+      await sleep(1100);
+    }
+    await waitFor(() => last(host)!.messages.filter((m) => m.round === 0).length === 3, 5000, 'three lines');
     expect(last(host)!.phase).toBe('opening');
-    lastOne!.send('speak', { text: '잘 부탁해요' });
-    await waitFor(() => last(host)?.phase === 'investigate', 5000, 'auto advance');
+    for (const c of all) c.send('ready');
+    await waitFor(() => last(host)?.phase === 'investigate', 5000, 'all ready');
     for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);
 

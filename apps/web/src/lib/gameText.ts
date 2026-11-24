@@ -76,7 +76,6 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   invalid_payload: "요청이 올바르지 않아요.",
   wrong_phase: "지금은 할 수 없는 행동이에요.",
   dead_actor: "쓰러진 사람은 할 수 없어요.",
-  chat_limit: "소개는 두 줄까지 쓸 수 있어요.",
   wrong_role: "당신의 직업으로는 할 수 없어요.",
   not_nominee: "지목된 사람만 말할 수 있어요.",
   is_nominee: "지목된 사람은 투표할 수 없어요.",

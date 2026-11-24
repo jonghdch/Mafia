@@ -91,7 +91,7 @@ function mview(over: Partial<MysteryView> = {}): MysteryView {
       { id: "h2", name: "하늘", isAI: false, role: { id: "butler", name: "집사", profile: "" } },
     ],
     you: {
-      roleId: "niece", keywords: [], secret: "", goals: [], talk: [], ask: [], culprit: false, accomplice: false, move: null, introLeft: 0,
+      roleId: "niece", keywords: [], secret: "", goals: [], talk: [], ask: [], culprit: false, accomplice: false, move: null,
       clues: [], seen: [], here: [], searching: null, searches: [], vote: null, answer: null, photos: [],
     },
     ready: [], moved: [], voted: [], lastRound: false, canAddRound: false, revealed: [], table: [], messages: [], result: null,

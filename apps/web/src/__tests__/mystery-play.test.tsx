@@ -38,7 +38,6 @@ function mview(over: Partial<MysteryView> = {}, you: Partial<NonNullable<Mystery
       culprit: false,
       accomplice: false,
       move: null,
-      introLeft: 0,
       clues: [],
       seen: [],
       here: [],
@@ -531,23 +530,21 @@ describe("MM_PLAY_01 discuss", () => {
   });
 });
 
-describe("MM_PLAY_01 opening: two intro lines each (사용자 2026-10-20)", () => {
-  it("tells me how many lines are left and closes the input after two", async () => {
-    const { room, user } = await open(mview({ phase: "opening" }, { introLeft: 2 }));
-    expect(screen.getByText("소개 0/2")).toBeInTheDocument();
+describe("MM_PLAY_01 opening: intro chat (소개 줄 수 제한 없음, 사용자 2026-11-25)", () => {
+  it("I can keep writing; there is no line counter and the input stays open", async () => {
+    const { room, user } = await open(mview({ phase: "opening" }));
+    expect(screen.queryByText(/소개 \d\/2/)).toBeNull();
     await user.type(screen.getByRole("textbox", { name: "메시지" }), "저는 조카예요{Enter}");
-    expect(room.sentOf("speak")).toHaveLength(1);
-    room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "h1", text: "저는 조카예요" }] }, { introLeft: 1 }));
-    expect(await screen.findByText("소개 1/2")).toBeInTheDocument();
-    room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "h1", text: "a" }, { round: 0, playerId: "h1", text: "b" }] }, { introLeft: 0 }));
-    expect(await screen.findByText(/소개를 다 했어요/)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "메시지" })).not.toBeInTheDocument();
+    room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "h1", text: "a" }, { round: 0, playerId: "h1", text: "b" }, { round: 0, playerId: "h1", text: "c" }] }));
+    await user.type(screen.getByRole("textbox", { name: "메시지" }), "하나 더{Enter}");
+    expect(room.sentOf("speak").map((x) => x.payload)).toEqual([{ text: "저는 조카예요" }, { text: "하나 더" }]);
+    expect(screen.queryByText(/소개를 다 했어요/)).toBeNull();
   });
 
   // 피그마 462:7624: 사람마다 카드·이름표, 마지막으로 한 말은 말풍선. 내 이름표는 "배역 · 나". 오른쪽 아래 내 파일철을 누르면 사건 파일
   it("shows each person's card with their last line as a bubble; my folder opens the case file", async () => {
     const { user } = await open(
-      mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "처음 말" }, { round: 0, playerId: "ai1", text: "집사 안개입니다." }] }, { introLeft: 2 }),
+      mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "처음 말" }, { round: 0, playerId: "ai1", text: "집사 안개입니다." }] }),
     );
     const people = screen.getByRole("list", { name: "참가자" });
     expect(within(people).getAllByRole("listitem")).toHaveLength(4);
@@ -561,23 +558,23 @@ describe("MM_PLAY_01 opening: two intro lines each (사용자 2026-10-20)", () =
   it("a bubble closes 7 seconds after the line; a new line opens it again (사용자 2026-11-25)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const { room } = await open(mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "집사 안개입니다." }] }, { introLeft: 2 }));
+      const { room } = await open(mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "집사 안개입니다." }] }));
       const people = screen.getByRole("list", { name: "참가자" });
       expect(within(people).getByText("집사 안개입니다.")).toBeInTheDocument();
       act(() => vi.advanceTimersByTime(6900));
       expect(within(people).getByText("집사 안개입니다.")).toBeInTheDocument();
       act(() => vi.advanceTimersByTime(200));
       expect(within(people).queryByText("집사 안개입니다.")).toBeNull();
-      act(() => room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "집사 안개입니다." }, { round: 0, playerId: "ai1", text: "열쇠는 제가 가져요." }] }, { introLeft: 2 })));
+      act(() => room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "집사 안개입니다." }, { round: 0, playerId: "ai1", text: "열쇠는 제가 가져요." }] })));
       expect(within(people).getByText("열쇠는 제가 가져요.")).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("the moderator explains the two-line rule", async () => {
-    await open(mview({ phase: "opening" }, { introLeft: 2 }));
-    expect(screen.getByText(/두 줄/)).toBeInTheDocument();
+  it("the moderator says to press [다음으로] when done", async () => {
+    await open(mview({ phase: "opening" }));
+    expect(screen.getByText(/소개가 끝나면 \[다음으로\]를 눌러 주세요/)).toBeInTheDocument();
   });
 });
 

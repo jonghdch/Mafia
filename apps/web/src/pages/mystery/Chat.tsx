@@ -1,4 +1,4 @@
-import { OPENING_LINES, type MysteryView } from "@mafia/engine";
+import type { MysteryView } from "@mafia/engine";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import ui from "../../components/ui.module.css";
 import { VoiceControls } from "../../components/VoiceControls";
@@ -58,14 +58,7 @@ export function Chat({ v, canSend, note }: { v: MysteryView; canSend: boolean; n
   // 대화 방식 ② 음성 채팅: 말하는 중인 문장이 입력 칸에 보이고, 보낼 줄은 1초 간격으로 줄을 선다 (사용자 2026-11-24)
   const { chat } = useVoice();
   const speech = useVoiceChatSnapshot(chat);
-  // 오프닝 자기소개는 한 사람당 두 줄 (사용자 2026-10-20)
-  const intro = v.phase === "opening" && v.you !== null;
   const items = feedItems(v, state.narration);
-  const introDone = intro && v.you!.introLeft === 0;
-  // 소개를 다 했으면 받아쓰기를 끈다 (더 올릴 수 없다)
-  useEffect(() => {
-    if (introDone) chat?.stop();
-  }, [introDone, chat]);
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -82,12 +75,9 @@ export function Chat({ v, canSend, note }: { v: MysteryView; canSend: boolean; n
     <section className={styles.chat} aria-label="대화">
       <Feed items={items} listRef={listRef} />
       {note && <p className={ui.hint}>{note}</p>}
-      {canSend && <VoiceControls v={v} allowSpeech={!introDone} />}
-      {canSend && intro && v.you!.introLeft === 0 ? (
-        <p className={ui.hint} role="status">소개를 다 했어요. 다른 사람을 기다려요.</p>
-      ) : canSend && (
+      {canSend && <VoiceControls v={v} />}
+      {canSend && (
         <form className={styles.chatForm} onSubmit={submit}>
-          {intro && <span className={styles.introCount}>소개 {OPENING_LINES - v.you!.introLeft}/{OPENING_LINES}</span>}
           <input
             className={ui.input}
             aria-label="메시지"

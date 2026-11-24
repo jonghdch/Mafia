@@ -38,7 +38,6 @@ function mview(over: Partial<MysteryView> = {}, you: Partial<NonNullable<Mystery
       culprit: false,
       accomplice: false,
       move: null,
-      introLeft: 0,
       clues: CLUES,
       seen: [],
       here: [],

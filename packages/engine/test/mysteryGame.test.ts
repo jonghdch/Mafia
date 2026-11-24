@@ -6,7 +6,6 @@ import {
   MYSTERY_MAX_ROUNDS,
   MYSTERY_ROUNDS,
   MYSTERY_SECONDS,
-  OPENING_LINES,
   searchCandidates,
   ANSWER_TEXT_MAX,
   type MysteryAction,
@@ -108,25 +107,17 @@ describe('mystery game: setup and flow', () => {
     expect(applyMystery(s, { type: 'speak', playerId: 'p1', text: '어디 가?' })).toEqual({ ok: false, error: 'not_moved' });
   });
 
-  // 소개는 한 사람당 두 줄, 모두 두 줄을 쓰면 바로 조사로 (사용자 2026-10-20)
-  it('opening allows two lines each and moves on once everyone has written two', () => {
+  // 소개 줄 수 제한 없음. 모두 [다음으로](ready)를 누르거나 시간이 다 되면 조사로 (사용자 2026-11-25 "2번 채팅 쓸 수 있는 제한 풀자")
+  it('opening has no line limit; it moves on when everyone is ready', () => {
     let s = act(make(), { type: 'timeout' });
-    expect(getMysteryView(s, 'p1').you!.introLeft).toBe(OPENING_LINES);
-    s = act(s, { type: 'speak', playerId: 'p1', text: '정원사예요' });
-    s = act(s, { type: 'speak', playerId: 'p1', text: '꽃을 돌봐요' });
-    expect(getMysteryView(s, 'p1').you!.introLeft).toBe(0);
-    expect(applyMystery(s, { type: 'speak', playerId: 'p1', text: '하나 더' })).toEqual({ ok: false, error: 'chat_limit' });
-    for (const p of s.players.filter((x) => x.id !== 'p1').slice(0, -1)) {
-      s = act(s, { type: 'speak', playerId: p.id, text: '안녕' });
-      s = act(s, { type: 'speak', playerId: p.id, text: '반가워요' });
-    }
-    const last = s.players.at(-1)!.id;
-    s = act(s, { type: 'speak', playerId: last, text: '안녕' });
+    for (let i = 0; i < 5; i++) s = act(s, { type: 'speak', playerId: 'p1', text: `소개 ${i}` });
+    expect(s.messages.filter((m) => m.playerId === 'p1')).toHaveLength(5);
     expect(s.phase).toBe('opening');
-    s = act(s, { type: 'speak', playerId: last, text: '반가워요' });
+    const ids = s.players.map((p) => p.id);
+    for (const id of ids.slice(0, -1)) s = act(s, { type: 'ready', playerId: id });
+    expect(s.phase).toBe('opening');
+    s = act(s, { type: 'ready', playerId: ids.at(-1)! });
     expect(s.phase).toBe('investigate');
-    // 토론에는 제한이 없다
-    expect(getMysteryView(s, 'p1').you!.introLeft).toBe(0);
   });
 });
 

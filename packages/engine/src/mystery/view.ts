@@ -1,6 +1,6 @@
 import { cluesFor } from './scenario.js';
-import { culpritSide, introLines, lastRound, theCase } from './rules.js';
-import { MYSTERY_MAX_ROUNDS, OPENING_LINES, type MysteryMessage, type MysteryState, type MysteryTableView, type MysteryView } from './types.js';
+import { culpritSide, lastRound, theCase } from './rules.js';
+import { MYSTERY_MAX_ROUNDS, type MysteryMessage, type MysteryState, type MysteryTableView, type MysteryView } from './types.js';
 
 // 보기: 한 사람(또는 관전자·공개 = null)이 볼 수 있는 것만 걸러 낸다. 끝나기 전에는 진실·남의 비밀을 넣지 않는다
 
@@ -26,7 +26,6 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
       accomplice: c.accompliceRoleId !== undefined && me.roleId === c.accompliceRoleId,
       ...(side ? { case: { motive: c.motive, weapon: c.weapon, method: c.method, timeline: [...c.timeline], cover: [...(c.cover ?? [])] } } : {}),
       move: s.phase === 'investigate' ? loc : null,
-      introLeft: s.phase === 'opening' ? Math.max(0, OPENING_LINES - introLines(s, me.id)) : 0,
       clues: mine.map((f) => ({
         id: f.clueId,
         text: clueText(f.clueId),

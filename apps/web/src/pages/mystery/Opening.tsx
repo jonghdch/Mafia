@@ -1,4 +1,3 @@
-import { OPENING_LINES } from "@mafia/engine";
 import { ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import type { CardTarget } from "../../components/PlayerCardDialog";
@@ -19,7 +18,7 @@ export const BUBBLE_MS = 7000;
  * MM_PLAY_01 오프닝 (피그마 "MM_PLAY_01 / 오프닝" 462:7624, 사용자 2026-11-24 "오프닝 화면도 피그마랑 다르고").
  * 붉은 러그 장면 위에 사람마다 캐릭터 카드와 이름표, 마지막으로 한 말을 말풍선으로. 가운데 사건 개요 종이(밀랍 도장),
  * 위 가운데 사회자 한 줄, 아래 [채팅 입력 · 보내기 · 다음으로], 오른쪽 가장자리 [기록](전체 대화), 오른쪽 아래 내 파일철.
- * 음성 방식이면 위 가운데 음성 막대(누가 말하는지·마이크). 소개는 한 사람당 두 줄 (사용자 2026-10-20)
+ * 음성 방식이면 위 가운데 음성 막대(누가 말하는지·마이크). 소개 줄 수 제한은 없다 (사용자 2026-11-25 "2번 채팅 쓸 수 있는 제한 풀자")
  */
 export function Opening({ v, spectator, onRules, onCase, onCard }: {
   v: Named;
@@ -37,10 +36,6 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
   const lastNarr = [...state.narration].sort((a, b) => a.at - b.at || a.id - b.id).at(-1)?.text ?? "";
   // 사회자 칸에는 첫 문장만 (전체는 [기록]에)
   const narrShort = lastNarr.split(/(?<=[.?!])\s/)[0] ?? "";
-  const introDone = v.you !== null && v.you.introLeft === 0;
-  useEffect(() => {
-    if (introDone) chat?.stop();
-  }, [introDone, chat]);
   const ready = v.viewerId !== null && v.ready.includes(v.viewerId);
   const speaking = useSpeaking(v);
 
@@ -66,7 +61,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
     <div className={styles.scene}>
       <div className={styles.backdrop} aria-hidden="true" />
 
-      <SceneHud v={v} phaseLabel="오프닝" spectator={spectator} onRules={onRules} voiceLabel="오프닝 · 모두" voiceOff={introDone} />
+      <SceneHud v={v} phaseLabel="오프닝" spectator={spectator} onRules={onRules} voiceLabel="오프닝 · 모두" />
 
       {narrShort && (
         <p className={styles.narrator} title={lastNarr}>
@@ -127,25 +122,20 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
 
       {!spectator && (
         <div className={styles.bottom}>
-          {v.you && !introDone && <span className={styles.introCount}>소개 {OPENING_LINES - v.you.introLeft}/{OPENING_LINES}</span>}
           <div className={styles.inputRow}>
-            {introDone ? (
-              <p className={styles.doneNote} role="status">소개를 다 했어요. 다른 사람을 기다려요.</p>
-            ) : (
-              <form className={styles.chatForm} onSubmit={submit}>
-                <input
-                  className={styles.chatInput}
-                  aria-label="메시지"
-                  value={speech.interim || text}
-                  readOnly={!!speech.interim}
-                  maxLength={CHAT_MAX}
-                  autoComplete="off"
-                  placeholder={speech.status === "listening" ? "말하거나 입력해 보세요" : "채팅을 입력해보세요"}
-                  onChange={(e) => setText(e.target.value)}
-                />
-                <button type="submit" className={`${ui.button} ${styles.send}`} disabled={!text.trim()}>보내기</button>
-              </form>
-            )}
+            <form className={styles.chatForm} onSubmit={submit}>
+              <input
+                className={styles.chatInput}
+                aria-label="메시지"
+                value={speech.interim || text}
+                readOnly={!!speech.interim}
+                maxLength={CHAT_MAX}
+                autoComplete="off"
+                placeholder={speech.status === "listening" ? "말하거나 입력해 보세요" : "채팅을 입력해보세요"}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <button type="submit" className={`${ui.button} ${styles.send}`} disabled={!text.trim()}>보내기</button>
+            </form>
             {ready ? (
               <>
                 <span className={styles.waiting}>다른 사람을 기다리는 중이에요…</span>

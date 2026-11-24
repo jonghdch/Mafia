@@ -1,10 +1,9 @@
 import { setupMystery } from './scenario.js';
 import { afterInvestigateStep, investigate, resolveInvestigation } from './investigation.js';
-import { enter, fail, introLines, lastRound, ok } from './rules.js';
+import { enter, fail, lastRound, ok } from './rules.js';
 import {
   MYSTERY_MAX_ROUNDS,
   MYSTERY_ROUNDS,
-  OPENING_LINES,
   type MysteryAction,
   type MysteryActionResult,
   type MysteryConfig,
@@ -111,14 +110,12 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
       }
       const text = typeof a.text === 'string' ? a.text.trim() : '';
       if (text.length < 1 || text.length > MAX_TEXT) return fail('invalid_text');
-      if (s.phase === 'opening' && introLines(s, me.id) >= OPENING_LINES) return fail('chat_limit');
       // 조사 중에는 같은 장소에 있는 사람끼리만 (사용자 2026-10-23). 장소를 고르기 전에는 말할 곳이 없다
       const place = s.phase === 'investigate' ? s.moves[me.id] : undefined;
       if (s.phase === 'investigate' && !place) return fail('not_moved');
       const to = place ? s.players.filter((p) => s.moves[p.id] === place).map((p) => p.id) : [];
       const line: MysteryMessage = { round: s.round, playerId: me.id, text, ...(place ? { locationId: place, to } : {}) };
       const next = { ...s, messages: [...s.messages, line] };
-      if (s.phase === 'opening' && next.players.every((p) => introLines(next, p.id) >= OPENING_LINES)) return ok(timeout(next));
       return ok(next);
     }
     case 'move':

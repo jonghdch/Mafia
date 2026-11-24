@@ -5,7 +5,7 @@ import type { MysteryView } from "@mafia/engine";
  * AI 사회자 문장이 생기기 전까지 쓰는 기본 문장이다.
  */
 export const OPENING_LINE =
-  "한 사람씩 자기 배역을 소개해 주세요. 비밀은 말하지 않아도 돼요. 한 사람당 두 줄까지 쓸 수 있어요. 모두 두 줄을 쓰면 바로 조사가 시작돼요.";
+  "한 사람씩 자기 배역을 소개해 주세요. 비밀은 말하지 않아도 돼요. 소개가 끝나면 [다음으로]를 눌러 주세요. 모두 누르면 조사가 시작돼요.";
 /** "서재로" / "정원으로": 받침이 있으면(ㄹ 받침 빼고) 으로 */
 export function toPlace(name: string): string {
   const code = name.charCodeAt(name.length - 1) - 0xac00;

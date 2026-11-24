@@ -45,7 +45,3 @@ export function enter(s: MysteryState, phase: MysteryPhase): MysteryState {
   return next;
 }
 
-/** 오프닝(라운드 0)에 쓴 줄 수 */
-export function introLines(s: MysteryState, playerId: string): number {
-  return s.messages.filter((m) => m.round === 0 && m.playerId === playerId).length;
-}

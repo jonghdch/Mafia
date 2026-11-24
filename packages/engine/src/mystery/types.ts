@@ -17,8 +17,6 @@ export const MYSTERY_SECONDS: Readonly<Record<Exclude<MysteryPhase, 'ended'>, nu
   accuse: 180,
 };
 
-/** 오프닝 자기소개는 한 사람당 두 줄. 모두 다 쓰면 바로 조사로 (사용자 2026-10-20) */
-export const OPENING_LINES = 2;
 /** 기본 라운드 수. 마지막 토론에서 방장이 [다음 라운드]를 누르면 한 라운드 더 (사용자 2026-11-19) */
 export const MYSTERY_ROUNDS = 2;
 /** [다음 라운드]로 늘릴 수 있는 최대 라운드 수 */
@@ -171,7 +169,6 @@ export type MysteryError =
   | 'max_rounds'
   | 'invalid_answer'
   | 'wrong_mode'
-  | 'chat_limit'
   | 'busy';
 
 export type MysteryActionResult = { ok: true; state: MysteryState } | { ok: false; error: MysteryError };
@@ -214,8 +211,6 @@ export interface MysteryView {
     /** 범인 쪽만: 이번 사건 */
     case?: { motive: string; weapon: string; method: string; timeline: string[]; cover: string[] };
     move: string | null;
-    /** 오프닝에서 더 쓸 수 있는 소개 줄 수 (오프닝이 아니면 0) */
-    introLeft: number;
     clues: MysteryClueView[];
     /** 라운드마다 내가 간 곳과 거기서 본 사람 */
     seen: { round: number; locationId: string; with: string[] }[];
