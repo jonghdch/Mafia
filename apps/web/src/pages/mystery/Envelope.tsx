@@ -144,6 +144,7 @@ function Spread({ v, items }: { v: MysteryView; items: Evidence[] }) {
 function Panel({ v, items, onClose }: { v: MysteryView; items: Evidence[]; onClose: () => void }) {
   const { actions } = useRoom();
   const [drag, setDrag] = useState<{ e: Evidence; x: number; y: number } | null>(null);
+  const panel = useRef<HTMLElement>(null);
   // 보낸 뒤 서버 보기가 올 때까지 패널에서 먼저 뺀다
   const [sent, setSent] = useState<string[]>([]);
   const shown = items.filter((e) => !sent.includes(e.id));
@@ -152,52 +153,56 @@ function Panel({ v, items, onClose }: { v: MysteryView; items: Evidence[]; onClo
     actions.reveal(e.id, at);
   };
   return (
-    <aside className={styles.panel} aria-label="봉투">
-      <div className={styles.panelHead}>
-        <h2 className={styles.panelTitle}>봉투</h2>
-        <button type="button" className={styles.panelClose} aria-label="봉투 닫기" onClick={onClose}>
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-      <p className={styles.panelHint}>끌어서 탁자에 놓으면 모두에게 공개돼요. 놓은 자료는 다시 가져올 수 없어요.</p>
-      {shown.length === 0 ? (
-        <p className={styles.panelEmpty} role="status">
-          봉투에 남은 자료가 없어요.
-        </p>
-      ) : (
-        <ul className={styles.panelGrid} aria-label="봉투 속 자료">
-          {shown.map((e) => (
-            <li
-              key={e.id}
-              className={styles.panelItem}
-              data-dragging={drag?.e.id === e.id || undefined}
-              onPointerDown={(ev) => {
-                if ((ev.target as HTMLElement).closest("button")) return;
-                startDrag(ev, {
-                  onMove: (x, y) => setDrag({ e, x, y }),
-                  onEnd: (x, y, moved) => {
-                    setDrag(null);
-                    if (!moved) return;
-                    const at = percentIn(document.querySelector(`[${TABLE_ATTR}]`), x, y);
-                    if (at) put(e, at);
-                  },
-                });
-              }}
-            >
-              <EvidencePiece v={v} e={e} small />
-              {/* 끌기를 못 쓰는 사람용: 포커스하면 보이는 버튼. 탁자 빈 쪽에 놓인다 */}
-              <button type="button" className={styles.keyPlace} aria-label={`${evidenceLabel(v, e)} 탁자에 놓기`} onClick={() => put(e)}>
-                탁자에 놓기
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+    <>
+      <aside ref={panel} className={styles.panel} aria-label="봉투">
+        <div className={styles.panelHead}>
+          <h2 className={styles.panelTitle}>봉투</h2>
+          <button type="button" className={styles.panelClose} aria-label="봉투 닫기" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <p className={styles.panelHint}>끌어서 탁자에 놓으면 모두에게 공개돼요. 놓은 자료는 다시 가져올 수 없어요.</p>
+        {shown.length === 0 ? (
+          <p className={styles.panelEmpty} role="status">
+            봉투에 남은 자료가 없어요.
+          </p>
+        ) : (
+          <ul className={styles.panelGrid} aria-label="봉투 속 자료">
+            {shown.map((e) => (
+              <li
+                key={e.id}
+                className={styles.panelItem}
+                data-dragging={drag?.e.id === e.id || undefined}
+                onPointerDown={(ev) => {
+                  if ((ev.target as HTMLElement).closest("button")) return;
+                  startDrag(ev, {
+                    onMove: (x, y) => setDrag({ e, x, y }),
+                    onEnd: (x, y, moved) => {
+                      setDrag(null);
+                      // 패널 위에서 놓으면(밑에 탁자가 깔려 있어도) 취소
+                      if (!moved || percentIn(panel.current, x, y)) return;
+                      const at = percentIn(document.querySelector(`[${TABLE_ATTR}]`), x, y);
+                      if (at) put(e, at);
+                    },
+                  });
+                }}
+              >
+                <EvidencePiece v={v} e={e} small />
+                {/* 끌기를 못 쓰는 사람용: 포커스하면 보이는 버튼. 탁자 빈 쪽에 놓인다 */}
+                <button type="button" className={styles.keyPlace} aria-label={`${evidenceLabel(v, e)} 탁자에 놓기`} onClick={() => put(e)}>
+                  탁자에 놓기
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+      {/* 끄는 동안 따라다니는 자료. 패널(backdrop-filter)이 fixed 기준이 되지 않게 패널 밖에 둔다 */}
       {drag && (
         <div className={styles.ghost} style={{ left: drag.x, top: drag.y }} aria-hidden="true">
           <EvidencePiece v={v} e={drag.e} />
         </div>
       )}
-    </aside>
+    </>
   );
 }

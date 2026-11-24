@@ -147,6 +147,16 @@ describe("토론: 봉투 패널 → 탁자", () => {
     expect(within(panel).queryByText("고친 유언장")).toBeNull();
   });
 
+  it("dropping back on the panel (even with the table under it) does nothing", async () => {
+    const { room, user } = await open(mview());
+    await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
+    sizeAs(document.querySelector("[data-mm-table]")!, { left: 0, top: 100, width: 1200, height: 400 });
+    const panel = screen.getByRole("complementary", { name: "봉투" });
+    sizeAs(panel, { left: 900, top: 56, width: 480, height: 800 });
+    drag(within(panel).getAllByRole("listitem")[0]!, { x: 1000, y: 300 }, { x: 1000, y: 350 });
+    expect(room.sentOf("reveal")).toHaveLength(0);
+  });
+
   it("dropping outside the table does nothing", async () => {
     const { room, user } = await open(mview());
     await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
