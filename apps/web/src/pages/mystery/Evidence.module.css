@@ -46,6 +46,10 @@
 }
 
 /* ── 각대봉투: 피그마 "각대봉투 (닫힘/열림)" 을 0.6배로, 화면 오른쪽 아래에 윗부분만 보이게 (토론 1라운드 프레임: x 1133 · 아래 110px 보임) ── */
+/* 사진 찍는 동안 봉투도 capture-dim 아래로 (피그마 596:14842) */
+:global(body:has([data-camera])) .envelope {
+  filter: brightness(0.45);
+}
 .envelope {
   --env-s: 0.6;
   position: fixed;
@@ -541,11 +545,11 @@
   outline-offset: 2px;
 }
 
-/* 찍을 영역: 흰 테두리, 바깥은 살짝 어둡게. 모서리 손잡이 없음 */
+/* 찍을 영역: 흰 1px 테두리, 바깥은 검정 55% (피그마 capture-dim · capture-area). 모서리 손잡이 없음 */
 .camFrame {
   position: absolute;
-  border: 1.5px solid oklch(0.98 0 0);
-  box-shadow: 0 0 0 9999px oklch(0 0 0 / 0.35);
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
   cursor: grab;
   touch-action: none;
 }

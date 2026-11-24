@@ -122,7 +122,7 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
   }
 
   return (
-    <div className={styles.scene}>
+    <div className={styles.scene} data-camera={camera || undefined}>
       {/* 방 그림: 화면 위 811/900 (피그마 room-image). 카메라 영역·찍은 사진 비율이 이 틀 기준 */}
       <figure
         ref={roomBox}
@@ -140,6 +140,12 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
           <RoomArt mapImage={v.story.map.image} location={here!} />
         )}
         {camera && <CameraFrame frame={frame} onChange={setFrame} />}
+        {/* 사진 찍기 안내: 찍을 영역 바로 아래 가운데 (피그마 hint · 사진 찍기, 영역 아래 12px) */}
+        {camera && (
+          <p className={styles.camHint} role="status" style={{ left: `${frame.x + frame.w / 2}%`, top: `calc(${frame.y + frame.h}% + 12px)` }}>
+            끌어서 찍을 곳을 맞추고 [스페이스 바]를 누르세요
+          </p>
+        )}
         {shots.map((s) => (
           <span key={s.n} className={cam.flash} aria-hidden="true" />
         ))}
@@ -154,11 +160,7 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
           <h2 className={styles.roomName}>{here!.name}</h2>
         </div>
       )}
-      {camera ? (
-        <p className={styles.camHint} role="status">끌어서 찍을 곳을 맞추고 [스페이스 바]를 누르세요</p>
-      ) : (
-        <PlaceChat v={v} placeId={here!.id} placeName={here!.name} canSend={!spectator} />
-      )}
+      {!camera && <PlaceChat v={v} placeId={here!.id} placeName={here!.name} canSend={!spectator} />}
       <HerePeople v={v} people={people} onCard={onCard} />
       {you && <SearchBox v={v} onLeave={() => setBrowsing(true)} />}
       <MyFolder v={v} onCase={onCase} />

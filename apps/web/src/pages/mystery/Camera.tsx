@@ -5,10 +5,10 @@ import { PhotoPrint } from "./Evidence";
 import styles from "./Evidence.module.css";
 
 /**
- * 찍을 영역 기본값(방 그림 위 %): 가운데, 방 그림이 16:9 라 폭 24% × 높이 42.7% 가 거의 정사각형 사진이 된다.
- * 피그마 "사진 찍기"의 가운데 네모와 같은 비율 (Claude 판단)
+ * 찍을 영역 기본값(방 그림 위 %). 피그마 "사진 찍기"(596:14842) capture-area 320×320 · (560, 250) 를
+ * 방 그림 틀 1440×811 기준 %로 옮긴 값 (사진 비율 1:1)
  */
-export const DEFAULT_FRAME: MysteryFrame = { x: 38, y: 28.6, w: 24, h: 42.7 };
+export const DEFAULT_FRAME: MysteryFrame = { x: 38.9, y: 30.8, w: 22.2, h: 39.5 };
 
 /** 글을 쓰는 중이거나 버튼에 포커스가 있으면 스페이스 바를 가로채지 않는다 */
 function typing(el: Element | null): boolean {

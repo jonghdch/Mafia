@@ -165,6 +165,10 @@
   cursor: pointer;
   transition: transform 120ms ease-out;
 }
+/* 사진 찍는 동안 파일철도 capture-dim(검정 55%) 아래로 (피그마 596:14842) */
+:global(body:has([data-camera])) .folder {
+  filter: brightness(0.45);
+}
 .folder:hover {
   transform: translateY(-10px);
 }

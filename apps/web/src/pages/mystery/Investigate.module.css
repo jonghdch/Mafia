@@ -151,16 +151,25 @@
   font-weight: 700;
   line-height: 1.5;
 }
+/* 사진 찍기 안내 (피그마 hint · 사진 찍기): 찍을 영역 아래, bg 알약 */
 .camHint {
-  left: 50%;
-  top: 74px;
+  position: absolute;
   z-index: 2;
   transform: translateX(-50%);
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(11, 8, 8, 0.85);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
   font-size: 13px;
+  line-height: 1.5;
   white-space: nowrap;
+  pointer-events: none;
+}
+/* 사진 찍는 동안 아래 칸들도 capture-dim(검정 55%) 아래로. 머리줄(제목·시간·음성·카메라 바)만 밝게 (피그마 596:14842) */
+.scene[data-camera] .here,
+.scene[data-camera] .search,
+.scene[data-camera] .actions {
+  filter: brightness(0.45);
 }
 
 /* 오른쪽 장소 채팅 330px */

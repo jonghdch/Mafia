@@ -352,7 +352,7 @@ describe("카메라 · 사진 (사용자 2026-11-24)", () => {
     // 켜면 포커스가 찍을 영역으로 가서 스페이스 바가 카메라 버튼을 다시 누르지 않는다
     expect(screen.getByRole("img", { name: /찍을 영역/ })).toHaveFocus();
     await user.keyboard(" ");
-    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 38, y: 28.6, w: 24, h: 42.7 } });
+    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 38.9, y: 30.8, w: 22.2, h: 39.5 } });
     expect(screen.getByRole("button", { name: "카메라" })).toHaveAttribute("aria-pressed", "true");
     await user.type(screen.getByRole("textbox", { name: "무엇을 할까요?" }), "책 뒤 를");
     expect(room.sentOf("photo")).toHaveLength(1);
@@ -365,7 +365,7 @@ describe("카메라 · 사진 (사용자 2026-11-24)", () => {
     frame.focus();
     await user.keyboard("{ArrowLeft}{ArrowUp}");
     await user.click(screen.getByRole("button", { name: "사진 찍기" }));
-    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 35, y: 25.6, w: 24, h: 42.7 } });
+    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 35.9, y: 27.8, w: 22.2, h: 39.5 } });
   });
 
   it("dragging the frame moves it inside the room picture", async () => {
@@ -376,7 +376,7 @@ describe("카메라 · 사진 (사용자 2026-11-24)", () => {
     drag(frame, { x: 500, y: 250 }, { x: 900, y: 0 });
     await user.click(screen.getByRole("button", { name: "사진 찍기" }));
     // 오른쪽·위 끝에서 멈춘다
-    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 76, y: 0, w: 24, h: 42.7 } });
+    expect(room.sentOf("photo")[0]!.payload).toEqual({ frame: { x: 77.8, y: 0, w: 22.2, h: 39.5 } });
   });
 
   it("photos live in the envelope next to clues; only one each", async () => {
