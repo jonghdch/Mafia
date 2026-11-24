@@ -1,5 +1,6 @@
 import { Mic, MicOff, Volume2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { InfoButton } from "../../components/InfoTip";
 import { LeaveButton } from "../../components/LeaveButton";
 import { SpectatorLeave } from "../../components/SpectatorLeave";
@@ -126,12 +127,14 @@ function VoiceBar({ v, label, heard, off }: { v: Named; label: string; heard: Na
 export function MyFolder({ v, onCase }: { v: Named; onCase(): void }) {
   const me = v.players.find((p) => p.id === v.viewerId);
   if (!v.you || !me) return null;
-  return (
+  // 장면 틀(position: fixed)은 따로 쌓임 맥락이라 그 안에서는 봉투(z 40)보다 앞에 못 온다. body 로 꺼내 봉투 앞에 둔다
+  return createPortal(
     <button type="button" className={styles.folder} aria-label="사건 파일 열기" onClick={onCase}>
       <span className={styles.folderTilt}>
         <FolderCover title={me.role.name} sub={me.name} story={v.story.title} cardName={me.name} cardRole={me.role.name} />
       </span>
-    </button>
+    </button>,
+    document.body,
   );
 }
 

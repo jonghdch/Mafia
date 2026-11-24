@@ -2,8 +2,7 @@
    오른쪽 아래 내 파일철. 부르는 쪽 장면(position: fixed; inset: 0) 안에 absolute 로 놓인다 */
 .hud,
 .center,
-.leave,
-.folder {
+.leave {
   position: absolute;
 }
 
@@ -148,6 +147,8 @@
 /* 오른쪽 아래 내 파일철 (닫힘, 20%만 보임). 누르면 사건 파일 */
 .folder {
   /* 봉투(z 40) 앞에 파일철 (피그마: 봉투가 파일철 뒤) */
+  /* body 바로 아래(포털)라 화면 기준 고정 */
+  position: fixed;
   left: calc(100% - 286px);
   top: calc(100% - 85px);
   /* 봉투(z 40) 앞에 파일철 (피그마: 봉투가 파일철 뒤) */

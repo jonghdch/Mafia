@@ -19,43 +19,43 @@
       {
         "id": "study",
         "name": "서재",
-        "x": 24,
+        "x": 21,
         "y": 33,
         "image": "/mystery/room-study.webp"
       },
       {
         "id": "parlor",
         "name": "응접실",
-        "x": 50,
+        "x": 41,
         "y": 33,
         "image": "/mystery/room-parlor.webp"
       },
       {
         "id": "bedroom",
         "name": "침실",
-        "x": 77,
+        "x": 78,
         "y": 33,
         "image": "/mystery/room-bedroom.webp"
       },
       {
         "id": "kitchen",
         "name": "주방",
-        "x": 24,
+        "x": 32,
         "y": 58,
         "image": "/mystery/room-kitchen.webp"
       },
       {
         "id": "cellar",
         "name": "창고",
-        "x": 77,
+        "x": 69,
         "y": 58,
         "image": "/mystery/room-cellar.webp"
       },
       {
         "id": "garden",
         "name": "정원",
-        "x": 50,
-        "y": 70,
+        "x": 36,
+        "y": 66,
         "image": "/mystery/room-garden.webp"
       }
     ]

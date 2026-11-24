@@ -22,7 +22,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.78) 100%);
+  /* 지도 뒤 카펫은 오프닝보다 어둡게: 평면도가 먼저 보이게 (사용자 2026-11-25 "뒤에 카펫 배경 더 어둡게") */
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.78) 100%),
+    rgba(0, 0, 0, 0.6);
 }
 /* 평면도 틀 960×682 (안쪽 16px 여백에 928×650 그림). 화면이 낮으면 비율을 지키며 줄어든다 */
 .map {
