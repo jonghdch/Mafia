@@ -113,15 +113,15 @@ describe("GAME_LINEUP_01 murder mystery", () => {
   it("shows the public persona names (nickname if none) and no role names", async () => {
     seedProfile();
     const seats = [seat("h1", "민지", { personaName: "에이다" }), seat("ai1", "안개", { isAI: true, personaName: "집사 로런스" }), seat("ai2", "이끼", { isAI: true }), seat("ai3", "등불", { isAI: true })];
-    const room = new FakeRoom({ kind: "mystery", mode: "mystery", story: "테스트 저택", seats, status: "playing", ...lineup });
+    const room = new FakeRoom({ kind: "mystery", mode: "mystery", story: "저택 살인사건", seats, status: "playing", ...lineup });
     const session = new RoomSession();
     await session.adopt(room);
     room.emit("you", { spectator: true }); // 관전자 화면: 카드 4장 모두 공개 카드
     const v = {
-      viewerId: null, you: null, story: { id: "test-mansion", title: "테스트 저택", intro: "", rounds: 2, map: { image: "test-mansion", locations: [] } },
-      match: "team", difficulty: "normal", murder: false, phase: "reading", round: 0,
-      players: seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI, alive: true, role: { id: "r", name: "정원사", profile: "" } })),
-      ready: [], moved: [], voted: [], revealed: [], alerts: [], deaths: [], messages: [], accuse: { candidates: null, options: null }, result: null,
+      viewerId: null, you: null, story: { id: "test-mansion", title: "저택 살인사건", intro: "", rounds: 2, map: { image: "test-mansion", locations: [] } },
+      phase: "reading", round: 0,
+      players: seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI, role: { id: "r", name: "정원사", profile: "" } })),
+      ready: [], moved: [], voted: [], revealed: [], messages: [], result: null,
     } as unknown as MysteryView;
     room.emit("mview", v);
     renderApp("/r/ABCD", session);
@@ -150,16 +150,16 @@ describe("GAME_LINEUP_01 line above the cards (사용자 2026-10-23 \"카드 위
   async function mysteryWith(storyLine?: string) {
     seedProfile();
     const seats = [seat("h1", "민지"), seat("ai1", "안개", { isAI: true }), seat("ai2", "이끼", { isAI: true }), seat("ai3", "등불", { isAI: true })];
-    const room = new FakeRoom({ kind: "mystery", mode: "mystery", story: "테스트 저택", seats, status: "playing", ...lineup });
+    const room = new FakeRoom({ kind: "mystery", mode: "mystery", story: "저택 살인사건", seats, status: "playing", ...lineup });
     const session = new RoomSession();
     await session.adopt(room);
     room.emit("you", { spectator: true });
     room.emit("mview", {
       viewerId: null, you: null,
-      story: { id: "test-mansion", title: "테스트 저택", intro: "", rounds: 2, map: { locations: [] }, ...(storyLine ? { lineup: storyLine } : {}) },
-      match: "team", difficulty: "normal", murder: false, phase: "reading", round: 0,
-      players: seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI, alive: true, role: { id: "r", name: "정원사", profile: "" } })),
-      ready: [], moved: [], voted: [], revealed: [], alerts: [], deaths: [], messages: [], accuse: { candidates: null, options: null }, result: null,
+      story: { id: "test-mansion", title: "저택 살인사건", intro: "", rounds: 2, map: { locations: [] }, ...(storyLine ? { lineup: storyLine } : {}) },
+      phase: "reading", round: 0,
+      players: seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI, role: { id: "r", name: "정원사", profile: "" } })),
+      ready: [], moved: [], voted: [], revealed: [], messages: [], result: null,
     } as unknown as MysteryView);
     renderApp("/r/ABCD", session);
     await screen.findByRole("list", { name: "참가자 카드" });

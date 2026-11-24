@@ -1,5 +1,5 @@
 import { cluesFor } from './scenario.js';
-import { culpritSide, hardOptions, hideable, introLines, theCase, triesLeft } from './rules.js';
+import { culpritSide, hideable, introLines, theCase, triesLeft } from './rules.js';
 import { OPENING_LINES, type MysteryMessage, type MysteryState, type MysteryView } from './types.js';
 
 // 보기: 한 사람(또는 관전자·공개 = null)이 볼 수 있는 것만 걸러 낸다. 끝나기 전에는 진실·남의 비밀을 넣지 않는다
@@ -31,8 +31,6 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
           ? hideable(s, loc).map((id) => ({ id, text: clueText(id) }))
           : [],
       hideDecided: s.hideDecided.includes(me.id),
-      canKill: s.murder && side && s.phase === 'investigate' && !!loc && !s.hideDecided.includes(me.id),
-      killing: s.phase === 'investigate' && s.killers.includes(me.id),
       introLeft: s.phase === 'opening' ? Math.max(0, OPENING_LINES - introLines(s, me.id)) : 0,
       hid: Object.entries(s.hidden).filter(([, by]) => by === me.id).map(([id]) => ({ id, text: clueText(id) })),
       clues: mine.map((f) => ({
@@ -62,6 +60,7 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
           clue: x.clueId ? { id: x.clueId, text: clueText(x.clueId) } : null,
         })),
       vote: s.votes[me.id] ?? null,
+      answer: s.answers[me.id] ? { ...s.answers[me.id]!, marks: s.marks?.[me.id] ? { ...s.marks[me.id]! } : null } : null,
     };
   }
   // 장소 대화는 그 라운드에 그 장소에 있던 사람만 본다. 끝나면 모두 (관전자도 끝나기 전에는 못 본다)
@@ -83,27 +82,18 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
       ...(s.scenario.lineup ? { lineup: s.scenario.lineup } : {}),
       map: { ...(s.scenario.map.image ? { image: s.scenario.map.image } : {}), locations: s.scenario.map.locations.map((l) => ({ ...l })) },
     },
-    match: s.match,
-    difficulty: s.difficulty,
-    murder: s.murder,
     phase: s.phase,
     round: s.round,
     players: s.players.map((p) => {
       const r = roleOf(p.roleId);
-      return { id: p.id, name: p.name, isAI: p.isAI, alive: p.alive, role: { id: r.id, name: r.name, profile: r.profile } };
+      return { id: p.id, name: p.name, isAI: p.isAI, role: { id: r.id, name: r.name, profile: r.profile } };
     }),
-    deaths: s.deaths.map((d) => ({ ...d })),
     you,
     ready: [...s.ready],
     moved: s.phase === 'investigate' ? Object.keys(s.moves) : [],
-    voted: s.phase === 'accuse' || s.phase === 'revote' ? Object.keys(s.votes) : [],
+    voted: s.phase === 'accuse' ? Object.keys(s.votes) : [],
     revealed: s.revealed.map((r) => ({ id: r.clueId, text: clueText(r.clueId), by: r.by })),
-    alerts: s.alerts.map((a) => ({ round: a.round, playerIds: [...a.playerIds] })),
     messages: s.messages.filter(wasThere).map((m) => ({ ...m })),
-    accuse: {
-      candidates: s.candidates ? [...s.candidates] : null,
-      options: s.difficulty === 'hard' ? hardOptions(s.scenario) : null,
-    },
     result: ended
       ? {
           ...s.result!,
@@ -115,7 +105,6 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
           method: c.method,
           timeline: [...c.timeline],
           ending: c.ending,
-          hard: c.hard ? { evidence: c.hard.evidence.answer, method: c.hard.method.answer } : null,
           clues: cluesFor(s.scenario, s.setup.culprit).map((cl) => ({
             id: cl.id,
             text: cl.text,

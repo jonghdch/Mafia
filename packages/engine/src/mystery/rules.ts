@@ -1,15 +1,10 @@
-import { cluesFor, type Scenario } from './scenario.js';
+import { cluesFor } from './scenario.js';
 import { SEARCH_TRIES, type MysteryActionResult, type MysteryError, type MysteryPhase, type MysteryState } from './types.js';
 
-// 조사·지목·점수·보기가 함께 쓰는 판 규칙 조회 (순수 함수). 공개 API 는 supportsHard·hardOptions 뿐 (game.ts 가 내보낸다)
+// 조사·지목·점수·보기가 함께 쓰는 판 규칙 조회 (순수 함수)
 
 export const fail = (error: MysteryError): MysteryActionResult => ({ ok: false, error });
 export const ok = (state: MysteryState): MysteryActionResult => ({ ok: true, state });
-
-/** 모든 사건에 증거·수법 보기가 있어야 어려움을 고를 수 있다 */
-export function supportsHard(s: Scenario): boolean {
-  return s.culprits.every((c) => !!c.hard);
-}
 
 export function theCase(s: MysteryState) {
   return s.scenario.culprits.find((c) => c.roleId === s.setup.culprit)!;
@@ -38,7 +33,7 @@ function triesUsed(s: MysteryState, playerId: string): number {
 }
 
 export function triesLeft(s: MysteryState, playerId: string): number {
-  return Math.max(0, SEARCH_TRIES[s.difficulty] - triesUsed(s, playerId));
+  return Math.max(0, SEARCH_TRIES - triesUsed(s, playerId));
 }
 
 /** 범인이 숨길 수 있는 단서: 그 장소에 있고 아직 아무도 안 가진 것 */
@@ -48,16 +43,7 @@ export function hideable(s: MysteryState, locationId: string): string[] {
 
 /** 숨기기를 정해야 하는 사람 = 이번 판 범인 쪽 중 실제로 있는 사람 */
 export function hiders(s: MysteryState): string[] {
-  return s.players.filter((p) => p.alive && culpritSide(s, p.id)).map((p) => p.id);
-}
-
-export const alive = (s: MysteryState) => s.players.filter((p) => p.alive);
-
-export function hardOptions(s: Scenario): { evidence: string[]; method: string[] } | null {
-  if (!supportsHard(s)) return null;
-  // 모든 사건의 보기를 섞어서 보여 준다: 이번 사건의 보기만 보이면 범인이 누군지 드러난다
-  const union = (k: 'evidence' | 'method') => [...new Set(s.culprits.flatMap((c) => c.hard![k].options))].sort();
-  return { evidence: union('evidence'), method: union('method') };
+  return s.players.filter((p) => culpritSide(s, p.id)).map((p) => p.id);
 }
 
 export function enter(s: MysteryState, phase: MysteryPhase): MysteryState {
@@ -67,12 +53,8 @@ export function enter(s: MysteryState, phase: MysteryPhase): MysteryState {
     next.moves = {};
     next.pending = {};
     next.hideDecided = [];
-    next.killers = [];
   }
-  if (phase === 'accuse') {
-    next.votes = {};
-    next.candidates = null;
-  }
+  if (phase === 'accuse') next.votes = {};
   return next;
 }
 

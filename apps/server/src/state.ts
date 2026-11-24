@@ -47,13 +47,9 @@ export const MafiaState = schema(
     mode: t.string(),
     /** 'mafia' | 'mystery' */
     kind: t.string(),
-    /** 머더 미스터리: 이야기 id·제목, 대결 방식, 난이도 (공개 정보) */
+    /** 머더 미스터리: 이야기 id·제목 (공개 정보) */
     scenarioId: t.string(),
     story: t.string(),
-    match: t.string(),
-    difficulty: t.string(),
-    /** 머더 미스터리 머피아 옵션 (사용자 2026-10-20) */
-    murder: t.boolean(),
     theme: t.string(),
     capacity: t.number(),
     /** 시작할 수 있는 최소 인원 (마피아 5, 머더 미스터리 = 이야기 최소 인원) */

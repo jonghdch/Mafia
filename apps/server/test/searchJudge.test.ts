@@ -66,7 +66,7 @@ describe('MysterySession search flow', () => {
   function session(judge: SearchJudge) {
     const notes: [string, string][] = [];
     const s = new MysterySession(
-      { scenario, players, seed: 7, match: 'team', difficulty: 'normal' },
+      { scenario, players, seed: 7 },
       { publish: () => {}, progress: () => {}, notify: (id, code) => notes.push([id, code]) },
       { ...timers, lineupMs: 0, secondMs: 60_000 },
       new Map(),
@@ -84,7 +84,7 @@ describe('MysterySession search flow', () => {
     const mixed = [{ id: 'a', name: 'a', isAI: false }, ...['b', 'c', 'd'].map((id) => ({ id, name: id, isAI: true }))];
     const bots = new Map(['b', 'c', 'd'].map((id) => [id, createMysteryBot(() => 0)] as const));
     const s = new MysterySession(
-      { scenario, players: mixed, seed: 7, match: 'team', difficulty: 'normal' },
+      { scenario, players: mixed, seed: 7 },
       { publish: () => {}, progress: () => {}, notify: () => {} },
       { ...timers, lineupMs: 0, secondMs: 60_000, aiActMs: 5, aiSpeakMs: 5, aiSpeakJitterMs: 0 },
       bots,

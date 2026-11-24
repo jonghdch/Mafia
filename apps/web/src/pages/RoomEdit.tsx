@@ -101,7 +101,7 @@ export function RoomEditPanel({ onDone }: { onDone: () => void }) {
   return <MysteryEditForm capacities={capacities} error={error} onSave={save} onCancel={onDone} />;
 }
 
-/** 머더 미스터리 방: 이름·공개·비밀번호·정원 (이야기·대결 방식·난이도는 바꾸지 않는다) */
+/** 머더 미스터리 방: 이름·공개·비밀번호·정원 (이야기는 바꾸지 않는다) */
 function MysteryEditForm({ capacities, error, onSave, onCancel }: { capacities: number[]; error: string | null; onSave: (v: Values) => void; onCancel: () => void }) {
   const { state } = useRoom();
   const [name, setName] = useState(state.name);

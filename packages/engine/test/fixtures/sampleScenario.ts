@@ -6,7 +6,7 @@ import type { Scenario } from '../../src/mystery/scenario.js';
  */
 export const sampleScenario: Scenario = {
   id: 'test-mansion',
-  title: '테스트 저택',
+  title: '저택 살인사건',
   theme: { id: 'mansion', label: '저택' },
   summary: '테스트용 사건',
   intro: '저택 주인이 서재에서 쓰러진 채 발견되었다.',
@@ -36,10 +36,6 @@ export const sampleScenario: Scenario = {
       method: '정원 가위로 위협하다 밀쳤다.',
       timeline: ['21:00 정원 → 서재', '21:10 서재 → 창고'],
       ending: '범인은 정원사였다.',
-      hard: {
-        evidence: { answer: '흙 발자국', options: ['흙 발자국', '깨진 찻잔', '젖은 우산'] },
-        method: { answer: '밀침', options: ['밀침', '독', '둔기'] },
-      },
     },
     {
       roleId: 'butler',

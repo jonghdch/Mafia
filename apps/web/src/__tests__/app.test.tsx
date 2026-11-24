@@ -181,7 +181,7 @@ describe("room list", () => {
     seedProfile();
     vi.mocked(net.listRooms).mockResolvedValue([
       ROOMS[0]!,
-      { ...ROOMS[0]!, code: "MYST", name: "저택 사건", mode: "mystery", kind: "mystery", story: "테스트 저택" },
+      { ...ROOMS[0]!, code: "MYST", name: "저택 사건", mode: "mystery", kind: "mystery", story: "저택 살인사건" },
     ]);
     renderApp("/rooms");
     const [, mystery] = await rows();
@@ -189,7 +189,7 @@ describe("room list", () => {
     expect(screen.queryByLabelText("테마")).not.toBeInTheDocument();
     expect(screen.queryByText("안개 마을")).not.toBeInTheDocument();
     // 모드 칸: 일반 · 클래식 / 스토리 · 이야기 제목 (사용자 2026-10-21, 이름 2026-10-22)
-    expect(within(mystery!).getByText("스토리 · 테스트 저택")).toBeInTheDocument();
+    expect(within(mystery!).getByText("스토리 · 저택 살인사건")).toBeInTheDocument();
   });
 
   it("mode reads 일반 · 클래식; the host name sits right of 상태", async () => {

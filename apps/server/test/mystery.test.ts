@@ -17,7 +17,7 @@ afterAll(async () => {
   await ts.shutdown();
 });
 
-const base = { name: '저택', visibility: 'public', kind: 'mystery', scenarioId: 'test-mansion', match: 'team', difficulty: 'normal', capacity: 4 };
+const base = { name: '저택', visibility: 'public', kind: 'mystery', scenarioId: 'test-mansion', capacity: 4 };
 
 async function makeRoom(over: Record<string, unknown> = {}) {
   const opts = { ...base, ...over };
@@ -39,26 +39,27 @@ async function makeFull(n: number, over: Record<string, unknown> = {}) {
   return { room, host, guests, all: [host, ...guests] };
 }
 
-/** 사람 자리 하나를 매 단계 간단히 움직인다: 준비 · 서재로 이동 · (범인 쪽이면) 숨기지 않기 또는 살인 · 첫 후보 지목 */
-async function drive(c: TestClient, { kill = false } = {}) {
+/** 사람 자리 하나를 매 단계 간단히 움직인다: 준비 · 서재로 이동 · (범인 쪽이면) 숨기지 않기 · 첫 후보 지목 */
+async function drive(c: TestClient) {
   let key = '';
   for (;;) {
     const v = last(c);
     if (v?.phase === 'ended') return;
     if (v) {
       const me = v.players.find((p) => p.id === v.viewerId)!;
-      const k = `${v.phase}|${v.round}|${v.moved.length}|${v.you?.hideDecided}|${me.alive}`;
-      if (k !== key && me.alive) {
+      const k = `${v.phase}|${v.round}|${v.moved.length}|${v.you?.hideDecided}`;
+      if (k !== key) {
         key = k;
         if (v.phase === 'reading' || v.phase === 'opening' || v.phase === 'discuss') c.send('ready');
         if (v.phase === 'investigate' && !v.moved.includes(me.id)) c.send('move', { locationId: 'study' });
         if (v.phase === 'investigate' && v.moved.includes(me.id)) {
-          if (kill && v.you!.canKill) c.send('kill');
-          else if ((v.you!.culprit || v.you!.accomplice) && !v.you!.hideDecided) c.send('hide', { clueId: null });
+          if ((v.you!.culprit || v.you!.accomplice) && !v.you!.hideDecided) c.send('hide', { clueId: null });
         }
-        if ((v.phase === 'accuse' || v.phase === 'revote') && !v.voted.includes(me.id)) {
-          const pool = (v.accuse.candidates ?? v.players.filter((p) => p.alive).map((p) => p.id)).filter((id) => id !== me.id);
-          c.send('accuse', { targetId: pool[0] });
+        if (v.phase === 'accuse' && !v.voted.includes(me.id)) {
+          const pool = v.players.map((p) => p.id).filter((id) => id !== me.id);
+          // 범인 쪽이 아니면 동기·수단·수법을 적는다 (사용자 2026-11-17)
+          const writes = !v.you!.culprit && !v.you!.accomplice;
+          c.send('accuse', { targetId: pool[0], ...(writes ? { answer: { motive: '해고', means: '가위', method: '밀쳤다' } } : {}) });
         }
       }
     }
@@ -83,31 +84,29 @@ describe('setRoom on a mystery room', () => {
 
 describe('scenario files', () => {
   it('loads the test mansion and lists only public card info', () => {
-    expect(getScenario('test-mansion')?.title).toBe('테스트 저택');
+    expect(getScenario('test-mansion')?.title).toBe('저택 살인사건');
     const card = scenarioCards().find((c) => c.id === 'test-mansion')!;
     expect(card).toEqual({
       id: 'test-mansion',
-      title: '테스트 저택',
+      title: '저택 살인사건',
       theme: { id: 'mansion', label: '저택' },
       summary: expect.any(String),
       players: { min: 4, max: 6 },
-      hard: true,
       test: true,
     });
   });
 });
 
 describe('mystery room', () => {
-  it('refuses an unknown story, a capacity outside the story range, or a bad match type', async () => {
+  it('refuses an unknown story or a capacity outside the story range', async () => {
     await expect(ts.createRoom('mafia', { ...base, scenarioId: 'nope' })).rejects.toThrow();
     await expect(ts.createRoom('mafia', { ...base, capacity: 7 })).rejects.toThrow();
-    await expect(ts.createRoom('mafia', { ...base, match: 'duel' })).rejects.toThrow();
   });
 
   it('lists as a mystery room with the story title', async () => {
     const { room } = await makeRoom();
     await waitFor(() => room.state.kind === 'mystery');
-    expect(room.state.story).toBe('테스트 저택');
+    expect(room.state.story).toBe('저택 살인사건');
     expect(room.state.mode).toBe('mystery');
   });
 
@@ -144,6 +143,13 @@ describe('mystery room', () => {
     expect(end.result).not.toBeNull();
     expect(end.result!.scores).toHaveLength(4);
     expect(room.state.phase).toBe('ended');
+    // 끝나면 서버가 지목 답을 채점해 다시 보낸다. 범인 쪽이 아닌 사람은 내 답과 맞음·틀림을 본다
+    for (const c of all) await waitFor(() => last(c)?.result?.graded === true, 5000, 'graded');
+    for (const c of all) {
+      const y = last(c)!.you!;
+      if (y.culprit || y.accomplice) expect(y.answer).toBeNull();
+      else expect(y.answer).toMatchObject({ motive: '해고', means: '가위', method: '밀쳤다', marks: expect.any(Object) });
+    }
     for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);
 

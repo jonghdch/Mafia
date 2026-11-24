@@ -10,6 +10,7 @@ import {
   type MysteryView,
 } from '@mafia/engine';
 import type { MysteryBot, MysteryBotAction } from '../ai/mysteryBot.js';
+import { keywordAnswerJudge, type AnswerJudge } from '../ai/answerJudge.js';
 import { keywordJudge, type SearchJudge } from '../ai/searchJudge.js';
 import type { timers as TimerConfig } from '../config.js';
 import { limits } from '../config.js';
@@ -48,6 +49,8 @@ export class MysterySession {
     private readonly bots: Map<string, MysteryBot>,
     /** 조사 판정. 없으면 숨은 자리 낱말 비교 */
     private readonly judge: SearchJudge = async (i) => keywordJudge(i),
+    /** 지목 답 채점. 없으면 정답 낱말 비교 */
+    private readonly answerJudge: AnswerJudge = async (i) => keywordAnswerJudge(i),
   ) {
     this.state = createMystery(config);
   }
@@ -146,6 +149,29 @@ export class MysterySession {
     }
   }
 
+  /**
+   * 판이 끝나면 지목 답을 한꺼번에 채점해 넣는다 (사용자 2026-11-17). 한 사람 채점이 실패하면 그 사람만 낱말 비교로 대신해
+   * 채점이 늘 끝나게 한다. 그 전까지 엔딩 화면은 "채점 중"
+   */
+  private grading = false;
+  private async grade(): Promise<void> {
+    this.grading = true;
+    const s = this.state;
+    const c = s.scenario.culprits.find((x) => x.roleId === s.setup.culprit)!;
+    const truth = { motive: c.motive, means: c.weapon, method: c.method };
+    const entries = await Promise.all(
+      Object.entries(s.answers).map(async ([id, answer]) => {
+        try {
+          return [id, await this.answerJudge({ truth, answer })] as const;
+        } catch {
+          return [id, keywordAnswerJudge({ truth, answer })] as const;
+        }
+      }),
+    );
+    if (this.disposed) return;
+    this.apply({ type: 'grade', marks: Object.fromEntries(entries) });
+  }
+
   /** 참가자 소개: lineupMs 동안 시간·행동·봇을 멈췄다가, 들고 있던 다음 상태로 넘어간다 */
   private holdLineup(next: MysteryState): void {
     this.lineup = next;
@@ -167,6 +193,7 @@ export class MysterySession {
 
   private afterChange(): void {
     const s = this.state;
+    if (s.phase === 'ended' && s.result && !s.result.graded && !this.grading) void this.grade();
     const key = `${s.phase}|${s.round}`;
     const entering = key !== this.stepKey;
     if (entering) {
@@ -244,8 +271,7 @@ function toEngine(id: string, a: ClientMysteryAction): MysteryAction {
     case 'speak': return { type: 'speak', playerId: id, text: a.text };
     case 'move': return { type: 'move', playerId: id, locationId: a.locationId };
     case 'hide': return { type: 'hide', playerId: id, clueId: a.clueId };
-    case 'kill': return { type: 'kill', playerId: id };
     case 'reveal': return { type: 'reveal', playerId: id, clueId: a.clueId };
-    case 'accuse': return { type: 'accuse', playerId: id, targetId: a.targetId, ...(a.evidence !== undefined ? { evidence: a.evidence } : {}), ...(a.method !== undefined ? { method: a.method } : {}) };
+    case 'accuse': return { type: 'accuse', playerId: id, targetId: a.targetId, ...(a.answer !== undefined ? { answer: a.answer } : {}) };
   }
 }

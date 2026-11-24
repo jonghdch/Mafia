@@ -1,4 +1,4 @@
-import type { MysteryView } from "@mafia/engine";
+import type { MysteryAnswer, MysteryView } from "@mafia/engine";
 import { useState } from "react";
 import ui from "../../components/ui.module.css";
 import { useRoom } from "../../lib/RoomContext";
@@ -6,7 +6,8 @@ import styles from "../MysteryPlay.module.css";
 import { nameOf, placeOf } from "./mysteryHelpers";
 
 /** 엔딩을 펼치는 순서 (사용자 2026-10-20 "엔딩 차례로 공개") */
-const ENDING_STEPS = ["범인", "동기", "수법", "그날 밤", "모든 단서", "모두의 비밀", "점수"] as const;
+/** 수단은 v2.74 (지목 답과 맞춰 보는 동기 → 수단 → 수법) */
+const ENDING_STEPS = ["범인", "동기", "수단", "수법", "그날 밤", "모든 단서", "모두의 비밀", "점수"] as const;
 const LAST_STEP = ENDING_STEPS.length - 1;
 
 export function Ending({ v }: { v: MysteryView }) {
@@ -30,13 +31,8 @@ export function Ending({ v }: { v: MysteryView }) {
           범인: {nameOf(v, r.culpritId)} · {roleName(r.culpritId)}
           {r.accompliceId && ` / 공범: ${nameOf(v, r.accompliceId)} · ${roleName(r.accompliceId)}`}
         </p>
-        {v.deaths.length > 0 && (
-          <p className={styles.small}>
-            쓰러진 사람: {v.deaths.map((d) => `${nameOf(v, d.playerId)} (${d.round}라운드 · ${placeOf(v, d.locationId)})`).join(", ")}
-          </p>
-        )}
         <p className={styles.small}>
-          {v.match === "team" ? `지목된 사람: ${r.accused ? nameOf(v, r.accused) : "없음(동률)"}` : `가장 많이 지목된 사람: ${r.accused ? nameOf(v, r.accused) : "없음(동률)"}`}
+          가장 많이 지목된 사람: {r.accused ? nameOf(v, r.accused) : "없음(동률)"}
         </p>
       </section>
 
@@ -44,16 +40,24 @@ export function Ending({ v }: { v: MysteryView }) {
         <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-motive">
           <h2 id="mm-motive" className={styles.h2}>동기</h2>
           <p className={styles.endingText}>{r.motive}</p>
+          <MyAnswer v={v} item="motive" />
         </section>
       )}
       {step >= 2 && (
-        <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-method">
-          <h2 id="mm-method" className={styles.h2}>수법</h2>
-          <p className={styles.endingText}>{r.method}</p>
-          {r.hard && <p className={styles.small}>결정적 증거: {r.hard.evidence}</p>}
+        <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-means">
+          <h2 id="mm-means" className={styles.h2}>수단</h2>
+          <p className={styles.endingText}>{r.weapon}</p>
+          <MyAnswer v={v} item="means" />
         </section>
       )}
       {step >= 3 && (
+        <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-method">
+          <h2 id="mm-method" className={styles.h2}>수법</h2>
+          <p className={styles.endingText}>{r.method}</p>
+          <MyAnswer v={v} item="method" />
+        </section>
+      )}
+      {step >= 4 && (
         <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-night">
           <h2 id="mm-night" className={styles.h2}>그날 밤</h2>
           <ol className={styles.timeline}>
@@ -62,7 +66,7 @@ export function Ending({ v }: { v: MysteryView }) {
           <p className={styles.endingText}>{r.ending}</p>
         </section>
       )}
-      {step >= 4 && (
+      {step >= 5 && (
         <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-all-clues">
           <h2 id="mm-all-clues" className={styles.h2}>모든 단서</h2>
           <ul className={styles.clues}>
@@ -78,7 +82,7 @@ export function Ending({ v }: { v: MysteryView }) {
           </ul>
         </section>
       )}
-      {step >= 5 && (
+      {step >= 6 && (
         <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-secrets">
           <h2 id="mm-secrets" className={styles.h2}>모두의 비밀</h2>
           <ul className={styles.clues}>
@@ -91,9 +95,10 @@ export function Ending({ v }: { v: MysteryView }) {
           </ul>
         </section>
       )}
-      {step >= 6 && (
+      {step >= 7 && (
         <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-score">
           <h2 id="mm-score" className={styles.h2}>점수와 보상</h2>
+          {!r.graded && <p className={ui.hint} role="status">지목 답을 채점하는 중이에요. 점수가 바뀔 수 있어요.</p>}
           <table className={styles.table} aria-label="점수">
             <thead>
               <tr>
@@ -116,7 +121,7 @@ export function Ending({ v }: { v: MysteryView }) {
                   <td>
                     {s.points}
                     <span className={styles.meta}>
-                      {[s.correct && "범인 맞힘", s.hardCorrect && "증거·수법", s.goals.length > 0 && `목표 ${s.goals.length}`, s.escaped && "빠져나감"].filter(Boolean).join(" · ")}
+                      {[s.correct && "범인 맞힘", s.answers > 0 && `답 ${s.answers}/3`, s.goals.length > 0 && `목표 ${s.goals.length}`, s.escaped && "빠져나감"].filter(Boolean).join(" · ")}
                     </span>
                   </td>
                   <td>+{s.exp} EXP</td>
@@ -140,5 +145,23 @@ export function Ending({ v }: { v: MysteryView }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** 진상 아래 내 지목 답과 맞음·틀림 (v2.74, 사용자 "내 답 ↔ 진상 대조"). 답을 안 낸 사람(범인 쪽·관전자)은 없음 */
+function MyAnswer({ v, item }: { v: MysteryView; item: keyof MysteryAnswer }) {
+  const a = v.you?.answer;
+  if (!a) return null;
+  const right = a.marks?.[item];
+  return (
+    <p className={styles.myAnswer}>
+      <span className={styles.meta}>내 답</span>
+      <span>{a[item]}</span>
+      {a.marks ? (
+        <span className={styles.mark} data-right={right || undefined}>{right ? "맞음" : "틀림"}</span>
+      ) : (
+        <span className={styles.meta} role="status">채점 중이에요…</span>
+      )}
+    </p>
   );
 }

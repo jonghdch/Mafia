@@ -5,17 +5,9 @@ import styles from "../MysteryPlay.module.css";
 import { Accuse } from "./Accuse";
 import { Chat } from "./Chat";
 import { Investigate } from "./Investigate";
-import { DEAD_NOTE, iAmDead, inRoom, placeOf } from "./mysteryHelpers";
+import { inRoom } from "./mysteryHelpers";
 
 export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) {
-  if (iAmDead(v) && v.phase !== "reading") {
-    return (
-      <>
-        {v.phase === "investigate" && <Investigate v={v} spectator />}
-        <Chat v={v} canSend={false} note={DEAD_NOTE} />
-      </>
-    );
-  }
   switch (v.phase) {
     case "reading":
       return (
@@ -34,15 +26,8 @@ export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) 
         </>
       );
     case "investigate": {
-      // 장소에 가면 거기 있는 사람끼리만 대화 (사용자 2026-10-23). 고르기 전에는 앞선 대화를 읽기만 (2026-10-20)
-      const at = v.you?.move ?? null;
-      const chat = (
-        <Chat
-          v={v}
-          canSend={!spectator && !!at}
-          note={spectator ? undefined : at ? `${placeOf(v, at)}에 있는 사람에게만 보여요.` : "장소를 고르면 거기 있는 사람과 이야기할 수 있어요."}
-        />
-      );
+      // 장소에 가면 거기 있는 사람끼리만 대화 (사용자 2026-10-23).
+      // 고르기 전에는 대화 칸이 없다 — 앞선 대화 읽기(2026-10-20)를 없앰 (사용자 2026-10-23 "이거 빼."). 가지 않는 관전자도 같다
       // 간 뒤에는 넓은 화면에서 두 칸: 왼쪽 = 방 그림·행동·범인 칸, 오른쪽 = 장소 대화. 840px 이하는 위아래로 (사용자 2026-10-23).
       // 고르기 전에는 지도가 폭을 다 써야 눌러 보기 편해서 한 줄 그대로 (Claude 판단)
       if (inRoom(v)) {
@@ -51,16 +36,14 @@ export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) 
             <div className={styles.roomCol}>
               <Investigate v={v} spectator={spectator} />
             </div>
-            <div className={styles.roomCol}>{chat}</div>
+            <div className={styles.roomCol}>
+              {/* 대화 아래 "○○에 있는 사람에게만 보여요." 안내는 뺐다. 줄마다 장소 꼬리표는 그대로 (사용자 2026-10-23 "창고에 있는 사람에게만 보여요. 이 문구 지워") */}
+              <Chat v={v} canSend />
+            </div>
           </div>
         );
       }
-      return (
-        <>
-          <Investigate v={v} spectator={spectator} />
-          {chat}
-        </>
-      );
+      return <Investigate v={v} spectator={spectator} />;
     }
     case "discuss":
       return (
@@ -70,7 +53,6 @@ export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) 
         </>
       );
     case "accuse":
-    case "revote":
       return (
         <>
           {!spectator && <Accuse v={v} />}

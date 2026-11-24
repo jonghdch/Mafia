@@ -263,6 +263,99 @@
   padding: var(--space-1) 0;
   border-bottom: 1px solid var(--paper-line);
 }
+/* 내 배역 장 위쪽: 왼쪽 글 + 오른쪽 위 사원증. 글과 겹치지 않게 나란히 (사용자 2026-10-23) */
+.roleTop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.roleTop > .fields {
+  flex: 1;
+  min-width: 0;
+}
+.badgeBtn {
+  flex-shrink: 0;
+  margin-top: var(--space-3);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+}
+/* 사원증: 지도 사진처럼 흰 카드 + 그림자, 직각, 살짝 기울임. 위에 목걸이 구멍 (Claude 판단) */
+.badge {
+  --badge-ink: oklch(0.22 0.02 60);
+  /* 크게 본 창은 서류철 밖에 뜨므로 도장 빨강을 여기서도 정한다 */
+  --badge-red: oklch(0.5 0.18 25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 92px;
+  padding: 8px 6px 8px;
+  background: oklch(0.97 0.004 85);
+  border: 1px solid oklch(0.85 0.01 80);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 3px 8px oklch(0 0 0 / 0.18);
+  transform: rotate(-1.5deg);
+  color: var(--badge-ink);
+  text-align: center;
+}
+.badgeSlot {
+  width: 22px;
+  height: 5px;
+  margin-bottom: 2px;
+  border-radius: 3px;
+  background: oklch(0.8 0.01 80);
+  box-shadow: inset 0 1px 1px oklch(0 0 0 / 0.25);
+}
+.badgeIssuer {
+  width: 100%;
+  padding: 1px 0;
+  background: var(--badge-red);
+  color: oklch(0.98 0 0);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.badgeName {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.badgeRole {
+  font-size: 11px;
+  color: oklch(0.42 0.02 60);
+}
+.badgeLarge {
+  width: 210px;
+  gap: 6px;
+  padding: 14px 14px 16px;
+  transform: none;
+}
+.badgeLarge .badgeSlot {
+  width: 44px;
+  height: 9px;
+  margin-bottom: 4px;
+}
+.badgeLarge .badgeIssuer {
+  padding: 3px 0;
+  font-size: 13px;
+}
+.badgeLarge .badgeName {
+  font-size: 22px;
+}
+.badgeLarge .badgeRole {
+  font-size: 15px;
+}
+.badgeZoom {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3) 0;
+}
 .roleName {
   font-size: 24px;
   font-weight: 700;
@@ -349,12 +442,6 @@
 }
 
 /* 넘기기 · 닫기 */
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-}
 /* 내 배역 장 아래 비밀: 도장은 비밀 쪽에 (사용자 2026-10-23 "내 배역이랑 비밀 합쳐") */
 .secret {
   margin-top: var(--space-4);
@@ -399,18 +486,10 @@
 .logPlace {
   font-weight: 700;
 }
-.map:focus-visible {
-  outline: 2px solid var(--color-focus);
+.map:focus-visible,
+.badgeBtn:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
   outline-offset: 2px;
-}
-.pageNo {
-  min-width: 48px;
-  text-align: center;
-  font-family: var(--type);
-  font-size: var(--text-small);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: oklch(0.22 0.03 60);
 }
 
 @media (max-width: 479px) {

@@ -13,7 +13,7 @@ export function Revealed({ v }: { v: MysteryView }) {
             <li key={r.id}>
               <p>{r.text}</p>
               <p className={styles.meta}>
-                {v.deaths.some((d) => d.playerId === r.by) ? `${nameOf(v, r.by)} (시신에서)` : `${nameOf(v, r.by)} 공개`}
+                {`${nameOf(v, r.by)} 공개`}
               </p>
             </li>
           ))}

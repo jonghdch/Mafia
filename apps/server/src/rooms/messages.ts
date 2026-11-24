@@ -38,19 +38,18 @@ export function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg:
     case 'hide':
       if (o.clueId === null || o.clueId === undefined) return { type, clueId: null };
       return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
-    case 'kill':
-      return { type };
     case 'reveal':
       return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
     case 'accuse':
       if (!str(o.targetId)) return null;
-      if ((o.evidence !== undefined && !str(o.evidence)) || (o.method !== undefined && !str(o.method))) return null;
-      return {
-        type,
-        targetId: o.targetId as string,
-        ...(o.evidence !== undefined ? { evidence: o.evidence as string } : {}),
-        ...(o.method !== undefined ? { method: o.method as string } : {}),
-      };
+      // 지목 답(동기·수단·수법). 있으면 세 칸 모두 글이어야 한다. 길이·필요 여부는 엔진이 본다 (100자)
+      if (o.answer === undefined) return { type, targetId: o.targetId as string };
+      {
+        const a = (o.answer && typeof o.answer === 'object' ? o.answer : null) as Record<string, unknown> | null;
+        const text = (v: unknown) => typeof v === 'string' && v.length <= 200;
+        if (!a || !text(a.motive) || !text(a.means) || !text(a.method)) return null;
+        return { type, targetId: o.targetId as string, answer: { motive: a.motive as string, means: a.means as string, method: a.method as string } };
+      }
   }
 }
 

@@ -73,7 +73,7 @@ export function RoomView({ mapImage, location }: { mapImage?: string; location: 
 }
 
 /**
- * 테스트 저택 평면도에서 방마다 잘라 낼 영역(viewBox, 벽 두께만큼 여유). 장소 id 기준.
+ * 저택 살인사건 평면도에서 방마다 잘라 낼 영역(viewBox, 벽 두께만큼 여유). 장소 id 기준.
  * 평면도가 이 코드 안 그림이라 자를 영역도 여기 둔다 (Claude 판단: 이야기 파일에는 그림 주소만)
  */
 const TEST_MANSION_ROOMS: Record<string, string> = {
@@ -86,7 +86,7 @@ const TEST_MANSION_ROOMS: Record<string, string> = {
 };
 
 /**
- * 테스트 저택 평면도 (Claude 가 임의로 그림, 사용자 2026-10-20 "지도도 임의로 디자인해서").
+ * 저택 살인사건 평면도 (Claude 가 임의로 그림, 사용자 2026-10-20 "지도도 임의로 디자인해서").
  * 1000×700 기준: 위층 없는 단층 — 서재·응접실·침실 / 주방·현관·창고 / 아래 정원.
  * viewBox 를 주면 그 영역만 보인다(방 그림). slice = 틀을 꽉 채우고 넘치는 쪽을 자른다.
  */

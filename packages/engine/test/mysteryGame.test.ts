@@ -7,32 +7,29 @@ import {
   OPENING_LINES,
   SEARCH_TRIES,
   searchCandidates,
+  ANSWER_TEXT_MAX,
   type MysteryAction,
+  type MysteryAnswer,
   type MysteryState,
 } from '../src/mystery/game.js';
-import type { Scenario } from '../src/mystery/scenario.js';
 import { sampleScenario } from './fixtures/sampleScenario.js';
-
-/** 어려움은 모든 사건에 증거·수법 보기가 있어야 고를 수 있다 → 집사 사건에도 붙인 사본 */
-const hardScenario: Scenario = JSON.parse(JSON.stringify(sampleScenario));
-hardScenario.culprits[1]!.hard = {
-  evidence: { answer: '쓴 찻잔', options: ['쓴 찻잔', '흙 발자국', '젖은 우산'] },
-  method: { answer: '독', options: ['독', '밀침', '둔기'] },
-};
 
 const seats = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, name: `사람${i + 1}`, isAI: false }));
 
-function make(opts: { n?: number; seed?: number; match?: 'team' | 'solo'; difficulty?: 'normal' | 'hard' } = {}) {
+function make(opts: { n?: number; seed?: number } = {}) {
   return createMystery({
-    scenario: opts.difficulty === 'hard' ? hardScenario : sampleScenario,
+    scenario: sampleScenario,
     players: seats(opts.n ?? 4),
     seed: opts.seed ?? 1,
-    match: opts.match ?? 'team',
-    difficulty: opts.difficulty ?? 'normal',
   });
 }
 
+/** 지목 답 (사용자 2026-11-17). 정원사 사건의 정답과 뜻이 같다 */
+const ANSWER: MysteryAnswer = { motive: '해고당해서 원한', means: '정원 가위', method: '가위로 위협하다 밀쳤다' };
+
+/** 첫 지목에 답을 안 줬으면 ANSWER 를 붙인다 (범인 쪽이 내는 답은 엔진이 무시한다) */
 function act(s: MysteryState, a: MysteryAction): MysteryState {
+  if (a.type === 'accuse' && a.answer === undefined && s.phase === 'accuse') a = { ...a, answer: ANSWER };
   const r = applyMystery(s, a);
   if (!r.ok) throw new Error(`${a.type}: ${r.error}`);
   return r.state;
@@ -237,10 +234,11 @@ describe('mystery game: searching by written actions', () => {
     expect(applyMystery(s, { type: 'searchResult', playerId: 'p2', clueId: null, narration: '' }).ok).toBe(false);
   });
 
-  it('3 tries on normal, 2 on hard; a failed judgement does not use a try', () => {
-    for (const [difficulty, tries] of [['normal', 3], ['hard', 2]] as const) {
-      expect(SEARCH_TRIES[difficulty]).toBe(tries);
-      let s = toInvestigate(make({ difficulty }));
+  it('3 tries a round; a failed judgement does not use a try', () => {
+    {
+      const tries = SEARCH_TRIES;
+      expect(tries).toBe(3);
+      let s = toInvestigate(make());
       s = act(s, { type: 'move', playerId: 'p1', locationId: 'garden' });
       s = act(s, { type: 'search', playerId: 'p1', text: '둘러본다' });
       s = act(s, { type: 'searchResult', playerId: 'p1', clueId: null, narration: '', failed: true });
@@ -322,7 +320,7 @@ describe('mystery game: searching by written actions', () => {
     for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: 'garden' });
     s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
     for (const p of s.players) {
-      for (let i = 0; i < SEARCH_TRIES.normal; i++) {
+      for (let i = 0; i < SEARCH_TRIES; i++) {
         s = act(s, { type: 'search', playerId: p.id, text: '살핀다' });
         s = act(s, { type: 'searchResult', playerId: p.id, clueId: null, narration: '아무것도 없다.' });
       }
@@ -396,50 +394,9 @@ describe('mystery game: discussion', () => {
 
   it('a whole game fits 30~40 minutes at full length (사용자 2026-10-20)', () => {
     const t = MYSTERY_SECONDS;
-    const full = t.reading + t.opening + 3 * (t.investigate + t.discuss) + t.accuse + t.revote;
+    const full = t.reading + t.opening + 3 * (t.investigate + t.discuss) + t.accuse;
     expect(full / 60).toBeGreaterThanOrEqual(30);
     expect(full / 60).toBeLessThanOrEqual(40);
-  });
-});
-
-describe('mystery game: decisive clue alert (사용자 2026-10-20 2번)', () => {
-  /** 범인을 가리키는 1라운드 단서와 그 장소 */
-  const decisive = (s: MysteryState) =>
-    Object.entries(s.setup.placements).find(([id]) => {
-      const c = sampleScenario.clues.find((x) => x.id === id)!;
-      return c.round === 1 && c.pointsTo === s.setup.culprit;
-    })!;
-
-  it('before the last round, an innocent finding a culprit-pointing clue is announced by name only', () => {
-    let s = toInvestigate(make());
-    const [clueId, loc] = decisive(s);
-    const finder = innocents(s)[0]!;
-    const elsewhere = sampleScenario.map.locations.map((l) => l.id).find((l) => l !== loc)!;
-    for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: p.id === finder ? loc : elsewhere });
-    s = act(s, { type: 'hide', playerId: culpritOf(s), clueId: null });
-    s = endInvestigation(searchAll(s, finder));
-    const v = getMysteryView(s, innocents(s)[1]!);
-    expect(v.alerts).toEqual([{ round: 1, playerIds: [finder] }]);
-    // 내용은 알리지 않는다
-    expect(JSON.stringify(v)).not.toContain(sampleScenario.clues.find((c) => c.id === clueId)!.text);
-  });
-
-  it('the culprit side finding it is not announced; nothing in the last round', () => {
-    let s = toInvestigate(make());
-    const [, loc] = decisive(s);
-    const c = culpritOf(s);
-    const elsewhere = sampleScenario.map.locations.map((l) => l.id).find((l) => l !== loc)!;
-    for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: p.id === c ? loc : elsewhere });
-    s = act(s, { type: 'hide', playerId: c, clueId: null });
-    s = endInvestigation(searchAll(s, c));
-    expect(getMysteryView(s, 'p1').alerts).toEqual([]);
-    // 3라운드(마지막)에 찾으면 알리지 않는다
-    s = act(s, { type: 'timeout' });
-    s = everyoneTo(s, elsewhere);
-    s = act(s, { type: 'timeout' });
-    expect(s.round).toBe(3);
-    s = everyoneTo(s, loc);
-    expect(getMysteryView(s, 'p1').alerts.filter((a) => a.round === 3)).toEqual([]);
   });
 });
 
@@ -504,8 +461,8 @@ describe('mystery game: role-play help (사용자 2026-10-20 "연기 도우미")
   });
 });
 
-describe('mystery game: accusation (team)', () => {
-  it('majority names the culprit → everyone but the culprit wins', () => {
+describe('mystery game: accusation', () => {
+  it('everyone who named the culprit wins', () => {
     let s = toAccuse(make());
     const c = culpritOf(s);
     for (const p of s.players) s = act(s, { type: 'accuse', playerId: p.id, targetId: p.id === c ? innocents(s)[0]! : c });
@@ -517,22 +474,15 @@ describe('mystery game: accusation (team)', () => {
     expect(r.culpritId).toBe(c);
   });
 
-  it('a tie goes to one re-vote among the tied; a second tie → culprit side wins', () => {
+  it('a tie names nobody → only the culprit side wins', () => {
     let s = toAccuse(make());
     const [a, b] = innocents(s);
     const [x, y] = s.players.map((p) => p.id).filter((id) => id !== a && id !== b);
     // 아무도 자기 자신을 지목하지 않게 2:2
-    const split = (st: MysteryState) => {
-      st = act(st, { type: 'accuse', playerId: a!, targetId: b! });
-      st = act(st, { type: 'accuse', playerId: b!, targetId: a! });
-      st = act(st, { type: 'accuse', playerId: x!, targetId: a! });
-      return act(st, { type: 'accuse', playerId: y!, targetId: b! });
-    };
-    s = split(s);
-    expect(s.phase).toBe('revote');
-    expect(getMysteryView(s, 'p1').accuse.candidates!.sort()).toEqual([a, b].sort());
-    expect(applyMystery(s, { type: 'accuse', playerId: a!, targetId: culpritOf(s) })).toEqual({ ok: false, error: 'invalid_target' });
-    s = split(s);
+    s = act(s, { type: 'accuse', playerId: a!, targetId: b! });
+    s = act(s, { type: 'accuse', playerId: b!, targetId: a! });
+    s = act(s, { type: 'accuse', playerId: x!, targetId: a! });
+    s = act(s, { type: 'accuse', playerId: y!, targetId: b! });
     expect(s.phase).toBe('ended');
     const r = getMysteryView(s, 'p1').result!;
     expect(r.caught).toBe(false);
@@ -548,9 +498,9 @@ describe('mystery game: accusation (team)', () => {
   });
 });
 
-describe('mystery game: accusation (solo) and rewards', () => {
+describe('mystery game: winners and rewards', () => {
   it('each who named the culprit wins; the culprit wins if not named the most', () => {
-    let s = toAccuse(make({ match: 'solo' }));
+    let s = toAccuse(make());
     const c = culpritOf(s);
     const [x, y, z] = innocents(s);
     s = act(s, { type: 'accuse', playerId: x!, targetId: c });
@@ -565,7 +515,7 @@ describe('mystery game: accusation (solo) and rewards', () => {
   });
 
   it('scores rank everyone: correct culprit +3, goals +2 each, culprit not caught +3; EXP by rank plus chat', () => {
-    let s = make({ match: 'solo' });
+    let s = make();
     s = act(s, { type: 'timeout' });
     s = act(s, { type: 'speak', playerId: 'p1', text: '하나' });
     s = act(s, { type: 'speak', playerId: 'p1', text: '둘' });
@@ -595,45 +545,61 @@ describe('mystery game: accusation (solo) and rewards', () => {
   });
 });
 
-describe('mystery game: hard difficulty', () => {
-  /** 정원사가 범인인 seed 를 찾는다 (정원사 사건에만 증거·수법 보기가 있다) */
-  function gardenerGame(match: 'team' | 'solo') {
-    for (let seed = 1; seed < 200; seed++) {
-      const s = make({ seed, match, difficulty: 'hard' });
-      if (s.setup.culprit === 'gardener') return s;
-    }
-    throw new Error('no seed');
-  }
+// 범인 지목 때 동기·수단·수법을 글로 적고, 끝난 뒤 채점해 점수에만 더한다 (사용자 2026-11-17)
+describe('mystery game: accuse answers', () => {
+  const allRight = { motive: true, means: true, method: true };
+  const allWrong = { motive: false, means: false, method: false };
 
-  it('hard needs evidence·method choices in every case', () => {
-    expect(() => createMystery({ scenario: sampleScenario, players: seats(4), seed: 1, match: 'team', difficulty: 'hard' })).toThrow();
+  it('investigators must write motive, means and method (1~100 chars); the culprit side writes none', () => {
+    const s = toAccuse(make());
+    const c = culpritOf(s);
+    const i = innocents(s)[0]!;
+    expect(applyMystery(s, { type: 'accuse', playerId: i, targetId: c })).toEqual({ ok: false, error: 'invalid_answer' });
+    expect(applyMystery(s, { type: 'accuse', playerId: i, targetId: c, answer: { ...ANSWER, means: '  ' } })).toEqual({ ok: false, error: 'invalid_answer' });
+    expect(applyMystery(s, { type: 'accuse', playerId: i, targetId: c, answer: { ...ANSWER, motive: 'a'.repeat(ANSWER_TEXT_MAX + 1) } })).toEqual({ ok: false, error: 'invalid_answer' });
+    const r = applyMystery(s, { type: 'accuse', playerId: c, targetId: i });
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.state.answers[c]).toBeUndefined();
+    const v = getMysteryView(act(s, { type: 'accuse', playerId: i, targetId: c }), i);
+    expect(v.you!.answer).toEqual({ ...ANSWER, marks: null });
   });
 
-  it('hard requires evidence and method from the offered options (all cases mixed, so options do not give the case away)', () => {
-    let s = toAccuse(gardenerGame('team'));
-    const v = getMysteryView(s, 'p1');
-    expect([...v.accuse.options!.evidence].sort()).toEqual(['깨진 찻잔', '쓴 찻잔', '젖은 우산', '흙 발자국'].sort());
+  it('the result is not graded at first; grading adds +1 per right answer, only for those who named the culprit', () => {
+    let s = toAccuse(make());
     const c = culpritOf(s);
-    expect(applyMystery(s, { type: 'accuse', playerId: 'p1', targetId: c })).toEqual({ ok: false, error: 'invalid_answer' });
-    expect(applyMystery(s, { type: 'accuse', playerId: 'p1', targetId: c, evidence: '없는 것', method: '밀침' })).toEqual({ ok: false, error: 'invalid_answer' });
+    const [right, wrong, other] = innocents(s);
+    s = act(s, { type: 'accuse', playerId: right!, targetId: c });
+    s = act(s, { type: 'accuse', playerId: other!, targetId: c });
+    s = act(s, { type: 'accuse', playerId: wrong!, targetId: other! });
+    s = act(s, { type: 'accuse', playerId: c, targetId: wrong! });
+    expect(s.phase).toBe('ended');
+    expect(s.result!.graded).toBe(false);
+    const before = (id: string) => s.result!.scores.find((x) => x.id === id)!.points;
+    const p0 = { right: before(right!), wrong: before(wrong!), other: before(other!) };
+    const g = act(s, { type: 'grade', marks: { [right!]: allRight, [wrong!]: allRight, [other!]: { motive: true, means: false, method: false } } });
+    const after = (id: string) => g.result!.scores.find((x) => x.id === id)!;
+    expect(g.result!.graded).toBe(true);
+    expect(after(right!).points).toBe(p0.right + 3);
+    expect(after(right!).answers).toBe(3);
+    expect(after(other!).points).toBe(p0.other + 1);
+    // 범인을 틀리면 답이 맞아도 점수는 없다 (맞음 표시는 보인다)
+    expect(after(wrong!).points).toBe(p0.wrong);
+    expect(getMysteryView(g, wrong!).you!.answer!.marks).toEqual(allRight);
+    // 승패는 그대로
+    expect(g.result!.winners).toEqual(s.result!.winners);
+    expect(applyMystery(g, { type: 'grade', marks: {} })).toEqual({ ok: false, error: 'wrong_phase' });
   });
 
-  it('team: right culprit but wrong method → investigators lose', () => {
-    let s = toAccuse(gardenerGame('team'));
+  it('answers never change who wins: culprit caught → investigators win even with every answer wrong', () => {
+    let s = toAccuse(make());
     const c = culpritOf(s);
-    for (const p of s.players) s = act(s, { type: 'accuse', playerId: p.id, targetId: p.id === c ? innocents(s)[0]! : c, evidence: '흙 발자국', method: '독' });
-    const r = getMysteryView(s, 'p1').result!;
-    expect(r.caught).toBe(true);
-    expect(r.winners).toEqual([c]);
-    expect(r.hard).toEqual({ evidence: '흙 발자국', method: '밀침' });
+    for (const p of s.players) s = act(s, { type: 'accuse', playerId: p.id, targetId: p.id === c ? innocents(s)[0]! : c });
+    s = act(s, { type: 'grade', marks: Object.fromEntries(innocents(s).map((id) => [id, allWrong])) });
+    expect(s.result!.winners.sort()).toEqual(innocents(s).sort());
   });
 
-  it('team: right culprit, evidence and method → investigators win, +2 for the right answers', () => {
-    let s = toAccuse(gardenerGame('team'));
-    const c = culpritOf(s);
-    for (const p of s.players) s = act(s, { type: 'accuse', playerId: p.id, targetId: p.id === c ? innocents(s)[0]! : c, evidence: '흙 발자국', method: '밀침' });
-    const r = getMysteryView(s, 'p1').result!;
-    expect(r.winners.sort()).toEqual(innocents(s).sort());
-    expect(r.scores.find((x) => x.id === innocents(s)[0])!.points).toBe(5);
+  it('grade is refused before the end', () => {
+    const s = toAccuse(make());
+    expect(applyMystery(s, { type: 'grade', marks: {} })).toEqual({ ok: false, error: 'wrong_phase' });
   });
 });

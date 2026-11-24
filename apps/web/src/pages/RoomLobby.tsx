@@ -128,9 +128,9 @@ export function RoomLobby() {
           <h2 className={styles.roomName}>{state.name}</h2>
           <p className={styles.meta}>
             {mystery ? (
-              // 머더 미스터리: 이야기 · 대결 방식 · 난이도 (시간은 이야기 단계별로 정해져 있다)
+              // 머더 미스터리: 이야기 (시간은 이야기 단계별로 정해져 있다)
               // 방 목록과 같이 "스토리" (사용자 2026-10-22)
-              <>스토리 · {state.story} · {state.match === "solo" ? "개인전" : "팀전"} · {state.difficulty === "hard" ? "어려움" : "보통"}{state.murder ? " · 머피아" : ""} · 인원 {state.capacity}</>
+              <>스토리 · {state.story} · 인원 {state.capacity}</>
             ) : (
               <>{/* 테마는 잠겨 있어 줄에서 뺀다 (사용자 2026-10-21) */}{modeLabel(state.mode)} · 인원 {state.capacity} · 밤 {durationLabel(state.nightSec)} · 낮 {durationLabel(state.daySec)}</>
             )}

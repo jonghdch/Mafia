@@ -13,13 +13,6 @@ import { useScenarios } from "../lib/useScenarios";
 import styles from "./RoomCreate.module.css";
 
 const NAME_MAX = 20;
-/** 머피아는 6명부터 (사용자 2026-10-20) */
-const MURDER_MIN = 6;
-
-/** 방장이 고른다 (사용자 2026-10-20): 팀전 = 다 같이 한 명 지목(중국식), 개인전 = 각자 적어 냄(서양식) */
-type Match = "team" | "solo";
-/** 어려움 = 범인 지목 뒤 결정적 증거·수법까지 맞혀야 이긴다(디셉션 규칙) */
-type Difficulty = "normal" | "hard";
 
 // 뒤로 링크·오류 문구 = 스토리 (사용자 2026-10-23 "이야기 고르기 … 말고 스토리 고르기로")
 const back = { to: "/create/mystery", label: "스토리 고르기" };
@@ -58,10 +51,6 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
   const [visibility, setVisibility] = useState<Visibility>("public");
   const [password, setPassword] = useState("");
   const [capacity, setCapacity] = useState(story.players.max);
-  const [match, setMatch] = useState<Match>("team");
-  const [difficulty, setDifficulty] = useState<Difficulty>("normal");
-  const [murder, setMurder] = useState(false);
-  const murderOk = story.players.max >= MURDER_MIN;
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<NetErrorCode | null>(null);
@@ -69,13 +58,7 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
   const nameLen = [...name.trim()].length;
   const nameError = nameLen < 1 || nameLen > NAME_MAX ? `방 이름은 1~${NAME_MAX}자로 입력해 주세요.` : null;
   const pwError = visibility === "private" && !/^\d{4}$/.test(password) ? "비밀번호는 숫자 4자리예요." : null;
-  const counts = Array.from({ length: story.players.max - story.players.min + 1 }, (_, i) => story.players.min + i).filter(
-    (c) => !murder || c >= MURDER_MIN,
-  );
-  const toggleMurder = (on: boolean) => {
-    setMurder(on);
-    if (on && capacity < MURDER_MIN) setCapacity(MURDER_MIN);
-  };
+  const counts = Array.from({ length: story.players.max - story.players.min + 1 }, (_, i) => story.players.min + i);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -91,10 +74,7 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
           visibility,
           ...(visibility === "private" ? { password } : {}),
           scenarioId: story.id,
-          match,
-          difficulty,
           capacity,
-          murder,
         },
         { id: profile.id, nickname: profile.nickname, photo: profile.photo },
       );
@@ -147,54 +127,6 @@ function MysteryForm({ story }: { story: ScenarioCard }) {
             <p className={touched && pwError ? ui.error : ui.hint} role="status">{touched && pwError ? pwError : "숫자 4자리"}</p>
           </div>
         )}
-
-        <Segmented<Match>
-          name="match"
-          legend="대결 방식"
-          value={match}
-          onChange={setMatch}
-          options={[
-            { value: "team", label: "팀전" },
-            { value: "solo", label: "개인전" },
-          ]}
-        />
-        <p className={ui.hint}>
-          {match === "team" ? "다 같이 범인 한 명을 지목해요. 맞히면 범인 쪽을 뺀 모두가 이겨요." : "각자 범인을 적어 내요. 맞힌 사람만 이겨요."}
-        </p>
-
-        <Segmented<Difficulty>
-          name="difficulty"
-          legend="난이도"
-          value={difficulty}
-          onChange={setDifficulty}
-          options={[
-            { value: "normal", label: "보통" },
-            { value: "hard", label: "어려움", locked: !story.hard },
-          ]}
-        />
-        <p className={ui.hint}>
-          {difficulty === "hard"
-            ? "범인과 함께 결정적 증거·수법까지 맞혀야 이겨요."
-            : story.hard
-              ? "범인만 맞히면 돼요."
-              : "범인만 맞히면 돼요. 이 이야기는 어려움을 지원하지 않아요."}
-        </p>
-
-        <Segmented<"off" | "on">
-          name="murder"
-          legend="머피아"
-          value={murder ? "on" : "off"}
-          onChange={(v) => toggleMurder(v === "on")}
-          options={[
-            { value: "off", label: "끔" },
-            { value: "on", label: "켬", locked: !murderOk },
-          ]}
-        />
-        <p className={ui.hint}>
-          {murderOk
-            ? `범인·공범이 라운드마다 단서를 숨기거나 단둘이 된 사람을 해칠 수 있어요.${murder ? " 6명 이상만 할 수 있어요." : ""}`
-            : "이 이야기는 6명이 안 돼서 머피아를 할 수 없어요."}
-        </p>
 
         <Segmented<string>
           name="capacity"

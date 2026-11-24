@@ -1,4 +1,4 @@
-import { DEFAULT_TIMES, type GameMode, type MysteryView, type PlayerView, type SpecialRoles } from "@mafia/engine";
+import { DEFAULT_TIMES, type GameMode, type MysteryAnswer, type MysteryView, type PlayerView, type SpecialRoles } from "@mafia/engine";
 import { clearToken, saveToken, type RoomStatus, type Visibility } from "./net";
 import { clearCharacter } from "./characterChoice";
 import { addExp, addGameExp } from "./exp";
@@ -90,12 +90,8 @@ export interface RoomState {
   mode: string;
   /** 방 종류: 마피아 / 머더 미스터리 */
   kind: "mafia" | "mystery";
-  /** 머더 미스터리: 이야기 제목·대결 방식·난이도 */
+  /** 머더 미스터리: 이야기 제목 */
   story: string;
-  match: string;
-  difficulty: string;
-  /** 머더 미스터리 머피아 옵션 */
-  murder: boolean;
   /** 방장이 정한 직업 구성(마피아·의사·경찰). null = 인원표 */
   roles: SpecialRoles | null;
   theme: string;
@@ -145,9 +141,6 @@ const EMPTY: RoomState = {
   mode: "classic",
   kind: "mafia",
   story: "",
-  match: "",
-  difficulty: "",
-  murder: false,
   roles: null,
   theme: "",
   capacity: 0,
@@ -219,12 +212,10 @@ export interface RoomActions {
   search(text: string): void;
   /** 머더 미스터리 범인 쪽: 이동한 곳의 단서 하나 숨기기, null = 숨기지 않음 */
   hide(clueId: string | null): void;
-  /** 머피아 범인 쪽: 이번 라운드에 살인 시도 (단서 숨기기 대신) */
-  kill(): void;
   /** 머더 미스터리: 내 단서를 모두에게 공개 */
   reveal(clueId: string): void;
-  /** 머더 미스터리: 범인 지목 (어려움이면 증거·수법도) */
-  accuse(targetId: string, answers?: { evidence: string; method: string }): void;
+  /** 머더 미스터리: 범인 지목. 범인 쪽이 아니면 동기·수단·수법 답을 함께 (v2.74) */
+  accuse(targetId: string, answer?: MysteryAnswer): void;
   leave(): Promise<void>;
 }
 
@@ -336,9 +327,8 @@ export class RoomSession {
       move: (locationId) => send("move")({ locationId }),
       search: (text) => send("search")({ text }),
       hide: (clueId) => send("hide")({ clueId }),
-      kill: () => send("kill")({}),
       reveal: (clueId) => send("reveal")({ clueId }),
-      accuse: (targetId, answers) => send("accuse")({ targetId, ...answers }),
+      accuse: (targetId, answer) => send("accuse")({ targetId, ...(answer ? { answer } : {}) }),
       leave: () => this.leave(),
     };
   }
@@ -459,9 +449,6 @@ export class RoomSession {
       mode,
       kind,
       story: s.story ?? "",
-      match: s.match ?? "",
-      difficulty: s.difficulty ?? "",
-      murder: s.murder === true,
       roles: s.customRoles === true ? { mafia: s.roleMafia ?? 0, doctor: s.roleDoctor ?? 0, police: s.rolePolice ?? 0 } : null,
       minPlayers: s.minPlayers || 5,
       maxPlayers: s.maxPlayers || 8,
@@ -500,16 +487,15 @@ export class RoomSession {
   }
 
   private onMysteryView(v: MysteryView) {
-    // 끝나는 순간을 본 판만 내 EXP 에 더한다 (다시 들어와 본 끝난 판은 이미 셌거나 못 본 판)
+    // 끝나는 순간을 본 판만 내 EXP 에 더한다 (다시 들어와 본 끝난 판은 이미 셌거나 못 본 판).
+    // 지목 답 채점이 끝나야 점수가 정해지므로 채점된 결과가 처음 올 때 더한다 (v2.74)
     const prev = this.state.mystery;
-    if (!this.state.spectator && prev && !prev.result && v.result && v.viewerId) {
+    if (!this.state.spectator && prev && !prev.result?.graded && v.result?.graded && v.viewerId) {
       const mine = v.result.scores.find((x) => x.id === v.viewerId);
       if (mine) addExp(mine.exp);
     }
     // 진행 멘트는 사회자 줄로 대화 사이에 넣는다 (마피아 narration 과 같은 칸)
-    // 페르소나를 고른 사람은 페르소나 이름으로 부른다
-    const nameOf = (id: string) => this.state.seats.find((s) => s.id === id)?.personaName || v.players.find((p) => p.id === id)?.name || "누군가";
-    const lines = mysteryNarrate(prev, v, nameOf);
+    const lines = mysteryNarrate(prev, v);
     const narration = lines.length
       ? [...this.state.narration, ...lines.map((text) => ({ id: ++this.narrationId, at: v.messages.length, text }))]
       : this.state.narration;

@@ -17,7 +17,6 @@ export function Players({ v, onOpen, extra }: { v: Named; onOpen(t: CardTarget):
               type="button"
               className={styles.player}
               data-me={p.id === v.viewerId || undefined}
-              data-dead={!p.alive || undefined}
               aria-label={`${p.name} 프로필 카드`}
               onClick={() => onOpen({ id: p.id, name: p.name, photo: p.photo || null, isAI: p.isAI, mine: p.id === v.viewerId })}
             >
@@ -26,7 +25,6 @@ export function Players({ v, onOpen, extra }: { v: Named; onOpen(t: CardTarget):
               <span className={styles.pRole}>{p.role.name}</span>
               <span className={styles.pName}>{p.name}</span>
               {p.name !== p.nick && <span className={styles.pNick}>({p.nick})</span>}
-              {!p.alive && <span className={styles.deadTag}>사망</span>}
               {done.has(p.id) && (
                 <span className={styles.done}>
                   <Check size={14} aria-hidden="true" />

@@ -81,17 +81,13 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.registerMessages();
   }
 
-  /** 머더 미스터리 방: 이야기·대결 방식·난이도. 정원은 이야기 인원 범위 안 */
+  /** 머더 미스터리 방: 이야기. 정원은 이야기 인원 범위 안 */
   private createMystery(o: Record<string, unknown>, name: string, visibility: Visibility, capacity: number) {
     const scenario = getScenario(o.scenarioId);
-    const match = o.match === 'team' || o.match === 'solo' ? o.match : null;
-    const difficulty = o.difficulty === 'normal' || o.difficulty === 'hard' ? o.difficulty : null;
-    // 머피아를 켜면 6명부터 (사용자 2026-10-20)
-    const murder = o.murder === true;
-    const min = scenario ? Math.max(scenario.players.min, murder ? MURDER_MIN_PLAYERS : 0) : 0;
+    // 머피아(범인 쪽 살인)는 없앴다 (사용자 2026-11-17 "범인이 유저를 죽이지는 못하게 하자"). 옛 클라이언트가 보내는 murder 는 무시한다
+    const min = scenario ? scenario.players.min : 0;
     if (
-      !scenario || !match || !difficulty || (difficulty === 'hard' && !supportsHard(scenario)) ||
-      (o.murder !== undefined && typeof o.murder !== 'boolean') ||
+      !scenario ||
       capacity < min || capacity > scenario.players.max
     ) {
       throw new ServerError(INVALID_OPTIONS, 'invalid_options');
@@ -106,9 +102,6 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.story = scenario.title;
     st.minPlayers = min;
     st.maxPlayers = scenario.players.max;
-    st.murder = murder;
-    st.match = match;
-    st.difficulty = difficulty;
     this.setState(st);
     this.syncMeta();
     this.registerMessages();

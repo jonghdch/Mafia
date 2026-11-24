@@ -43,12 +43,11 @@ export function Investigate({ v, spectator }: { v: MysteryView; spectator: boole
       )}
       {you && moved && <SearchBox v={v} />}
       {/* 범인 쪽만: 이동한 곳의 단서 하나를 숨길 수 있다 (사용자 2026-10-20 "단서 숨기기").
-          머피아면 숨기기 대신 살인도 고를 수 있다 (사용자 2026-10-20 "라운드마다 가능") */}
+          머피아(살인)는 없앴다 (사용자 2026-11-17 "범인이 유저를 죽이지는 못하게 하자") */}
       {you && (you.culprit || you.accomplice) && moved && !you.hideDecided && (
         <section className={styles.hide} aria-labelledby="mm-hide">
-          <h2 id="mm-hide" className={styles.h2}>{v.murder ? "이번 라운드 행동" : "흔적 지우기"}</h2>
+          <h2 id="mm-hide" className={styles.h2}>흔적 지우기</h2>
           <p className={ui.hint}>
-            {v.murder ? "단서 하나를 숨기거나, 살인을 시도하거나, 아무것도 하지 않을 수 있어요. 하나만 고를 수 있어요. " : ""}
             {you.hideOptions.length > 0
               ? "이곳에서 찾을 수 있는 단서예요. 하나를 숨기면 엔딩 전까지 아무도 찾지 못해요."
               : "이곳에는 숨길 단서가 없어요."}
@@ -63,18 +62,11 @@ export function Investigate({ v, spectator }: { v: MysteryView; spectator: boole
               </li>
             ))}
           </ul>
-          {v.murder && you.canKill && (
-            <div className={styles.killRow}>
-              <button type="button" className={`${ui.button} ${ui.primary}`} onClick={actions.kill}>살인 시도</button>
-              <span className={ui.hint}>이곳에 나 말고 딱 한 사람만 있으면 성공해요.</span>
-            </div>
-          )}
           <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => actions.hide(null)}>
-            {v.murder ? "아무것도 안 함" : "숨기지 않기"}
+            숨기지 않기
           </button>
         </section>
       )}
-      {you?.killing && <p className={ui.hint} role="status">이번 라운드에 살인을 시도해요. 조사가 끝나면 결과가 나와요.</p>}
     </>
   );
 }
@@ -84,7 +76,7 @@ function SearchBox({ v }: { v: MysteryView }) {
   const { actions } = useRoom();
   const you = v.you!;
   const [text, setText] = useState("");
-  const total = SEARCH_TRIES[v.difficulty];
+  const total = SEARCH_TRIES;
   const done = you.searches.filter((x) => x.round === v.round);
   const ready = v.viewerId !== null && v.ready.includes(v.viewerId);
   const submit = (e: FormEvent) => {

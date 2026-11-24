@@ -2,6 +2,15 @@ import { Info } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import styles from "./InfoTip.module.css";
 
+/** (i) 아이콘만 같은 모양으로, 누르면 창을 여는 쪽 (머더 미스터리 머리줄 규칙, 사용자 2026-10-23) */
+export function InfoButton({ label, onClick }: { label: string; onClick(): void }) {
+  return (
+    <button type="button" className={styles.iconBtn} aria-label={label} onClick={onClick}>
+      <Info size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
 /**
  * (i) 아이콘: 누르면 바로 오른쪽에 작은 안내 카드. 바깥 클릭·Esc·다시 누르면 닫힌다.
  * 대기실 "참가자 n / n" 옆 안내(v1.59·v1.60)와 같은 모양 (사용자 2026-10-23 "(i)로 하고 클릭하면 오른쪽에 내용 보이게").

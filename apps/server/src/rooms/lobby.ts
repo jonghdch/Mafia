@@ -38,9 +38,6 @@ export function initialState(name: string, visibility: Visibility, capacity: num
   st.theme = '';
   st.scenarioId = '';
   st.story = '';
-  st.match = '';
-  st.difficulty = '';
-  st.murder = false;
   setRoles(st, null);
   st.capacity = capacity;
   st.minPlayers = limits.capacityMin;

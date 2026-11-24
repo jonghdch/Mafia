@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { supportsHard, validateScenario, type Scenario } from '@mafia/engine';
+import { validateScenario, type Scenario } from '@mafia/engine';
 
 /**
  * 머더 미스터리 이야기 파일(`apps/server/scenarios/*.json`). 정답이 들어 있어 서버에만 둔다.
@@ -48,7 +48,6 @@ export function scenarioCards() {
     theme: s.theme,
     summary: s.summary,
     players: s.players,
-    hard: supportsHard(s),
     test: !!s.test,
   }));
 }

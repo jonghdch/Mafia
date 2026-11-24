@@ -1,4 +1,4 @@
-import type { MysteryView } from '@mafia/engine';
+import type { MysteryAnswer, MysteryView } from '@mafia/engine';
 
 /** 봇이 서버에 요청할 수 있는 것. 서버가 봇 자리 id 를 붙여 엔진에 넘긴다 */
 export type MysteryBotAction =
@@ -8,9 +8,9 @@ export type MysteryBotAction =
   /** 조사 행동 글. 판정은 서버가 사람과 똑같이 한다 */
   | { type: 'search'; text: string }
   | { type: 'hide'; clueId: string | null }
-  | { type: 'kill' }
   | { type: 'reveal'; clueId: string }
-  | { type: 'accuse'; targetId: string; evidence?: string; method?: string };
+  /** 첫 지목엔 범인 쪽이 아니면 답이 있어야 한다 */
+  | { type: 'accuse'; targetId: string; answer?: MysteryAnswer };
 
 /**
  * 테스트 이야기에서만 쓰는 임시 봇 (실제 이야기는 사람만, 사용자 2026-10-20).
@@ -42,6 +42,10 @@ export const SEARCH_LINES = [
   '창문 걸쇠를 살핀다',
 ];
 
+const ANSWERS: MysteryAnswer[] = [
+  { motive: '돈 문제', means: '손에 잡히는 물건', method: '몰래 다가가 해쳤다' },
+  { motive: '오래된 원한', means: '독', method: '음료에 몰래 탔다' },
+];
 const DISCUSS = ['저는 그 시간에 다른 곳에 있었어요.', '이 단서, 좀 이상하지 않아요?', '누가 서재 근처에 갔었죠?', '조금 더 들어 봐요.'];
 
 export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
@@ -49,7 +53,7 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
     decide(v) {
       const me = v.players.find((p) => p.id === v.viewerId);
       const you = v.you;
-      if (!me || !you || !me.alive) return null;
+      if (!me || !you) return null;
       const ready = v.ready.includes(me.id);
       switch (v.phase) {
         case 'reading':
@@ -64,8 +68,6 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
             const loc = pick(v.story.map.locations, rand);
             return loc ? { type: 'move', locationId: loc.id } : null;
           }
-          // 머피아면 가끔 살인을 시도한다
-          if (you.canKill && rand() < 0.4) return { type: 'kill' };
           if ((you.culprit || you.accomplice) && !you.hideDecided) {
             const clue = rand() < 0.5 ? pick(you.hideOptions, rand) : undefined;
             return { type: 'hide', clueId: clue?.id ?? null };
@@ -76,7 +78,7 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
             const text = pick(SEARCH_LINES.filter((t) => !tried.has(t)), rand);
             if (text) return { type: 'search', text };
           }
-          // 행동을 다 쓰고(숨기기·살인도 정한 뒤) 판정도 다 받았으면 [조사 마치기]. 라운드는 사람까지 모두 마쳐야 일찍 끝난다 (사용자 2026-10-23)
+          // 행동을 다 쓰고(숨기기도 정한 뒤) 판정도 다 받았으면 [조사 마치기]. 라운드는 사람까지 모두 마쳐야 일찍 끝난다 (사용자 2026-10-23)
           if (you.searching === null && !ready) return { type: 'ready' };
           return null;
         }
@@ -91,18 +93,14 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
           out.push({ type: 'ready' });
           return out;
         }
-        case 'accuse':
-        case 'revote': {
+        case 'accuse': {
           if (v.voted.includes(me.id)) return null;
-          const pool = (v.accuse.candidates ?? v.players.filter((p) => p.alive).map((p) => p.id)).filter((id) => id !== me.id);
+          const pool = v.players.map((p) => p.id).filter((id) => id !== me.id);
           const target = pick(pool, rand);
           if (!target) return null;
-          const o = v.accuse.options;
-          return {
-            type: 'accuse',
-            targetId: target,
-            ...(o ? { evidence: pick(o.evidence, rand)!, method: pick(o.method, rand)! } : {}),
-          };
+          // 임시 봇은 추리하지 않는다: 흔한 답을 적는다 (사용자 2026-11-17 지목 답)
+          const writes = !you.culprit && !you.accomplice;
+          return { type: 'accuse', targetId: target, ...(writes ? { answer: pick(ANSWERS, rand)! } : {}) };
         }
         default:
           return null;

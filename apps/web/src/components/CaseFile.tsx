@@ -1,11 +1,34 @@
 import type { MysteryView } from "@mafia/engine";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
 import { MansionMap } from "./MansionMap";
 import { RoleHelp } from "./RoleHelp";
 import ui from "./ui.module.css";
 import styles from "./CaseFile.module.css";
+
+/** 사건 파일은 페르소나 이름·사진을 입힌 보기를 받는다 (MysteryPlay withPersonaNames). 사진이 없으면 이름 첫 글자 */
+type FileView = Omit<MysteryView, "players"> & { players: (MysteryView["players"][number] & { photo?: string })[] };
+type Zoom = "map" | "badge" | null;
+
+/**
+ * 내 배역 장 오른쪽 위의 사원증 (사용자 2026-10-23 "사건 파일의 내 배역 오른쪽 위에 사원증 넣어 사원증도 클릭하면 팝업으로 확대해서 볼 수 있어. 그리고 사건 파일 아래에 쪽수 표시 없애").
+ * 있는 값만 쓴다: 이야기 제목(발급처) · 증명사진 · 이름(페르소나) · 배역. 사번·부서 같은 새 값은 만들지 않는다.
+ * 모양(목걸이 구멍, 흰 카드, 그림자, 살짝 기울임)은 사건 개요의 지도 사진과 맞춤 (Claude 판단)
+ */
+function RoleBadge({ v, large = false }: { v: FileView; large?: boolean }) {
+  const me = v.players.find((p) => p.id === v.viewerId);
+  return (
+    <div className={`${styles.badge} ${large ? styles.badgeLarge : ""}`}>
+      <span className={styles.badgeSlot} aria-hidden="true" />
+      <span className={styles.badgeIssuer}>{v.story.title}</span>
+      <Avatar photo={me?.photo || null} name={me?.name ?? ""} size={large ? 132 : 56} shape="id" />
+      <span className={styles.badgeName}>{me?.name}</span>
+      <span className={styles.badgeRole}>{me?.role.name}</span>
+    </div>
+  );
+}
 
 interface Page {
   id: string;
@@ -19,7 +42,7 @@ interface Page {
  * 사건 파일 탭을 한 장씩: 사건 개요(+ 지도) · 내 배역(+ 비밀) · 개인 목표 · 연기 도우미 · (범인 쪽) 이번 사건. 빈 장은 뺀다.
  * 내 단서는 따로 "단서" 탭 (사용자 2026-10-23 "사건 파일 옆에 단서 넣고 거기에 자신이 찾은 단서를 넣는거고")
  */
-function pagesOf(v: MysteryView, onZoom: () => void): Page[] {
+function pagesOf(v: FileView, onZoom: (z: Exclude<Zoom, null>) => void): Page[] {
   const you = v.you!;
   const me = v.players.find((p) => p.id === v.viewerId);
   const last = you.move ?? you.seen.at(-1)?.locationId ?? null;
@@ -34,7 +57,7 @@ function pagesOf(v: MysteryView, onZoom: () => void): Page[] {
               "사건 개요 아래에 지도를 두고 지도를 클릭하면 팝업으로 크게 볼 수 있어", "아무런 행동도 할 수 없는 지도일 뿐이야") */}
           {/* 출력한 사진처럼: 직각 모서리 + 흰 테두리, 조금 작게, 오른쪽으로 아주 살짝 기울임 (사용자 2026-10-23 "단면도 이미지").
               아래 안내 문구("아직 간 곳이 없어요." / "지도를 누르면 크게 보여요.")는 없앴다 (사용자 "문구 지워") */}
-          <button type="button" className={styles.map} aria-label="지도 크게 보기" onClick={onZoom}>
+          <button type="button" className={styles.map} aria-label="지도 크게 보기" onClick={() => onZoom("map")}>
             <MansionMap image={v.story.map.image} locations={v.story.map.locations} selected={last} locked display />
           </button>
         </>
@@ -46,6 +69,7 @@ function pagesOf(v: MysteryView, onZoom: () => void): Page[] {
       title: "내 배역",
       body: (
         <>
+          <div className={styles.roleTop}>
           <dl className={styles.fields}>
             <dt>배역</dt>
             <dd className={styles.roleName}>{me?.role.name}</dd>
@@ -58,6 +82,11 @@ function pagesOf(v: MysteryView, onZoom: () => void): Page[] {
               </>
             )}
           </dl>
+          {/* 사원증: 글 옆 오른쪽 위, 누르면 크게 (지도와 같은 겹친 창) */}
+          <button type="button" className={styles.badgeBtn} aria-label="사원증 크게 보기" onClick={() => onZoom("badge")}>
+            <RoleBadge v={v} />
+          </button>
+          </div>
           {you.secret && (
             <section className={styles.secret} aria-label="비밀">
               <div className={styles.secretHead}>
@@ -181,7 +210,7 @@ function cluePagesOf(v: MysteryView, onReveal: (clueId: string) => void): Page[]
   const you = v.you!;
   const placeOf = (id: string) => v.story.map.locations.find((l) => l.id === id)?.name ?? "";
   // 공개는 지금처럼 토론·지목 때만
-  const canReveal = v.phase === "discuss" || v.phase === "accuse" || v.phase === "revote";
+  const canReveal = v.phase === "discuss" || v.phase === "accuse";
   const pages: Page[] = [];
   if (you.clues.length === 0) {
     pages.push({
@@ -236,15 +265,15 @@ const TABS: { id: Tab; label: string }[] = [
  * (사용자 2026-10-23 "사건 파일 옆에 단서 넣고", "종이 넘김 버튼은 밖에 왼쪽 오른쪽 있게 해").
  * 사건 개요 장의 지도를 누르면 지도만 크게 띄운다. 그 창 밖을 누르면 확대만 닫히고, 한 번 더 누르면 사건 파일이 닫힌다.
  */
-export function CaseFile({ v, open, onClose, onReveal }: { v: MysteryView; open: boolean; onClose: () => void; onReveal: (clueId: string) => void }) {
+export function CaseFile({ v, open, onClose, onReveal }: { v: FileView; open: boolean; onClose: () => void; onReveal: (clueId: string) => void }) {
   const [tab, setTab] = useState<Tab>("file");
   const [at, setAt] = useState<Record<Tab, number>>({ file: 0, clues: 0, log: 0 });
   const [dir, setDir] = useState(0);
-  const [zoom, setZoom] = useState(false);
+  const [zoom, setZoom] = useState<Zoom>(null);
   const prevRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ file: null, clues: null, log: null });
-  const pages = !v.you ? [] : tab === "file" ? pagesOf(v, () => setZoom(true)) : tab === "clues" ? cluePagesOf(v, onReveal) : logPagesOf(v);
+  const pages = !v.you ? [] : tab === "file" ? pagesOf(v, setZoom) : tab === "clues" ? cluePagesOf(v, onReveal) : logPagesOf(v);
   const count = pages.length;
   const i = Math.min(at[tab], Math.max(count - 1, 0));
   const flip = (d: -1 | 1) => {
@@ -344,12 +373,8 @@ export function CaseFile({ v, open, onClose, onReveal }: { v: MysteryView; open:
               {page.body}
             </article>
           </div>
-          {/* 아래 [닫기]는 없앴다 (사용자 2026-10-23 "사건 파일 밑에 닫기 버튼 없애"). 바깥 누르기·Esc 로 닫힌다 */}
-          <div className={styles.nav}>
-            <span className={styles.pageNo} aria-live="polite">
-              {i + 1} / {count}
-            </span>
-          </div>
+          {/* 아래 [닫기]는 없앴다 (사용자 2026-10-23 "사건 파일 밑에 닫기 버튼 없애"). 바깥 누르기·Esc 로 닫힌다.
+              쪽수 "n / 전체"도 없앴다 (사용자 2026-10-23 "사건 파일 아래에 쪽수 표시 없애"). 넘기기 ‹ ›·탭은 그대로 */}
         </div>
         <button
           ref={nextRef}
@@ -364,10 +389,21 @@ export function CaseFile({ v, open, onClose, onReveal }: { v: MysteryView; open:
         </button>
       </div>
       {/* 크게 본 지도도 보기만. 바깥·Esc 는 이 창만 닫는다 (Dialog: 바깥 누르기는 자기 바탕일 때만, Esc 는 전파를 막는다) */}
-      <Dialog dismissible wide open={zoom} onClose={() => setZoom(false)} title="지도">
+      <Dialog dismissible wide open={zoom === "map"} onClose={() => setZoom(null)} title="지도">
         <MansionMap image={v.story.map.image} locations={v.story.map.locations} selected={last} locked display />
         <div className={styles.zoomClose}>
-          <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => setZoom(false)}>
+          <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => setZoom(null)}>
+            닫기
+          </button>
+        </div>
+      </Dialog>
+      {/* 크게 본 사원증: 지도와 같은 겹친 창 */}
+      <Dialog dismissible open={zoom === "badge"} onClose={() => setZoom(null)} title="사원증">
+        <div className={styles.badgeZoom}>
+          <RoleBadge v={v} large />
+        </div>
+        <div className={styles.zoomClose}>
+          <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => setZoom(null)}>
             닫기
           </button>
         </div>

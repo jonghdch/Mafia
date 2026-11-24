@@ -45,11 +45,6 @@ export interface ScenarioRole {
   ask?: string[];
 }
 
-export interface Choice {
-  answer: string;
-  options: string[];
-}
-
 /** 범인 후보 한 명이 범인일 때의 사건 */
 export interface CulpritCase {
   roleId: string;
@@ -64,8 +59,6 @@ export interface CulpritCase {
   ending: string;
   /** 연기 도우미(범인 쪽만): 의심받을 때 둘러댈 말 */
   cover?: string[];
-  /** 어려움 난이도: 범인 지목 뒤 맞혀야 하는 결정적 증거·수법. 없으면 이 사건은 어려움 불가 */
-  hard?: { evidence: Choice; method: Choice };
 }
 
 export interface Clue {
@@ -156,11 +149,6 @@ export function validateScenario(s: Scenario): string[] {
     if (!c.weapon?.trim()) errs.push(`culprits.${c.roleId}.weapon: 비어 있어요`);
     const n = cluesFor(s, c.roleId).filter((cl) => cl.pointsTo === c.roleId).length;
     if (n < MIN_CULPRIT_CLUES) errs.push(`culprits.${c.roleId}: 범인을 가리키는 단서가 ${MIN_CULPRIT_CLUES}개 이상 필요해요 (지금 ${n}개)`);
-    if (c.hard) {
-      for (const k of ['evidence', 'method'] as const) {
-        if (!c.hard[k].options.includes(c.hard[k].answer)) errs.push(`culprits.${c.roleId}.hard.${k}: 정답이 보기에 없어요`);
-      }
-    }
   }
 
   for (const cl of s.clues) {

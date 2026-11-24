@@ -6,27 +6,47 @@
 .loading {
   padding: var(--space-6);
 }
+/* 머리줄: 세 칸 격자라 남은 시간이 양쪽 폭과 상관없이 정가운데 (사용자 2026-10-23 "타이머는 헤더의 한 가운데에") */
 .header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "left timer right";
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
 }
+/* 제목 + 바로 오른쪽 (i) 규칙 (+ 관전 중) */
+.headLeft {
+  grid-area: left;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
 .title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 17px;
   font-weight: 650;
 }
 .tag {
+  flex: none;
+  margin-left: var(--space-2);
   font-size: var(--text-small);
   color: var(--color-text-muted);
+  white-space: nowrap;
 }
 .timer {
+  grid-area: timer;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
 .headRight {
-  margin-left: auto;
+  grid-area: right;
+  justify-self: end;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -34,16 +54,23 @@
   gap: var(--space-2);
 }
 /* 좁은 화면: 버튼 줄을 제목 아래 한 줄로 내려 제목이 세 줄로 접히지 않게 (Claude 판단, 사건 파일 버튼 추가 때) */
+/* 좁은 화면: 제목 + (i) 가 한 줄을 다 쓰고, 아래 줄 가운데 남은 시간 · 오른쪽 버튼 (Claude 판단: 제목이 너무 짧게 잘리지 않게) */
 @media (max-width: 639px) {
   .header {
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
+    grid-template-areas:
+      "left left left"
+      ". timer right";
+    gap: var(--space-2) var(--space-3);
   }
   .headRight {
-    margin-left: 0;
-    width: 100%;
-    justify-content: flex-start;
     gap: var(--space-1);
+  }
+  /* 관전자는 버튼이 셋([사건 개요][지도][관전 나가기])이라 오른쪽 칸에 안 들어가 셋째 줄로 (Claude 판단) */
+  .headerMany {
+    grid-template-areas:
+      "left left left"
+      ". timer ."
+      "right right right";
   }
 }
 /* 사건 파일 버튼: 서류철 아이콘 + 짧은 이름 (사용자 2026-10-23 "작은 버튼") */
@@ -372,7 +399,7 @@
 }
 .answers {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-3);
 }
 @media (max-width: 479px) {
@@ -518,24 +545,6 @@
   }
 }
 
-/* 머피아: 쓰러진 사람 칩 (사용자 2026-10-20) */
-.player[data-dead] {
-  opacity: 0.5;
-}
-.deadTag {
-  font-size: var(--text-micro);
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-input);
-  padding: 0 var(--space-1);
-}
-.killRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
 /* 조사 마치기 줄: 오른쪽 끝 (사용자 2026-10-23) */
 .finishRow {
   display: flex;
@@ -543,4 +552,23 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+/* 엔딩: 진상 아래 내 지목 답 (v2.74) */
+.myAnswer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+.mark {
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.mark[data-right] {
+  color: var(--color-success);
 }

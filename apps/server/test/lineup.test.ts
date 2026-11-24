@@ -80,7 +80,7 @@ describe('lineup: murder mystery', () => {
   function make(over: Partial<typeof defaults> = {}) {
     const progress: Progress[] = [];
     const s = new MysterySession(
-      { scenario, players, seed: 7, match: 'team', difficulty: 'normal' },
+      { scenario, players, seed: 7 },
       { publish: () => {}, progress: (p) => progress.push(p), notify: () => {} },
       { ...defaults, lineupMs: LINEUP, secondMs: 60_000, ...over },
       new Map(),

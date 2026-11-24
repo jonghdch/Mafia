@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CaseFile } from "../components/CaseFile";
 import { Dialog } from "../components/Dialog";
 import { ErrorLine } from "../components/ErrorLine";
+import { InfoButton } from "../components/InfoTip";
 import { LeaveButton } from "../components/LeaveButton";
 import { Lineup } from "../components/Lineup";
 import { MansionMap } from "../components/MansionMap";
@@ -33,7 +34,6 @@ export function phaseTitle(phase: MysteryPhase, round: number): string {
     case "investigate": return `${round}라운드 조사`;
     case "discuss": return `${round}라운드 토론`;
     case "accuse": return "범인 지목";
-    case "revote": return "재투표";
     case "ended": return "엔딩";
   }
 }
@@ -61,11 +61,16 @@ export function MysteryPlay() {
   if (v.phase === "reading") return <MysteryRole v={v} spectator={spectator} />;
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.title} aria-live="polite">
-          {v.story.title} · {phaseTitle(v.phase, v.round)}
-        </h1>
-        {spectator && <span className={styles.tag}>관전 중</span>}
+      <header className={`${styles.header} ${!v.you ? styles.headerMany : ""}`}>
+        {/* 머리줄 = 왼쪽 제목 + (i) 규칙 · 한가운데 남은 시간 · 오른쪽 [나가기] (사용자 2026-10-23 "헤더의 규칙을 (i)로 바꾸고 저택 살인사건 · 3라운드 토론 바로 오른쪽에 둬. 타이머는 헤더의 한 가운데에 둬야함").
+            세 칸 격자(1fr auto 1fr)라 양쪽 폭과 상관없이 시간이 정가운데. 제목이 길면 말줄임 */}
+        <div className={styles.headLeft}>
+          <h1 className={styles.title} aria-live="polite">
+            {v.story.title} · {phaseTitle(v.phase, v.round)}
+          </h1>
+          <InfoButton label="규칙 보기" onClick={() => setSheet("rules")} />
+          {spectator && <span className={styles.tag}>관전 중</span>}
+        </div>
         <span className={styles.timer} aria-label="남은 시간">
           {remaining === null || v.phase === "ended" ? "" : formatTime(remaining)}
         </span>
@@ -77,7 +82,6 @@ export function MysteryPlay() {
               <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => setSheet("map")}>지도</button>
             </>
           )}
-          <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => setSheet("rules")}>규칙</button>
           {spectator || v.phase === "ended" ? <SpectatorLeave /> : <LeaveButton />}
         </div>
       </header>
@@ -124,7 +128,8 @@ export function MysteryPlay() {
         <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
       <FoundClues v={v} />
-      <PlayerCardDialog target={cardOf} roomCode={state.code ?? undefined} onClose={() => setCardOf(null)} />
+      {/* 머더 미스터리는 페르소나를 고르지 않으므로 roomCode 를 넘기지 않는다: 내 카드는 늘 프로필 카드 (사용자 2026-11-17) */}
+      <PlayerCardDialog target={cardOf} onClose={() => setCardOf(null)} />
       {/* 오른쪽 칸(내 단서·공개된 단서)은 사건 파일·머리줄 창으로 옮겨 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
       <div className={`${styles.body} ${inRoom(v) ? styles.bodyWide : ""}`}>
         <main className={styles.main}>

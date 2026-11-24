@@ -1,22 +1,34 @@
-import type { MysteryView } from "@mafia/engine";
+import { ANSWER_TEXT_MAX, type MysteryAnswer, type MysteryView } from "@mafia/engine";
 import { useState, type FormEvent } from "react";
 import ui from "../../components/ui.module.css";
 import { useRoom } from "../../lib/RoomContext";
 import styles from "../MysteryPlay.module.css";
 import { nameOf } from "./mysteryHelpers";
 
+/** 지목 답 칸 (사용자 2026-11-17 "범인 지목에서 동기, 수단, 수법에 대해 적어서 맞추도록"). 문구는 Claude 판단 */
+const FIELDS: { key: keyof MysteryAnswer; label: string; placeholder: string }[] = [
+  { key: "motive", label: "동기", placeholder: "왜 그랬을까요?" },
+  { key: "means", label: "수단", placeholder: "무엇으로?" },
+  { key: "method", label: "수법", placeholder: "어떻게?" },
+];
+const EMPTY: MysteryAnswer = { motive: "", means: "", method: "" };
+
 export function Accuse({ v }: { v: MysteryView }) {
   const { actions } = useRoom();
   const key = `${v.phase}|${v.round}`;
-  const [pick, setPick] = useState<{ key: string; target: string; evidence: string; method: string }>({ key, target: "", evidence: "", method: "" });
-  const cur = pick.key === key ? pick : { key, target: "", evidence: "", method: "" };
-  const pool = (v.accuse.candidates ?? v.players.filter((p) => p.alive).map((p) => p.id)).filter((id) => id !== v.viewerId);
-  const opts = v.accuse.options;
-  const ready = !!cur.target && (!opts || (!!cur.evidence && !!cur.method));
+  // 이미 낸 답이 있으면 채워 두고 고쳐 낼 수 있다
+  const fresh = () => ({ key, target: v.you?.vote?.targetId ?? "", answer: v.you?.answer ? { motive: v.you.answer.motive, means: v.you.answer.means, method: v.you.answer.method } : EMPTY });
+  const [pick, setPick] = useState(fresh);
+  const cur = pick.key === key ? pick : fresh();
+  const pool = v.players.map((p) => p.id).filter((id) => id !== v.viewerId);
+  // 범인 쪽은 답을 적지 않는다
+  const writes = !!v.you && !v.you.culprit && !v.you.accomplice;
+  const filled = FIELDS.every((f) => cur.answer[f.key].trim().length > 0);
+  const ready = !!cur.target && (!writes || filled);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
-    actions.accuse(cur.target, opts ? { evidence: cur.evidence, method: cur.method } : undefined);
+    actions.accuse(cur.target, writes ? cur.answer : undefined);
   };
   const mine = v.you?.vote;
   return (
@@ -24,7 +36,7 @@ export function Accuse({ v }: { v: MysteryView }) {
       <fieldset className={styles.fieldset}>
         <legend className={styles.h2}>범인 지목</legend>
         <p className={ui.hint}>
-          {v.phase === "revote" ? "표가 같아 동률인 사람끼리 한 번 더 지목해요." : v.match === "team" ? "가장 많이 지목된 사람이 범인으로 지목돼요." : "각자 범인을 적어 내요. 맞힌 사람만 이겨요."}
+          각자 범인을 적어 내요. 맞힌 사람만 이겨요.
         </p>
         <div className={styles.suspects}>
           {pool.map((id) => {
@@ -38,23 +50,26 @@ export function Accuse({ v }: { v: MysteryView }) {
           })}
         </div>
       </fieldset>
-      {opts && (
-        <div className={styles.answers}>
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor="mm-evidence">결정적 증거</label>
-            <select id="mm-evidence" className={ui.input} value={cur.evidence} onChange={(e) => setPick({ ...cur, evidence: e.target.value })}>
-              <option value="">고르세요</option>
-              {opts.evidence.map((o) => <option key={o} value={o}>{o}</option>)}
-            </select>
+      {writes && (
+        <fieldset className={styles.fieldset}>
+          <legend className={styles.h2}>어떻게 된 일일까요</legend>
+          <p className={ui.hint}>범인의 동기·수단·수법을 적어요. 엔딩에서 진상과 맞춰 보고, 맞힌 만큼 점수를 더 받아요.</p>
+          <div className={styles.answers}>
+            {FIELDS.map((f) => (
+              <div key={f.key} className={ui.field}>
+                <label className={ui.label} htmlFor={`mm-${f.key}`}>{f.label}</label>
+                <input
+                  id={`mm-${f.key}`}
+                  className={ui.input}
+                  value={cur.answer[f.key]}
+                  maxLength={ANSWER_TEXT_MAX}
+                  placeholder={f.placeholder}
+                  onChange={(e) => setPick({ ...cur, answer: { ...cur.answer, [f.key]: e.target.value } })}
+                />
+              </div>
+            ))}
           </div>
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor="mm-method">수법</label>
-            <select id="mm-method" className={ui.input} value={cur.method} onChange={(e) => setPick({ ...cur, method: e.target.value })}>
-              <option value="">고르세요</option>
-              {opts.method.map((o) => <option key={o} value={o}>{o}</option>)}
-            </select>
-          </div>
-        </div>
+        </fieldset>
       )}
       <div className={styles.readyRow}>
         {mine && <span className={ui.hint}>{nameOf(v, mine.targetId)} 님을 지목했어요. 다른 사람을 기다리는 중이에요.</span>}

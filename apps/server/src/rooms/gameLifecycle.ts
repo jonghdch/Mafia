@@ -3,6 +3,7 @@ import { ConfigError, type GameConfig, type GameMode, type Scenario } from '@maf
 import { createMysteryBot, type MysteryBot } from '../ai/mysteryBot.js';
 import { createLlmBot, STYLES, TEMPERAMENTS } from '../ai/llmBot.js';
 import { LlmError, openAiFromEnv, withBudget } from '../ai/openai.js';
+import { createAnswerJudge } from '../ai/answerJudge.js';
 import { createSearchJudge } from '../ai/searchJudge.js';
 import { createStubBot, type Bot } from '../ai/stubBot.js';
 import { limits, timers } from '../config.js';
@@ -72,14 +73,12 @@ export function createMysterySession(st: MafiaState, scenario: Scenario, hooks: 
         scenario,
         players: st.seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI })),
         seed: randomInt(0, 2 ** 32),
-        match: st.match === 'solo' ? 'solo' : 'team',
-        difficulty: st.difficulty === 'hard' ? 'hard' : 'normal',
-        murder: st.murder,
       },
       { ...hooks, progress: (p) => applyProgress(st, p) },
       timers,
       bots,
       searchJudge(),
+      answerJudge(),
     );
     return { ok: true, session };
   } catch {
@@ -111,6 +110,22 @@ function searchJudge() {
     } catch (e) {
       // 행동 글·키는 남기지 않는다
       if (warned++ < 5) console.warn(`search judge: ${e instanceof LlmError ? e.code : 'error'} ${(e as Error).message}`);
+      throw e;
+    }
+  };
+}
+
+/** 머더 미스터리 지목 답 채점. OpenAI 키가 있으면 AI(판마다 호출 상한), 없으면 정답 낱말 비교. 실패하면 세션이 낱말 비교로 대신한다 */
+function answerJudge() {
+  const client = openAiFromEnv();
+  let warned = 0;
+  const judge = createAnswerJudge(client ? withBudget(client, limits.aiCallsPerGame) : null);
+  return async (input: Parameters<typeof judge>[0]) => {
+    try {
+      return await judge(input);
+    } catch (e) {
+      // 답 글·키는 남기지 않는다
+      if (warned++ < 5) console.warn(`answer judge: ${e instanceof LlmError ? e.code : 'error'} ${(e as Error).message}`);
       throw e;
     }
   };

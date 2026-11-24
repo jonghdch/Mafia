@@ -1,8 +1,7 @@
 import { setupMystery } from './scenario.js';
 import { afterInvestigateStep, investigate, resolveInvestigation } from './investigation.js';
-import { alive, enter, fail, introLines, ok, supportsHard } from './rules.js';
+import { enter, fail, introLines, ok } from './rules.js';
 import {
-  MURDER_MIN_PLAYERS,
   OPENING_LINES,
   type MysteryAction,
   type MysteryActionResult,
@@ -10,7 +9,7 @@ import {
   type MysteryMessage,
   type MysteryState,
 } from './types.js';
-import { accuse, resolveAccusation } from './voting.js';
+import { accuse, grade, resolveAccusation } from './voting.js';
 
 /**
  * 머더 미스터리 한 판의 진행. 순수 함수만 — 시간·봇은 서버가 맡는다.
@@ -22,7 +21,6 @@ import { accuse, resolveAccusation } from './voting.js';
 
 // 공개 API (packages/engine/src/index.ts 가 이 파일을 통째로 내보낸다)
 export * from './types.js';
-export { supportsHard, hardOptions } from './rules.js';
 export { searchCandidates } from './investigation.js';
 export { MYSTERY_POINTS, MYSTERY_EXP_BY_RANK, MYSTERY_EXP_REST } from './scoring.js';
 export { getMysteryView } from './view.js';
@@ -31,25 +29,18 @@ const MAX_TEXT = 500;
 
 export function createMystery(config: MysteryConfig): MysteryState {
   const { scenario, players } = config;
-  if (config.difficulty === 'hard' && !supportsHard(scenario)) throw new Error('hard: every case needs evidence·method choices');
   const ids = players.map((p) => p.id);
   if (new Set(ids).size !== ids.length) throw new Error('duplicate player id');
-  if (config.murder && ids.length < MURDER_MIN_PLAYERS) throw new Error(`murder: at least ${MURDER_MIN_PLAYERS} players`);
   const setup = setupMystery(scenario, ids, config.seed); // 인원·형식이 안 맞으면 여기서 던진다
   return {
     scenario,
-    match: config.match,
-    difficulty: config.difficulty,
-    murder: !!config.murder,
     setup,
     phase: 'reading',
     round: 0,
-    players: players.map((p) => ({ id: p.id, name: p.name, isAI: p.isAI, roleId: setup.assignment[p.id]!, alive: true })),
+    players: players.map((p) => ({ id: p.id, name: p.name, isAI: p.isAI, roleId: setup.assignment[p.id]! })),
     ready: [],
     moves: {},
     hideDecided: [],
-    killers: [],
-    deaths: [],
     visits: [],
     hidden: {},
     holders: {},
@@ -57,10 +48,10 @@ export function createMystery(config: MysteryConfig): MysteryState {
     searches: [],
     pending: {},
     revealed: [],
-    alerts: [],
     messages: [],
     votes: {},
-    candidates: null,
+    answers: {},
+    marks: null,
     result: null,
   };
 }
@@ -75,25 +66,22 @@ function timeout(s: MysteryState): MysteryState {
     case 'opening': return enter(s, 'investigate');
     case 'investigate': return resolveInvestigation(s);
     case 'discuss': return afterDiscuss(s);
-    case 'accuse':
-    case 'revote': return resolveAccusation(s);
+    case 'accuse': return resolveAccusation(s);
     case 'ended': return s;
   }
 }
 
 /** 모두 준비하면 다음으로 (대본·오프닝·토론) */
 function afterReady(s: MysteryState): MysteryState {
-  // 죽은 사람은 기다리지 않는다
-  if (!alive(s).every((p) => s.ready.includes(p.id))) return s;
+  if (!s.players.every((p) => s.ready.includes(p.id))) return s;
   return timeout(s);
 }
 
 export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionResult {
   if (a.type === 'timeout') return s.phase === 'ended' ? fail('wrong_phase') : ok(timeout(s));
+  if (a.type === 'grade') return grade(s, a.marks);
   const me = s.players.find((p) => p.id === a.playerId);
   if (!me) return fail('unknown_player');
-  // 죽은 사람은 이동·대화·지목·공개를 못 한다 (준비는 눌러도 된다)
-  if (!me.alive && a.type !== 'ready' && a.type !== 'unready') return fail('dead_actor');
 
   switch (a.type) {
     case 'ready':
@@ -111,7 +99,7 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
       return ok(afterReady({ ...s, ready }));
     }
     case 'speak': {
-      if (s.phase !== 'opening' && s.phase !== 'investigate' && s.phase !== 'discuss' && s.phase !== 'accuse' && s.phase !== 'revote') {
+      if (s.phase !== 'opening' && s.phase !== 'investigate' && s.phase !== 'discuss' && s.phase !== 'accuse') {
         return fail('wrong_phase');
       }
       const text = typeof a.text === 'string' ? a.text.trim() : '';
@@ -122,17 +110,16 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
       if (s.phase === 'investigate' && !place) return fail('not_moved');
       const line: MysteryMessage = { round: s.round, playerId: me.id, text, ...(place ? { locationId: place } : {}) };
       const next = { ...s, messages: [...s.messages, line] };
-      if (s.phase === 'opening' && alive(next).every((p) => introLines(next, p.id) >= OPENING_LINES)) return ok(timeout(next));
+      if (s.phase === 'opening' && next.players.every((p) => introLines(next, p.id) >= OPENING_LINES)) return ok(timeout(next));
       return ok(next);
     }
     case 'move':
     case 'search':
     case 'searchResult':
     case 'hide':
-    case 'kill':
       return investigate(s, me, a);
     case 'reveal': {
-      if (s.phase !== 'discuss' && s.phase !== 'accuse' && s.phase !== 'revote') return fail('wrong_phase');
+      if (s.phase !== 'discuss' && s.phase !== 'accuse') return fail('wrong_phase');
       if (!s.holders[a.clueId]?.includes(me.id)) return fail('invalid_target');
       if (s.revealed.some((r) => r.clueId === a.clueId)) return ok(s);
       return ok({ ...s, revealed: [...s.revealed, { clueId: a.clueId, by: me.id }] });

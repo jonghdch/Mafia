@@ -46,18 +46,14 @@ export function spectatorsFull(r: { spectators?: number; spectatorMax?: number }
   return (r.spectators ?? 0) >= (r.spectatorMax ?? SPECTATOR_MAX_FALLBACK);
 }
 
-/** 머더 미스터리 방 (사용자 2026-10-20: 방장이 대결 방식·난이도를 고른다) */
+/** 머더 미스터리 방 */
 export interface MysterySettings {
   kind: "mystery";
   name: string;
   visibility: Visibility;
   password?: string;
   scenarioId: string;
-  match: "team" | "solo";
-  difficulty: "normal" | "hard";
   capacity: number;
-  /** 머피아: 범인 쪽이 단서 숨기기 대신 살인을 고를 수 있다. 켜면 6명부터 */
-  murder: boolean;
 }
 
 export interface RoomSettings {

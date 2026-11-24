@@ -11,8 +11,6 @@ export interface ScenarioCard {
   /** 카드에 보이는 한두 줄 소개 */
   summary: string;
   players: { min: number; max: number };
-  /** 어려움(결정적 증거·수법까지 맞히기)을 고를 수 있나 — 작가가 증거·수법 보기를 썼을 때만 */
-  hard: boolean;
   /** 카드 그림. 없으면 기본 바탕 */
   image?: string;
   /** 혼자 돌려 보는 테스트 이야기 (AI 자리 허용) */

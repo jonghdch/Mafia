@@ -88,7 +88,7 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   busy: "앞선 행동을 살펴보는 중이에요.",
   search_failed: "조사가 잘 되지 않았어요. 다시 해 보세요. 행동 횟수는 그대로예요.",
   already_decided: "이번 라운드에는 이미 정했어요.",
-  invalid_answer: "결정적 증거와 수법을 골라 주세요.",
+  invalid_answer: "동기·수단·수법을 모두 적어 주세요.",
 };
 export function gameErrorText(code: string): string {
   return GAME_ERROR_TEXT[code] ?? "처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";

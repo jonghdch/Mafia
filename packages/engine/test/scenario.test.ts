@@ -79,12 +79,6 @@ describe('validateScenario', () => {
     expect(errs).toContain('players.max: 배역 5개보다 많아요');
   });
 
-  it('hard mode answers must be among the options', () => {
-    const s = clone();
-    s.culprits[0]!.hard!.method.answer = '독살';
-    expect(validateScenario(s)).toContain('culprits.gardener.hard.method: 정답이 보기에 없어요');
-  });
-
   it('a goal must point to an existing clue', () => {
     const s = clone();
     s.roles[2]!.goals![0]!.clueId = 'nope';
