@@ -115,7 +115,7 @@ describe('voice signaling relay', () => {
     expect(signals(all[1]!)).toEqual([]);
   });
 
-  it('reading: everyone hears everyone; signals are relayed with the sender id', async () => {
+  it('after start (배역 고르기·대본 읽기): everyone hears everyone; signals are relayed with the sender id', async () => {
     const { host, all } = await makeFull(4, { talkMode: 'voice' });
     host.send('start');
     await waitFor(() => all.every((c) => peers(c)?.length === 3), 5000, 'peers');

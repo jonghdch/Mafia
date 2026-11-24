@@ -44,8 +44,9 @@ export function voicePeers(st: MafiaState, session: MysterySession | undefined, 
   if (st.talkMode !== 'voice' || !session) return [];
   const me = st.seats.find((s) => s.id === seatId);
   if (!me || me.isAI || !me.connected) return [];
-  const s = session.snapshot;
-  const investigating = s.phase === 'investigate' && !session.inLineup;
+  // 배역 고르기 중에는 엔진 상태가 아직 없다 → 모두에게 들린다
+  const s = session.inCasting ? null : session.snapshot;
+  const investigating = !!s && s.phase === 'investigate' && !session.inLineup;
   const place = investigating ? s.moves[seatId] : undefined;
   if (investigating && !place) return [];
   return st.seats
