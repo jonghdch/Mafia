@@ -104,6 +104,11 @@ export class MysterySession {
     return !this.casting && this.state.phase === 'ended';
   }
 
+  /** 끝났고 지목 답 채점까지 마쳤나. 그 전에 세션을 버리면 점수·EXP 가 사라진다 */
+  get graded(): boolean {
+    return this.ended && this.state.result?.graded === true;
+  }
+
   /** 참가자 소개 단계인가 (대본 읽기와 오프닝 사이) */
   get inLineup(): boolean {
     return this.lineup !== null;

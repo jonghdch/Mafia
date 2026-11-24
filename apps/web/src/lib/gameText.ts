@@ -71,6 +71,7 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   not_enough_players: "인원이 모자라 시작할 수 없어요.",
   invalid_config: "게임을 시작하지 못했어요. 설정을 확인해 주세요.",
   game_not_ended: "게임이 아직 끝나지 않았어요.",
+  grading: "답을 채점하고 있어요. 끝나면 대기실로 돌아갈 수 있어요.",
   not_in_game: "지금은 게임 중이 아니에요.",
   invalid_payload: "요청이 올바르지 않아요.",
   wrong_phase: "지금은 할 수 없는 행동이에요.",
