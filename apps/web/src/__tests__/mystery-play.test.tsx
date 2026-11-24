@@ -483,7 +483,7 @@ describe("MM_PLAY_01 investigate: place chat (사용자 2026-10-23)", () => {
 });
 
 describe("MM_PLAY_01 discuss", () => {
-  it("my clues can be revealed; revealed clues and chat are shown; chat sends speak", async () => {
+  it("chat is shown and sends speak; [조사하기] marks ready", async () => {
     const { room, user } = await open(
       mview(
         {
@@ -495,13 +495,6 @@ describe("MM_PLAY_01 discuss", () => {
         { clues: [{ id: "will", text: "고친 유언장", round: 1, locationId: "study", revealed: false }], seen: [{ round: 1, locationId: "study", with: ["ai1"] }] },
       ),
     );
-    // 내 단서·공개는 사건 파일에서, 공개된 단서는 머리줄 창에서 (사용자 2026-10-23) — 자세한 건 아래 case file 테스트
-    await user.click(screen.getByRole("button", { name: /^공개된 단서/ }));
-    const pub = screen.getByRole("dialog", { name: "공개된 단서" });
-    expect(within(pub).getByText("흙 발자국")).toBeInTheDocument();
-    expect(within(pub).getByText(/안개/)).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "공개된 단서" })).toBeNull());
     expect(screen.getByText("저는 정원에 있었어요.")).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "메시지" }), "저는 서재에 갔어요{Enter}");
     expect(room.sentOf("speak")[0]!.payload).toEqual({ text: "저는 서재에 갔어요" });
@@ -730,18 +723,16 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
     expect(document.querySelector("aside")).toBeNull();
   });
 
-  it("[공개된 단서] [사건 파일] sit at the right end of the players row, not in the header", async () => {
-    await open(mview({ phase: "discuss", round: 1 }));
+  it("[사건 파일] sits at the right end of the players row; [공개된 단서] is gone (사용자 2026-11-24)", async () => {
+    await open(mview({ phase: "discuss", round: 1, revealed: [{ id: "mud", text: "흙 발자국", by: "ai1" }] }));
     const caseBtn = screen.getByRole("button", { name: "사건 파일" });
-    const revBtn = screen.getByRole("button", { name: /^공개된 단서/ });
     expect(caseBtn.closest("header")).toBeNull();
-    expect(revBtn.closest("header")).toBeNull();
+    expect(screen.queryByRole("button", { name: /공개된 단서/ })).toBeNull();
     const row = screen.getByRole("list", { name: "참가자" }).parentElement!;
     expect(row).toHaveClass("playersRow");
     const actions = row.lastElementChild as HTMLElement;
     expect(actions).toHaveClass("rowActions");
-    expect(Array.from(actions.children)).toEqual([revBtn, caseBtn]);
-    expect(within(screen.getByRole("list", { name: "참가자" })).queryByRole("button", { name: "사건 파일" })).toBeNull();
+    expect(Array.from(actions.children)).toEqual([caseBtn]);
   });
 
   it("사건 파일 tab: 사건 개요(+ map) → 내 배역(+ 비밀) → 개인 목표 → 연기 도우미; side arrows and arrow keys; no [닫기], outside click closes", async () => {
@@ -932,17 +923,13 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "사건 파일" })).toBeNull());
   });
 
-  it("revealing from the case file shows up in 공개된 단서", async () => {
+  it("revealing from the case file stamps the clue", async () => {
     const { room, user } = await open(mview({ phase: "discuss", round: 1 }, twoClues));
     const { dlg, page } = await openFile(user);
     await user.click(tab(dlg, /단서/));
     await user.click(within(page()).getByRole("button", { name: "고친 유언장 공개" }));
     act(() => room.emit("mview", mview({ phase: "discuss", round: 1, revealed: [{ id: "will", text: "고친 유언장", by: "h1" }] }, { ...twoClues, clues: [{ ...twoClues.clues[0]!, revealed: true }, twoClues.clues[1]!] })));
     expect(page()).toHaveTextContent("공개됨");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "사건 파일" })).toBeNull());
-    await user.click(screen.getByRole("button", { name: /^공개된 단서/ }));
-    expect(screen.getByRole("dialog", { name: "공개된 단서" })).toHaveTextContent("고친 유언장");
   });
 
   it("empty pages are skipped", async () => {
@@ -978,36 +965,6 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
   });
 });
 
-describe("MM_PLAY_01 공개된 단서 (사용자 2026-10-23)", () => {
-  const revealed = [{ id: "mud", text: "흙 발자국", by: "ai1" }];
-  it("opens a dialog listing revealed clues and who revealed them, with a count", async () => {
-    const { user } = await open(mview({ phase: "discuss", round: 1, revealed }));
-    const btn = screen.getByRole("button", { name: /^공개된 단서/ });
-    expect(btn).toHaveTextContent("1");
-    await user.click(btn);
-    const dlg = screen.getByRole("dialog", { name: "공개된 단서" });
-    expect(dlg).toHaveTextContent("흙 발자국");
-    expect(dlg).toHaveTextContent("안개 공개");
-    await user.click(within(dlg).getByRole("button", { name: "닫기" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "공개된 단서" })).toBeNull());
-  });
-
-  it("nothing revealed yet says so", async () => {
-    const { user } = await open(mview({ phase: "discuss", round: 1 }));
-    await user.click(screen.getByRole("button", { name: /^공개된 단서/ }));
-    expect(screen.getByRole("dialog", { name: "공개된 단서" })).toHaveTextContent("아직 공개된 단서가 없어요.");
-  });
-
-  it("spectators see only [공개된 단서] in the players row (no case file)", async () => {
-    const { user } = await open(mview({ viewerId: null, you: null, phase: "discuss", round: 1, revealed }), { spectator: true });
-    expect(screen.queryByRole("button", { name: "사건 파일" })).toBeNull();
-    const btn = screen.getByRole("button", { name: /^공개된 단서/ });
-    expect(btn.closest(".playersRow")).not.toBeNull();
-    await user.click(btn);
-    expect(screen.getByRole("dialog", { name: "공개된 단서" })).toHaveTextContent("흙 발자국");
-  });
-});
-
 describe("MM_PLAY_01 spectator", () => {
   it("shows public info only: no role panel, no chat box", async () => {
     await open(mview({ viewerId: null, you: null, phase: "discuss", round: 1 }), { spectator: true });
@@ -1015,6 +972,8 @@ describe("MM_PLAY_01 spectator", () => {
     expect(screen.queryByRole("region", { name: "내 단서" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "메시지" })).toBeNull();
     expect(screen.getByText("관전 중")).toBeInTheDocument();
+    // [공개된 단서]도 없다 (사용자 2026-11-24)
+    expect(screen.queryByRole("button", { name: /공개된 단서/ })).toBeNull();
   });
 });
 

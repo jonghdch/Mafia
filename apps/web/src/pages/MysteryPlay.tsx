@@ -1,5 +1,5 @@
 import type { MysteryPhase } from "@mafia/engine";
-import { FileSearch, FolderOpen } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CaseFile } from "../components/CaseFile";
 import { Dialog } from "../components/Dialog";
@@ -22,10 +22,9 @@ import { Ending } from "./mystery/Ending";
 import { FoundClues } from "./mystery/FoundClues";
 import { inRoom, lastPlace, withPersonaNames } from "./mystery/mysteryHelpers";
 import { Players } from "./mystery/Players";
-import { Revealed } from "./mystery/Revealed";
 import { Stage } from "./mystery/Stage";
 
-// 화면 조각 = ./mystery/* (참가자 줄·단계별 본문·조사·대화·지목·엔딩·조사 결과·공개된 단서). CSS 는 이 화면의 MysteryPlay.module.css 하나를 같이 쓴다
+// 화면 조각 = ./mystery/* (참가자 줄·단계별 본문·조사·대화·지목·엔딩·조사 결과). CSS 는 이 화면의 MysteryPlay.module.css 하나를 같이 쓴다
 export { withPersonaNames };
 
 export function phaseTitle(phase: MysteryPhase, round: number): string {
@@ -44,7 +43,7 @@ export function MysteryPlay() {
   const { state, actions } = useRoom();
   const raw = state.mystery;
   const remaining = useCountdown(state.deadline, state.clockOffset);
-  const [sheet, setSheet] = useState<"story" | "map" | "rules" | "case" | "revealed" | null>(null);
+  const [sheet, setSheet] = useState<"story" | "map" | "rules" | "case" | null>(null);
   const [cardOf, setCardOf] = useState<CardTarget | null>(null);
   // 조사 중 [다른 장소로]를 눌러 지도를 다시 연 상태. 지도가 폭을 다 쓰게 두 칸 배치를 끈다. 옮기거나 라운드가 바뀌면 닫는다
   const [browsing, setBrowsing] = useState(false);
@@ -95,21 +94,16 @@ export function MysteryPlay() {
         v={named}
         onOpen={setCardOf}
         extra={
-          // 참가자 줄 오른쪽 끝에 [공개된 단서] [사건 파일] (사용자 2026-10-23 "이 줄에서 우측 정렬", "공개된 단서도 사건 파일이랑 같은 줄에").
-          // 공개된 단서는 모두가 보는 것이라 관전자도 연다. 관전자는 배역이 없어 사건 파일은 없다
-          <div className={styles.rowActions}>
-            <button type="button" className={`${ui.button} ${ui.ghost} ${styles.caseBtn}`} onClick={() => setSheet("revealed")}>
-              <FileSearch size={16} aria-hidden="true" />
-              공개된 단서
-              {v.revealed.length > 0 && <span className={styles.countBadge}>{v.revealed.length}</span>}
-            </button>
-            {v.you && (
+          // 참가자 줄 오른쪽 끝에 [사건 파일] (사용자 2026-10-23 "이 줄에서 우측 정렬"). 관전자는 배역이 없어 없다.
+          // [공개된 단서] 버튼과 창은 없앴다 (사용자 2026-11-24 "머리줄 [공개된 단서] 버튼 빼줘") — 공개한 자료는 토론 탁자에 놓인다
+          v.you ? (
+            <div className={styles.rowActions}>
               <button type="button" className={`${ui.button} ${ui.ghost} ${styles.caseBtn}`} onClick={() => setSheet("case")}>
                 <FolderOpen size={16} aria-hidden="true" />
                 사건 파일
               </button>
-            )}
-          </div>
+            </div>
+          ) : undefined
         }
       />
       {/* 읽기만 하는 창이라 바깥을 눌러도, [닫기]로도 닫힌다. 전에는 Esc 뿐이었다 (사용자 2026-10-22 "팝업 안꺼지는데") */}
@@ -129,14 +123,10 @@ export function MysteryPlay() {
         <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
       <CaseFile v={named} open={sheet === "case"} onClose={() => setSheet(null)} onReveal={actions.reveal} />
-      <Dialog dismissible open={sheet === "revealed"} onClose={() => setSheet(null)} title="공개된 단서">
-        <Revealed v={v} />
-        <SheetClose onClose={() => setSheet(null)} />
-      </Dialog>
       <FoundClues v={v} />
       {/* 머더 미스터리는 페르소나를 고르지 않으므로 roomCode 를 넘기지 않는다: 내 카드는 늘 프로필 카드 (사용자 2026-11-17) */}
       <PlayerCardDialog target={cardOf} onClose={() => setCardOf(null)} />
-      {/* 오른쪽 칸(내 단서·공개된 단서)은 사건 파일·머리줄 창으로 옮겨 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
+      {/* 오른쪽 칸(내 단서·공개된 단서)을 없애 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
       <div className={`${styles.body} ${inRoom(v) && !browsing ? styles.bodyWide : ""}`}>
         <main className={styles.main}>
           {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />}
