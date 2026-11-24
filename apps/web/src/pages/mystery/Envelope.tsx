@@ -69,18 +69,44 @@ export function Envelope({ v }: { v: MysteryView }) {
         aria-label={open ? "봉투 닫기" : `봉투 열기, 자료 ${items.length}개`}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className={styles.flap} aria-hidden="true" />
-        <span className={styles.envLabel} aria-hidden="true">
-          <strong>{me?.name}</strong>
-          <span>{me?.role.name}</span>
-        </span>
-        {items.length > 0 && (
-          <span className={styles.envCount} aria-hidden="true">
-            {items.length}
-          </span>
-        )}
+        <EnvelopeArt open={open} name={me?.name ?? ""} />
       </button>
     </>
+  );
+}
+
+/**
+ * 피그마 각대봉투(628:290) 닫힘 380×528 / 열림 380×678 을 피그마 좌표 그대로 그리고 0.6배로 줄인다 (토론 화면의 봉투 크기).
+ * 크라프트지·덮개·실은 피그마에서 내보낸 그림 (public/mystery/envelope-*). 겉면 글은 "증거물"과 내 이름만
+ */
+function EnvelopeArt({ open, name }: { open: boolean; name: string }) {
+  return (
+    <span className={styles.envArt} aria-hidden="true">
+      {open ? (
+        <>
+          <img className={styles.envFlapOpen} src="/mystery/envelope-flap-open.webp" alt="" />
+          <img className={styles.envBack} src="/mystery/envelope-back.webp" alt="" />
+          <span className={styles.envMouth} />
+          <span className={`${styles.envBody} ${styles.envBodyOpen}`} />
+          <span className={styles.envEdge} />
+        </>
+      ) : (
+        <span className={styles.envBody} />
+      )}
+      <span className={styles.envTitle}>증거물</span>
+      <span className={styles.envName}>{name}</span>
+      <span className={styles.envLine} />
+      {!open && <img className={styles.envFlap} src="/mystery/envelope-flap-closed.webp" alt="" />}
+      <img className={`${styles.envButton} ${styles.envButtonTop}`} src="/mystery/envelope-button.svg" alt="" />
+      <img className={`${styles.envRivet} ${styles.envRivetTop}`} src="/mystery/envelope-rivet.svg" alt="" />
+      <img className={`${styles.envButton} ${styles.envButtonBody}`} src="/mystery/envelope-button.svg" alt="" />
+      <img className={`${styles.envRivet} ${styles.envRivetBody}`} src="/mystery/envelope-rivet.svg" alt="" />
+      {open ? (
+        <img className={styles.envStringOpen} src="/mystery/envelope-string-open.svg" alt="" />
+      ) : (
+        <img className={styles.envString} src="/mystery/envelope-string.webp" alt="" />
+      )}
+    </span>
   );
 }
 

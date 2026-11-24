@@ -37,13 +37,14 @@ export function evidenceLabel(v: MysteryView, e: Evidence): string {
 }
 
 /**
- * 자료 모양: 단서 = 종이 쪽지(꼬리표 + 원문), 사진 = 폴라로이드(찍은 영역 + 손글씨 꼬리표).
- * 증거물 그림은 이야기 파일에 아직 없어 단서는 종이만 쓴다 (Claude 판단). "공개함" 도장은 두지 않는다 (사용자 2026-11-24)
+ * 자료 모양: 단서 = 피그마 "단서 카드"(밝은 카드 + 빨간 꼬리표 + 원문), 사진 = 피그마 "사진"(폴라로이드 + 손글씨 꼬리표).
+ * 증거물 그림은 이야기 파일에 아직 없어 단서는 카드만 쓴다 (Claude 판단, 피그마 설명 "글만 있는 단서는 단서 카드").
+ * 탁자 위(onTable)는 피그마 토론 프레임 크기(사진 120 → 87px)로 0.725배. "공개함" 도장은 두지 않는다 (사용자 2026-11-24)
  */
-export function EvidencePiece({ v, e, small = false }: { v: MysteryView; e: Evidence; small?: boolean }) {
-  if (e.kind === "photo") return <PhotoPrint v={v} e={e} small={small} />;
+export function EvidencePiece({ v, e, small = false, onTable = false }: { v: MysteryView; e: Evidence; small?: boolean; onTable?: boolean }) {
+  if (e.kind === "photo") return <PhotoPrint v={v} e={e} small={small} onTable={onTable} />;
   return (
-    <div className={`${styles.slip} ${small ? styles.small : ""}`} title={e.text}>
+    <div className={`${styles.slip} ${small ? styles.small : ""} ${onTable ? styles.onTable : ""}`} title={e.text}>
       <span className={styles.tag}>{evidenceTag(v, e)}</span>
       <p className={styles.slipText}>{e.text}</p>
     </div>
@@ -54,11 +55,11 @@ export function EvidencePiece({ v, e, small = false }: { v: MysteryView; e: Evid
  * 찍은 사진: 방 그림에서 찍은 영역만 보이게 잘라 폴라로이드에 붙인다. 그림을 다시 그리는 것이라 서버는 영역만 들고 있다.
  * 방 그림 틀은 16:9 라서 사진 비율 = (w×16) : (h×9)
  */
-export function PhotoPrint({ v, e, small = false }: { v: MysteryView; e: Extract<Evidence, { kind: "photo" }>; small?: boolean }) {
+export function PhotoPrint({ v, e, small = false, onTable = false }: { v: MysteryView; e: Extract<Evidence, { kind: "photo" }>; small?: boolean; onTable?: boolean }) {
   const loc = v.story.map.locations.find((l) => l.id === e.locationId);
   const f = e.frame;
   return (
-    <div className={`${styles.polaroid} ${small ? styles.small : ""}`}>
+    <div className={`${styles.polaroid} ${small ? styles.small : ""} ${onTable ? styles.onTable : ""}`}>
       <div className={styles.photoWin} style={{ aspectRatio: `${f.w * 16} / ${f.h * 9}` }}>
         {loc && (
           <div

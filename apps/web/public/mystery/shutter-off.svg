@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="camera-btn &#194;&#183; &#236;&#130;&#172;&#236;&#167;&#132; &#236;&#176;&#141;&#234;&#184;&#176;" opacity="0.4">
+<rect width="30" height="30" rx="15" fill="#1E1919"/>
+<circle id="shutter-ring" cx="15" cy="15" r="9.5" stroke="#EBE7E6"/>
+<circle id="shutter" cx="15" cy="15" r="8" fill="#EBE7E6"/>
+</g>
+</svg>

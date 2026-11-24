@@ -1,34 +1,43 @@
 /* 봉투·탁자·자료 (MM_PLAY_01, 사용자 2026-11-24). 모양은 피그마 3·조사 "봉투 펼침"·4·토론 "봉투 열기"를 따른다 */
 
-/* ── 자료: 단서 쪽지 (피그마 "단서 카드": 크림색 종이 + 빨간 꼬리표 + 원문) ── */
+/* ── 자료: 단서 카드 (피그마 "단서 카드" 359:1414: 밝은 카드 + 빨간 꼬리표 + 원문) ── */
 .slip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
   width: 150px;
-  padding: 8px 10px 10px;
-  border-radius: 2px;
-  background: oklch(0.95 0.015 85);
-  color: oklch(0.22 0.01 40);
-  box-shadow:
-    0 1px 0 oklch(0 0 0 / 0.2),
-    0 6px 16px oklch(0 0 0 / 0.45);
+  padding: 10px;
+  border-radius: 4px;
+  background: #ebe7e6;
+  color: #0b0808;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
   text-align: left;
 }
 .small {
   width: 100%;
 }
+/* 탁자 위: 피그마 토론 프레임 크기 (폴라로이드 120 → 87px) */
+.onTable {
+  zoom: 0.725;
+}
 .tag {
   display: inline-block;
-  padding: 1px 6px;
-  border-radius: 2px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--text-micro);
+  padding: 1px 5px;
+  background: #b63132;
+  color: #fcf7f7;
+  font-family: "Noto Sans KR", var(--p-font);
+  font-size: 9px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 1.5;
+  letter-spacing: 0.36px;
+  white-space: nowrap;
 }
 .slipText {
-  margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 600;
+  margin: 0;
+  font-family: "Noto Sans KR", var(--p-font);
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 4;
@@ -36,88 +45,192 @@
   overflow: hidden;
 }
 
-/* ── 각대봉투: 화면 오른쪽 아래, 아래쪽이 화면 밖으로 조금 잘린 채 (피그마 "각대봉투 (닫힘/열림)") ── */
+/* ── 각대봉투: 피그마 "각대봉투 (닫힘/열림)" 을 0.6배로, 화면 오른쪽 아래에 윗부분만 보이게 (토론 1라운드 프레임: x 1133 · 아래 110px 보임) ── */
 .envelope {
+  --env-s: 0.6;
   position: fixed;
-  right: 24px;
-  bottom: -28px;
+  right: 79px;
+  bottom: -206px;
   z-index: 40;
-  width: 168px;
-  height: 128px;
+  width: calc(380px * var(--env-s));
+  height: calc(528px * var(--env-s));
   padding: 0;
   border: 0;
-  border-radius: 6px 6px 0 0;
-  background:
-    linear-gradient(160deg, oklch(0.62 0.07 65), oklch(0.5 0.07 55));
-  box-shadow: 0 -4px 20px oklch(0 0 0 / 0.5);
+  background: none;
   cursor: pointer;
   transition: transform 160ms ease;
+}
+.envelope[data-open] {
+  height: calc(678px * var(--env-s));
 }
 .envelope:hover {
   transform: translateY(-6px);
 }
-.envelope[data-open] {
-  transform: translateY(-10px);
+.envelope:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 4px;
 }
-/* 봉투 날개: 닫힘이면 아래로 접힌 삼각, 열림이면 위로 젖힘 */
-.flap {
+.envArt {
   position: absolute;
   left: 0;
-  right: 0;
   top: 0;
-  height: 54px;
-  background: oklch(0.56 0.07 60);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transform-origin: top;
-  transition: transform 200ms ease;
+  width: 380px;
+  height: 528px;
+  transform: scale(var(--env-s));
+  transform-origin: top left;
+  pointer-events: none;
 }
-.envelope[data-open] .flap {
-  transform: scaleY(-1);
+.envelope[data-open] .envArt {
+  height: 678px;
 }
-.envLabel {
+.envArt > * {
   position: absolute;
-  left: 50%;
-  bottom: 44px;
-  transform: translateX(-50%) rotate(-3deg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 4px 14px;
-  border-radius: 2px;
-  background: oklch(0.88 0.03 80);
-  color: oklch(0.25 0.02 40);
-  font-family: var(--font-handwriting);
-  line-height: 1.1;
+  max-width: none;
+}
+.envBody {
+  left: 0;
+  top: 0;
+  width: 380px;
+  height: 528px;
+  border-radius: 6px;
+  background: url("/mystery/envelope-body.webp") center / cover;
+  box-shadow:
+    0 10px 24px rgba(26, 18, 10, 0.4),
+    inset 0 -2px 6px rgba(64, 41, 20, 0.25);
+}
+.envBodyOpen {
+  top: 184px;
+  height: 494px;
+  border-radius: 0 0 6px 6px;
+}
+.envFlapOpen {
+  left: 0;
+  top: 0;
+  width: 380px;
+  height: 150px;
+}
+.envBack {
+  left: 0;
+  top: 150px;
+  width: 380px;
+  height: 34px;
+}
+.envMouth {
+  left: 0;
+  top: 150px;
+  width: 380px;
+  height: 34px;
+  background: linear-gradient(rgba(31, 18, 8, 0.05), rgba(31, 18, 8, 0.34));
+}
+.envEdge {
+  left: 0;
+  top: 184px;
+  width: 380px;
+  height: 2px;
+  background: rgba(237, 214, 173, 0.35);
+}
+/* 겉면 글: 가운데 정렬 (피그마에서도 두 글이 봉투 가운데 x=190 에 놓였다) */
+.envTitle,
+.envName {
+  left: 0;
+  width: 380px;
+  text-align: center;
   white-space: nowrap;
+  line-height: normal;
 }
-.envLabel strong {
-  font-size: 17px;
+.envTitle {
+  top: 250px;
+  font-family: "Noto Sans KR", var(--p-font);
+  font-size: 34px;
+  font-weight: 900;
+  color: #3b2b1d;
 }
-.envLabel span {
-  font-size: 11px;
+.envName {
+  top: 312px;
+  font-family: "Nanum Pen Script", var(--font-handwriting);
+  font-size: 30px;
+  color: #1f2a44;
 }
-.envCount {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  min-width: 22px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: var(--text-micro);
-  font-weight: 700;
-  line-height: 22px;
-  font-variant-numeric: tabular-nums;
+.envLine {
+  left: 115px;
+  top: 350px;
+  width: 150px;
+  height: 1px;
+  background: #3b2b1d;
+}
+.envelope[data-open] .envTitle {
+  top: 400px;
+}
+.envelope[data-open] .envName {
+  top: 462px;
+}
+.envelope[data-open] .envLine {
+  top: 500px;
+}
+.envFlap {
+  left: -6px;
+  top: -3px;
+  width: 392px;
+  height: 162px;
+}
+/* 실 감는 단추(그림자 포함 34px) + 가운데 리벳 */
+.envButton {
+  left: 173px;
+  width: 34px;
+  height: 34px;
+}
+.envRivet {
+  left: 186px;
+  width: 8px;
+  height: 8px;
+}
+.envButtonTop {
+  top: 106px;
+}
+.envRivetTop {
+  top: 118px;
+}
+.envButtonBody {
+  top: 180px;
+}
+.envRivetBody {
+  top: 192px;
+}
+.envelope[data-open] .envButtonTop {
+  top: 12px;
+}
+.envelope[data-open] .envRivetTop {
+  top: 24px;
+}
+.envelope[data-open] .envButtonBody {
+  top: 330px;
+}
+.envelope[data-open] .envRivetBody {
+  top: 342px;
+}
+/* 닫힘: 단추에 감긴 실(사진, 검은 바탕을 screen 으로 지운다) */
+.envString {
+  left: 148.76px;
+  top: 105.85px;
+  width: 98.08px;
+  height: 163.3px;
+  object-fit: cover;
+  opacity: 0.9;
+  mix-blend-mode: screen;
+  transform: rotate(9.3deg);
+}
+/* 열림: 풀린 실 (벡터) */
+.envStringOpen {
+  left: 188.58px;
+  top: 27.2px;
+  width: 74.2px;
+  height: 393.6px;
 }
 @media (max-width: 639px) {
   .envelope {
+    --env-s: 0.42;
     right: 12px;
-    width: 120px;
-    height: 100px;
-  }
-  .envLabel {
-    bottom: 36px;
+    bottom: -145px;
   }
 }
 
@@ -256,19 +369,20 @@
   }
 }
 
-/* ── 토론 탁자: 끌어서 자유 배치 (피그마 4·토론 1라운드, 카펫 위) ── */
+/* ── 토론 탁자: 피그마 "토론 배경 · 붉은 러그"(카펫 + 비네트)를 화면 전체에 깔고, 그 위 본문 칸에 자료를 끌어서 자유 배치 ── */
+.tableBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #0b0808 url("/mystery/table-rug.webp") center / cover no-repeat;
+  pointer-events: none;
+}
 .table {
   margin-bottom: var(--space-3);
 }
 .tableTop {
   position: relative;
   height: clamp(320px, 52vh, 620px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(ellipse at center, oklch(0.32 0.08 25 / 0.9), oklch(0.18 0.04 25 / 0.95) 70%),
-    var(--color-surface);
-  overflow: hidden;
 }
 .tableEmpty {
   position: absolute;
@@ -278,7 +392,8 @@
   padding: var(--space-6);
   text-align: center;
   font-size: var(--text-small);
-  color: var(--color-text-muted);
+  color: var(--color-text);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
 }
 .tableList {
   margin: 0;
@@ -287,31 +402,57 @@
 }
 .tableItem {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+  transition: transform 140ms ease-out;
   touch-action: none;
+  cursor: zoom-in;
 }
-.tableItem[tabindex] {
+.tableItem[data-movable] {
   cursor: grab;
 }
-.tableItem[tabindex]:active {
+.tableItem[data-movable]:active {
   cursor: grabbing;
+}
+/* 누르면 그 자리에서 1.2배 (사용자 2026-11-24 "해당 자리에서 120%정도로 커지는걸로") */
+.tableItem[data-zoomed] {
+  z-index: 5;
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg)) scale(1.2);
+  cursor: zoom-out;
+}
+.tableHit {
+  display: block;
+}
+.tableHit:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .envelope,
-  .flap {
+  .tableItem {
     transition: none;
   }
 }
 
-/* ── 사진: 폴라로이드 (피그마 "사진 (1R · 서재)": 흰 테두리, 아래 넓은 여백에 손글씨 꼬리표) ── */
+/* ── 사진: 폴라로이드 (피그마 "사진" 424:81, 120px: 질감 테두리 종이, 아래 넓은 여백에 손글씨 꼬리표) ── */
 .polaroid {
-  width: 128px;
-  padding: 6px 6px 4px;
-  background: oklch(0.96 0.005 85);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5.455px;
+  width: 120px;
+  padding: 6.545px 6.545px 7.636px;
+  background: #edebe5 url("/mystery/paper-photo.webp") center / cover;
+  filter: drop-shadow(0 1.636px 2.182px rgba(0, 0, 0, 0.3));
+}
+.polaroid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   box-shadow:
-    0 1px 0 oklch(0 0 0 / 0.2),
-    0 6px 16px oklch(0 0 0 / 0.45);
+    inset 0 0 6.545px rgba(107, 82, 56, 0.3),
+    inset 0 0 3.273px rgba(198, 198, 198, 0.2);
+  pointer-events: none;
 }
 .polaroid.small {
   width: 100%;
@@ -321,17 +462,17 @@
   width: 100%;
   overflow: hidden;
   background: oklch(0.16 0.006 60);
+  box-shadow: inset 0 0.545px 1.636px rgba(0, 0, 0, 0.45);
 }
 .photoArt {
   position: absolute;
 }
 .photoTag {
   display: block;
-  padding: 4px 2px 0;
-  font-family: var(--font-handwriting);
-  font-size: 12px;
-  line-height: 1.2;
-  color: oklch(0.3 0.02 40);
+  font-family: "Nanum Pen Script", var(--font-handwriting);
+  font-size: 9.273px;
+  line-height: normal;
+  color: #1f2945;
 }
 
 /* ── 카메라 바 (피그마 camera-bar: 꺼짐/켜짐) ── */
@@ -342,47 +483,47 @@
 .cameraBar {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 4px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: oklch(0.16 0.006 20 / 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: #141110;
 }
 .camBtn {
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-text-muted);
+  border-radius: 15px;
+  background: #1e1919;
   cursor: pointer;
 }
 .camBtn[aria-pressed="true"] {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: #b63132;
 }
 .shutter {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 2px solid var(--color-text-muted);
-  border-radius: 999px;
-  background: transparent;
+  border: 0;
+  border-radius: 15px;
+  background: none;
   cursor: pointer;
 }
-.shutter span {
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--color-text);
+.shutter img,
+.camBtn img {
+  display: block;
 }
 .shutter:disabled {
   cursor: default;
-  opacity: 0.45;
+}
+.camBtn:focus-visible,
+.shutter:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 2px;
 }
 
 /* 찍을 영역: 흰 테두리, 바깥은 살짝 어둡게. 모서리 손잡이 없음 */

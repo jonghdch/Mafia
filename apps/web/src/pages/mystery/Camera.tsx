@@ -1,5 +1,4 @@
 import type { MysteryFrame, MysteryView } from "@mafia/engine";
-import { Scan } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { arrowMove, startDrag } from "./drag";
 import { PhotoPrint } from "./Evidence";
@@ -37,16 +36,17 @@ export function useSpaceShutter(on: boolean, shoot: () => void) {
 
 /**
  * 카메라 바 (피그마 컴포넌트 camera-bar: 꺼짐/켜짐). 왼쪽 = 카메라 켜고 끄기, 오른쪽 = 셔터.
+ * 아이콘·셔터는 피그마에서 내보낸 SVG (public/mystery/icon-scan.svg · shutter-on/off.svg).
  * 셔터 버튼은 스페이스 바를 못 쓰는 사람(마우스·터치)을 위한 같은 동작
  */
 export function CameraBar({ on, onToggle, onShoot }: { on: boolean; onToggle: () => void; onShoot: () => void }) {
   return (
     <div className={styles.cameraBar} role="group" aria-label="카메라" data-on={on || undefined}>
       <button type="button" className={styles.camBtn} aria-pressed={on} aria-label="카메라" onClick={onToggle}>
-        <Scan size={16} aria-hidden="true" />
+        <img src="/mystery/icon-scan.svg" width={16} height={16} alt="" aria-hidden="true" />
       </button>
       <button type="button" className={styles.shutter} aria-label="사진 찍기" disabled={!on} onClick={onShoot}>
-        <span aria-hidden="true" />
+        <img src={on ? "/mystery/shutter-on.svg" : "/mystery/shutter-off.svg"} width={30} height={30} alt="" aria-hidden="true" />
       </button>
     </div>
   );

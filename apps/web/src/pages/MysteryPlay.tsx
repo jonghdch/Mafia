@@ -65,8 +65,10 @@ export function MysteryPlay() {
   // 대본 읽기가 끝나면 오프닝 전에 참가자 소개 (사용자 2026-10-23). 서버는 그동안 대본 읽기 단계에 머문다
   if (state.phase === "lineup") return <Lineup />;
   if (v.phase === "reading") return <MysteryRole v={v} spectator={spectator} />;
+  // 토론·지목은 탁자 장면: 카펫(Table 의 tableBackdrop)이 본문 뒤 화면 전체에 깔린다 (사용자 2026-11-24)
+  const tableScene = v.phase === "discuss" || v.phase === "accuse";
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-scene={tableScene ? "table" : undefined}>
       <header className={`${styles.header} ${!v.you ? styles.headerMany : ""}`}>
         {/* 머리줄 = 왼쪽 제목 + (i) 규칙 · 한가운데 남은 시간 · 오른쪽 [나가기] (사용자 2026-10-23 "헤더의 규칙을 (i)로 바꾸고 저택 살인사건 · 3라운드 토론 바로 오른쪽에 둬. 타이머는 헤더의 한 가운데에 둬야함").
             세 칸 격자(1fr auto 1fr)라 양쪽 폭과 상관없이 시간이 정가운데. 제목이 길면 말줄임 */}

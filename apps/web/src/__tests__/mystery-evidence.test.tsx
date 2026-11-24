@@ -200,7 +200,7 @@ describe("토론 탁자", () => {
   it("shows what is on the table at its spot with who put it there; no round columns or place tabs", async () => {
     await open(mview({ table: onTable }));
     const region = screen.getByRole("region", { name: "탁자" });
-    const piece = within(region).getByRole("listitem", { name: "흙 발자국 (1R · 응접실), 안개 공개" });
+    const piece = within(region).getByRole("button", { name: "흙 발자국 (1R · 응접실), 안개 공개" }).closest("li")!;
     expect(piece.style.left).toBe("30%");
     expect(piece.style.top).toBe("40%");
     expect(within(region).queryByRole("tab")).toBeNull();
@@ -215,19 +215,102 @@ describe("토론 탁자", () => {
     const { room, user } = await open(mview({ table: onTable }));
     const table = document.querySelector("[data-mm-table]")!;
     sizeAs(table, { left: 0, top: 0, width: 1000, height: 500 });
-    const piece = screen.getByRole("listitem", { name: /흙 발자국/ });
+    const piece = screen.getByRole("button", { name: /흙 발자국/ });
     drag(piece, { x: 300, y: 200 }, { x: 500, y: 250 });
     expect(room.sentOf("place")[0]!.payload).toEqual({ itemId: "mud", x: 50, y: 50 });
+    // 끌었으면 크게 보지 않는다
+    expect(piece).toHaveAttribute("aria-pressed", "false");
     piece.focus();
     await user.keyboard("{ArrowDown}");
     expect(room.sentOf("place")[1]!.payload).toEqual({ itemId: "mud", x: 50, y: 53 });
   });
 
-  it("spectators only look", async () => {
-    await open(mview({ viewerId: null, you: null, table: onTable }), { spectator: true });
-    const piece = screen.getByRole("listitem", { name: /흙 발자국/ });
-    expect(piece).not.toHaveAttribute("tabindex");
+  it("spectators only look: no moving (drag or arrows), but they can zoom", async () => {
+    const { room, user } = await open(mview({ viewerId: null, you: null, table: onTable }), { spectator: true });
+    const table = document.querySelector("[data-mm-table]")!;
+    sizeAs(table, { left: 0, top: 0, width: 1000, height: 500 });
+    const piece = screen.getByRole("button", { name: /흙 발자국/ });
+    drag(piece, { x: 300, y: 200 }, { x: 500, y: 250 });
+    piece.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(room.sentOf("place")).toHaveLength(0);
+    expect(piece.closest("li")!.style.left).toBe("30%");
+    await user.keyboard("{Enter}");
+    expect(piece).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("region", { name: "탁자" })).not.toHaveTextContent("봉투를 열어");
+  });
+
+  // 사용자 2026-11-24 "탁자 자료를 눌렀을 때 해당 자리에서 120%정도로 커지는걸로"
+  describe("누르면 그 자리에서 크게 (1.2배)", () => {
+    const two = [...onTable, { id: "cup", by: "h1", x: 60, y: 60, kind: "clue" as const, text: "쓴 찻잔", round: 1, locationId: "parlor" }];
+    const zoomedOf = (el: HTMLElement) => el.closest("li")!.hasAttribute("data-zoomed");
+
+    it("a press zooms it in place; a second press puts it back; nothing goes to the server", async () => {
+      const { room } = await open(mview({ table: two }));
+      const piece = screen.getByRole("button", { name: /흙 발자국/ });
+      drag(piece, { x: 300, y: 200 }, { x: 300, y: 200 });
+      expect(piece).toHaveAttribute("aria-pressed", "true");
+      expect(zoomedOf(piece)).toBe(true);
+      // 자리는 그대로
+      expect(piece.closest("li")!.style.left).toBe("30%");
+      drag(piece, { x: 300, y: 200 }, { x: 301, y: 201 }); // 4px 아래 흔들림은 누르기
+      expect(piece).toHaveAttribute("aria-pressed", "false");
+      expect(zoomedOf(piece)).toBe(false);
+      expect(room.sentOf("place")).toHaveLength(0);
+      expect(room.sentOf("reveal")).toHaveLength(0);
+    });
+
+    it("Enter/Space toggle it; Esc puts it back", async () => {
+      const { user } = await open(mview({ table: two }));
+      const piece = screen.getByRole("button", { name: /흙 발자국/ });
+      piece.focus();
+      await user.keyboard("{Enter}");
+      expect(zoomedOf(piece)).toBe(true);
+      await user.keyboard(" ");
+      expect(zoomedOf(piece)).toBe(false);
+      await user.keyboard(" ");
+      expect(zoomedOf(piece)).toBe(true);
+      await user.keyboard("{Escape}");
+      expect(zoomedOf(piece)).toBe(false);
+    });
+
+    it("a press outside puts it back; pressing another one zooms that one instead", async () => {
+      await open(mview({ table: two }));
+      const mud = screen.getByRole("button", { name: /흙 발자국/ });
+      const cup = screen.getByRole("button", { name: /쓴 찻잔/ });
+      drag(mud, { x: 300, y: 200 }, { x: 300, y: 200 });
+      expect(zoomedOf(mud)).toBe(true);
+      fireEvent.pointerDown(document.body, { button: 0 });
+      expect(zoomedOf(mud)).toBe(false);
+      drag(mud, { x: 300, y: 200 }, { x: 300, y: 200 });
+      drag(cup, { x: 600, y: 300 }, { x: 600, y: 300 });
+      expect(zoomedOf(mud)).toBe(false);
+      expect(zoomedOf(cup)).toBe(true);
+    });
+
+    it("dragging never zooms, and dragging a zoomed piece puts it back to size", async () => {
+      const { room } = await open(mview({ table: two }));
+      sizeAs(document.querySelector("[data-mm-table]")!, { left: 0, top: 0, width: 1000, height: 500 });
+      const piece = screen.getByRole("button", { name: /흙 발자국/ });
+      drag(piece, { x: 300, y: 200 }, { x: 310, y: 200 });
+      expect(zoomedOf(piece)).toBe(false);
+      drag(piece, { x: 310, y: 200 }, { x: 310, y: 200 });
+      expect(zoomedOf(piece)).toBe(true);
+      drag(piece, { x: 310, y: 200 }, { x: 400, y: 250 });
+      expect(zoomedOf(piece)).toBe(false);
+      expect(room.sentOf("place")).toHaveLength(2);
+    });
+
+    it("Esc with the envelope panel open only unzooms first", async () => {
+      const { user } = await open(mview({ table: two }));
+      await user.click(screen.getByRole("button", { name: /봉투 열기/ }));
+      const piece = screen.getByRole("button", { name: /흙 발자국/ });
+      piece.focus();
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Escape}");
+      expect(zoomedOf(piece)).toBe(false);
+      expect(screen.getByRole("complementary", { name: "봉투" })).toBeInTheDocument();
+    });
   });
 
   it("the table is there during the accusation too", async () => {
@@ -306,7 +389,7 @@ describe("카메라 · 사진 (사용자 2026-11-24)", () => {
 
   it("a photo on the table shows who put it there", async () => {
     await open(mview({ table: [{ id: "photo-1", by: "h1", x: 50, y: 50, kind: "photo", round: 1, locationId: "study", frame: photo.frame }] }, { photos: [{ ...photo, revealed: true }] }));
-    expect(within(screen.getByRole("region", { name: "탁자" })).getByRole("listitem", { name: "사진 (1R · 서재), 민지 공개" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "탁자" })).getByRole("button", { name: "사진 (1R · 서재), 민지 공개" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "봉투 열기, 자료 2개" })).toBeInTheDocument();
   });
 });
