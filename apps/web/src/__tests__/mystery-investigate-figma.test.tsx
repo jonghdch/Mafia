@@ -106,4 +106,18 @@ describe("MM_PLAY_01 investigate · Figma state frames", () => {
     expect(card).toHaveTextContent("찻주전자 바닥에 녹다 만 알약 찌꺼기가 남아 있다.");
     expect(card).toHaveTextContent("2라운드 · 서재");
   });
+
+  // 말풍선 접음 = 350:2367: 오른쪽 42px 탭(장소 이름), 접은 뒤 새로 온 줄 수를 빨간 숫자로
+  it("folding the chat leaves a side tab that counts new lines", async () => {
+    const said = (text: string) => ({ round: 2, locationId: "study", playerId: "ai1", text });
+    const { room, user } = await open(mview({}, { messages: [said("여기 책장은 제가 정리합니다.")] }));
+    await user.click(screen.getByRole("button", { name: "채팅 접기" }));
+    const tab = screen.getByRole("button", { name: "서재 채팅 펼치기" });
+    expect(tab).toHaveTextContent("서재");
+    expect(within(tab).queryByLabelText(/새 줄/)).toBeNull();
+    act(() => room.emit("mview", mview({}, { messages: [said("여기 책장은 제가 정리합니다."), said("서랍은 열어 봤어요."), said("초안은 없었어요.")] })));
+    expect(within(screen.getByRole("button", { name: "서재 채팅 펼치기" })).getByLabelText("새 줄 2개")).toHaveTextContent("2");
+    await user.click(screen.getByRole("button", { name: "서재 채팅 펼치기" }));
+    expect(screen.getByRole("region", { name: "대화" })).toHaveTextContent("초안은 없었어요.");
+  });
 });

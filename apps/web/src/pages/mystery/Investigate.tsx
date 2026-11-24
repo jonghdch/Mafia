@@ -1,5 +1,5 @@
 import { SEARCH_TEXT_MAX, type MysteryFrame } from "@mafia/engine";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { CardTarget } from "../../components/PlayerCardDialog";
 import { MansionMap, RoomArt } from "../../components/MansionMap";
@@ -215,6 +215,9 @@ function PlaceChat({ v, placeId, placeName, canSend }: { v: Named; placeId: stri
   const speech = useVoiceChatSnapshot(chat);
   const [text, setText] = useState("");
   const [folded, setFolded] = useState(false);
+  const speaking = useSpeaking(v);
+  // 접은 동안 새로 온 줄 수 (피그마 접힘 탭의 빨간 숫자). 펼치면 0
+  const [seenAt, setSeenAt] = useState(0);
   // 이번 라운드 전에 오간 말의 수: 그 뒤의 사회자 줄만 이 장소 줄로 본다
   const before = v.messages.filter((m) => m.round < v.round).length;
   const lines: { key: string; narr: boolean; who?: string; mine?: boolean; text: string }[] = [];
@@ -239,10 +242,22 @@ function PlaceChat({ v, placeId, placeName, canSend }: { v: Named; placeId: stri
     setText("");
   };
   if (folded) {
+    const unread = Math.max(0, lines.length - seenAt);
+    const talking = speaking.size > 0 && [...speaking].some((id) => id !== v.viewerId);
+    // 말풍선 접음 = 피그마 350:2367 "장소 채팅 (접힘 · 오른쪽 탭)" 42px: 펼치기 · 소리 · 장소 이름 · (말하는 중 막대) · 새 줄 수
     return (
       <button type="button" className={styles.chatTab} aria-label={`${placeName} 채팅 펼치기`} onClick={() => setFolded(false)}>
-        <ChevronLeft size={14} aria-hidden="true" />
-        <span aria-hidden="true">{placeName}채팅</span>
+        <span className={styles.chatTabOpen} aria-hidden="true">
+          <ChevronLeft size={14} />
+        </span>
+        <Volume2 size={16} aria-hidden="true" />
+        <span className={styles.chatTabName}>{placeName}채팅</span>
+        {talking && <Level />}
+        {unread > 0 && (
+          <span className={styles.chatTabCount} aria-label={`새 줄 ${unread}개`}>
+            {unread}
+          </span>
+        )}
       </button>
     );
   }
@@ -251,7 +266,15 @@ function PlaceChat({ v, placeId, placeName, canSend }: { v: Named; placeId: stri
       <div className={styles.chatHead}>
         <span className={styles.chatTitle}>{placeName} 채팅</span>
         <span className={styles.chatNote}>같은 장소 사람에게만 들려요</span>
-        <button type="button" className={styles.chatFold} aria-label="채팅 접기" onClick={() => setFolded(true)}>
+        <button
+          type="button"
+          className={styles.chatFold}
+          aria-label="채팅 접기"
+          onClick={() => {
+            setSeenAt(lines.length);
+            setFolded(true);
+          }}
+        >
           <ChevronRight size={14} aria-hidden="true" />
         </button>
       </div>
