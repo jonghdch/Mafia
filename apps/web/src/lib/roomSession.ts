@@ -239,13 +239,15 @@ export interface RoomActions {
   addRound(): void;
   /** 머더 미스터리 방장, 마지막 토론: [결론 내리기] → 범인 지목 */
   conclude(): void;
-  /** 머더 미스터리: 내 단서를 모두에게 공개 */
-  reveal(clueId: string): void;
+  /** 머더 미스터리: 내 자료를 탁자에 놓아 모두에게 공개. at = 놓은 자리(탁자 위 %, 없으면 서버가 정함) (2026-11-24) */
+  reveal(clueId: string, at?: { x: number; y: number }): void;
   /** 머더 미스터리: 범인 지목. 범인 쪽이 아니면 동기·수단·수법 답을 함께 (v2.74) */
   accuse(targetId: string, answer?: MysteryAnswer): void;
   /** 머더 미스터리 배역 고르기: 이 배역을 맡는다. null = [다시 고르기] (2026-11-24) */
   pickRole(roleId: string | null): void;
   leave(): Promise<void>;
+  /** 머더 미스터리: 탁자 위 자료 옮기기 (탁자 위 %, 2026-11-24) */
+  place(itemId: string, x: number, y: number): void;
 }
 
 /** SDK Room 중 쓰는 부분. 테스트에서 가짜로 바꾸기 쉽게 좁혀 둔다. */
@@ -360,10 +362,11 @@ export class RoomSession {
       search: (text) => send("search")({ text }),
       addRound: () => send("addRound")({}),
       conclude: () => send("conclude")({}),
-      reveal: (clueId) => send("reveal")({ clueId }),
+      reveal: (clueId, at) => send("reveal")({ clueId, ...(at ?? {}) }),
       accuse: (targetId, answer) => send("accuse")({ targetId, ...(answer ? { answer } : {}) }),
       pickRole: (roleId) => send("pickRole")({ roleId }),
       leave: () => this.leave(),
+      place: (itemId, x, y) => send("place")({ itemId, x, y }),
     };
   }
 

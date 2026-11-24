@@ -372,6 +372,44 @@ describe('mystery game: discussion', () => {
     expect(getMysteryView(s, null).revealed.map((r) => r.id)).toContain(clueId);
   });
 
+  // 봉투 → 탁자 (사용자 2026-11-24): 끌어다 놓으면 공개 끝, 놓은 자리는 모두 같고 누구나 옮긴다, 다시 가져올 수 없다
+  it('revealing puts the clue on the table at the dropped spot; anyone can move it; it stays there', () => {
+    let s = toInvestigate(make());
+    const [clueId, loc] = Object.entries(s.setup.placements)[0]!;
+    const elsewhere = sampleScenario.map.locations.map((l) => l.id).find((l) => l !== loc)!;
+    for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: p.id === 'p1' ? loc : elsewhere });
+    s = endInvestigation(searchAll(s, 'p1'));
+    s = act(s, { type: 'reveal', playerId: 'p1', clueId, x: 25.04, y: 140 });
+    expect(s.table).toEqual([{ id: clueId, by: 'p1', x: 25, y: 100 }]);
+    // 같은 자료를 또 내도 자리는 그대로, 공개 기록도 한 번
+    s = act(s, { type: 'reveal', playerId: 'p1', clueId, x: 1, y: 1 });
+    expect(s.table).toHaveLength(1);
+    expect(s.revealed).toHaveLength(1);
+    s = act(s, { type: 'place', playerId: 'p2', itemId: clueId, x: 60, y: 70 });
+    for (const id of [null, 'p1', 'p3']) {
+      expect(getMysteryView(s, id).table).toEqual([expect.objectContaining({ id: clueId, by: 'p1', x: 60, y: 70, kind: 'clue', round: 1, locationId: loc })]);
+    }
+    // 봉투 쪽(내 단서)에는 공개됨으로 남는다
+    expect(getMysteryView(s, 'p1').you!.clues.find((c) => c.id === clueId)!.revealed).toBe(true);
+    // 탁자에 없는 것·숫자가 아닌 자리는 옮길 수 없다
+    expect(applyMystery(s, { type: 'place', playerId: 'p2', itemId: 'nope', x: 1, y: 1 })).toEqual({ ok: false, error: 'invalid_target' });
+    expect(applyMystery(s, { type: 'place', playerId: 'p2', itemId: clueId, x: Number.NaN, y: 1 })).toEqual({ ok: false, error: 'invalid_target' });
+  });
+
+  it('a reveal without a spot (keyboard, bot) is placed in the next free row slot', () => {
+    let s = toInvestigate(make());
+    const [clueId, loc] = Object.entries(s.setup.placements)[0]!;
+    for (const p of s.players) s = act(s, { type: 'move', playerId: p.id, locationId: loc });
+    s = endInvestigation(searchAll(s, 'p1'));
+    s = act(s, { type: 'reveal', playerId: 'p1', clueId });
+    expect(s.table[0]).toMatchObject({ id: clueId, x: 12, y: 16 });
+  });
+
+  it('the table can only change while discussing or accusing', () => {
+    const s = toInvestigate(make());
+    expect(applyMystery(s, { type: 'place', playerId: 'p1', itemId: 'x', x: 1, y: 1 })).toEqual({ ok: false, error: 'wrong_phase' });
+  });
+
   // 2라운드 진행 (사용자 2026-11-19): 1라운드 토론은 모두 [조사하기]를 누르면 넘어가고, 마지막 토론은 방장이 고른다
   it('round 1 discussion ends when everyone is ready; the last one waits for the host', () => {
     let s = toInvestigate(make());

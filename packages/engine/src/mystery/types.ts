@@ -93,6 +93,8 @@ export interface MysteryState {
   pending: Record<string, string>;
   /** 공개된 단서 → 공개한 사람 */
   revealed: { clueId: string; by: string }[];
+  /** 토론 탁자에 놓인 자료와 자리. 뒤에 있을수록 위에 놓인다 (사용자 2026-11-24 "끌어서 자유 배치") */
+  table: MysteryTablePiece[];
   messages: MysteryMessage[];
   votes: Record<string, MysteryVote>;
   /** 첫 지목 때 낸 답 (범인 쪽은 없음) */
@@ -140,7 +142,10 @@ export type MysteryAction =
   | { type: 'search'; playerId: string; text: string }
   /** 서버만: 판정 결과. failed = 판정하지 못함(횟수를 쓰지 않는다) */
   | { type: 'searchResult'; playerId: string; clueId: string | null; narration: string; failed?: boolean }
-  | { type: 'reveal'; playerId: string; clueId: string }
+  /** 봉투에서 탁자로 끌어다 놓기 = 공개 (사용자 2026-11-24). x·y = 탁자 위 자리(%). 없으면 엔진이 빈 쪽에 놓는다 */
+  | { type: 'reveal'; playerId: string; clueId: string; x?: number; y?: number }
+  /** 탁자에 놓인 자료를 옮긴다 (누구나, 모두 같은 탁자를 본다) */
+  | { type: 'place'; playerId: string; itemId: string; x: number; y: number }
   /** 범인 쪽이 아니면 answer 가 있어야 한다 */
   | { type: 'accuse'; playerId: string; targetId: string; answer?: MysteryAnswer }
   /** 마지막 토론에서 방장만 (방장인지는 서버가 본다): 한 라운드 더 */
@@ -229,6 +234,8 @@ export interface MysteryView {
   canAddRound: boolean;
   voted: string[];
   revealed: { id: string; text: string; by: string }[];
+  /** 토론 탁자: 공개된 자료와 자리 (모두에게 같다) */
+  table: MysteryTableView[];
   messages: MysteryMessage[];
   /** 끝난 뒤에만: 진실 전부 */
   result: (MysteryResult & {
@@ -242,4 +249,20 @@ export interface MysteryView {
     roles: { playerId: string; roleId: string; secret: string }[];
     votes: Record<string, MysteryVote>;
   }) | null;
+}
+
+/** 탁자 위 자료 하나: 단서 id (사진은 사진 id). x·y = 탁자 위 가운데 자리(%, 0~100) */
+export interface MysteryTablePiece {
+  id: string;
+  by: string;
+  x: number;
+  y: number;
+}
+
+/** 탁자 위 자료 보기. 단서면 원문과 찾은 라운드·장소 */
+export interface MysteryTableView extends MysteryTablePiece {
+  kind: 'clue';
+  text: string;
+  round: number;
+  locationId: string;
 }

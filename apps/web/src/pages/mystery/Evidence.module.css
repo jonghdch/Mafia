@@ -1,0 +1,305 @@
+/* 봉투·탁자·자료 (MM_PLAY_01, 사용자 2026-11-24). 모양은 피그마 3·조사 "봉투 펼침"·4·토론 "봉투 열기"를 따른다 */
+
+/* ── 자료: 단서 쪽지 (피그마 "단서 카드": 크림색 종이 + 빨간 꼬리표 + 원문) ── */
+.slip {
+  width: 150px;
+  padding: 8px 10px 10px;
+  border-radius: 2px;
+  background: oklch(0.95 0.015 85);
+  color: oklch(0.22 0.01 40);
+  box-shadow:
+    0 1px 0 oklch(0 0 0 / 0.2),
+    0 6px 16px oklch(0 0 0 / 0.45);
+  text-align: left;
+}
+.small {
+  width: 100%;
+}
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  line-height: 16px;
+}
+.slipText {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── 각대봉투: 화면 오른쪽 아래, 아래쪽이 화면 밖으로 조금 잘린 채 (피그마 "각대봉투 (닫힘/열림)") ── */
+.envelope {
+  position: fixed;
+  right: 24px;
+  bottom: -28px;
+  z-index: 40;
+  width: 168px;
+  height: 128px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background:
+    linear-gradient(160deg, oklch(0.62 0.07 65), oklch(0.5 0.07 55));
+  box-shadow: 0 -4px 20px oklch(0 0 0 / 0.5);
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+.envelope:hover {
+  transform: translateY(-6px);
+}
+.envelope[data-open] {
+  transform: translateY(-10px);
+}
+/* 봉투 날개: 닫힘이면 아래로 접힌 삼각, 열림이면 위로 젖힘 */
+.flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 54px;
+  background: oklch(0.56 0.07 60);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top;
+  transition: transform 200ms ease;
+}
+.envelope[data-open] .flap {
+  transform: scaleY(-1);
+}
+.envLabel {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%) rotate(-3deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 14px;
+  border-radius: 2px;
+  background: oklch(0.88 0.03 80);
+  color: oklch(0.25 0.02 40);
+  font-family: var(--font-handwriting);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.envLabel strong {
+  font-size: 17px;
+}
+.envLabel span {
+  font-size: 11px;
+}
+.envCount {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 639px) {
+  .envelope {
+    right: 12px;
+    width: 120px;
+    height: 100px;
+  }
+  .envLabel {
+    bottom: 36px;
+  }
+}
+
+/* ── 조사 중 펼침: 화면 위 자유 배치 (뒤 화면은 그대로 보인다) ── */
+.spread {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.spreadList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spreadItem {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.spreadItem:active {
+  cursor: grabbing;
+}
+.spreadEmpty {
+  position: absolute;
+  right: 24px;
+  bottom: 120px;
+  max-width: 240px;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+  pointer-events: auto;
+}
+
+/* ── 토론 패널: 오른쪽 넓은 3열, 어두운 반투명 유리 (피그마 4·토론 "봉투 열기") ── */
+.panel {
+  position: fixed;
+  top: 56px;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  width: min(480px, 100vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) 120px;
+  border-left: 1px solid var(--color-border-strong);
+  background: oklch(0.16 0.01 30 / 0.72);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  overflow-y: auto;
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.panelTitle {
+  font-size: 15px;
+  font-weight: 650;
+}
+.panelClose {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.panelHint {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.panelEmpty {
+  font-size: var(--text-small);
+  color: var(--color-text-faint);
+}
+.panelGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.panelItem {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+.panelItem[data-dragging] {
+  opacity: 0.35;
+}
+/* 키보드 대체 경로: 포커스하면 자료 위에 보인다 */
+.keyPlace {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-micro);
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.keyPlace:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--color-on-accent);
+  outline-offset: 2px;
+}
+.ghost {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  pointer-events: none;
+}
+@media (max-width: 639px) {
+  .panel {
+    top: auto;
+    height: 60vh;
+    border-left: 0;
+    border-top: 1px solid var(--color-border-strong);
+  }
+}
+
+/* ── 토론 탁자: 끌어서 자유 배치 (피그마 4·토론 1라운드, 카펫 위) ── */
+.table {
+  margin-bottom: var(--space-3);
+}
+.tableTop {
+  position: relative;
+  height: clamp(320px, 52vh, 620px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(ellipse at center, oklch(0.32 0.08 25 / 0.9), oklch(0.18 0.04 25 / 0.95) 70%),
+    var(--color-surface);
+  overflow: hidden;
+}
+.tableEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  text-align: center;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.tableList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tableItem {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+.tableItem[tabindex] {
+  cursor: grab;
+}
+.tableItem[tabindex]:active {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope,
+  .flap {
+    transition: none;
+  }
+}

@@ -6,6 +6,7 @@ import { Accuse } from "./Accuse";
 import { Chat } from "./Chat";
 import { Investigate } from "./Investigate";
 import { inRoom } from "./mysteryHelpers";
+import { Table } from "./Table";
 
 export function Stage({
   v,
@@ -57,9 +58,11 @@ export function Stage({
       return <Investigate v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />;
     }
     case "discuss":
-      // 마지막 토론은 방장이 [다음 라운드]·[결론 내리기]를 고르고, 그 전 토론은 모두 [조사하기]를 누르면 넘어간다 (사용자 2026-11-19)
+      // 마지막 토론은 방장이 [다음 라운드]·[결론 내리기]를 고르고, 그 전 토론은 모두 [조사하기]를 누르면 넘어간다 (사용자 2026-11-19).
+      // 탁자에는 봉투에서 끌어다 놓은 자료가 놓인다 (사용자 2026-11-24)
       return (
         <>
+          <Table v={v} canMove={!spectator} />
           <Chat v={v} canSend={!spectator} />
           {!spectator && (v.lastRound ? <HostChoice v={v} /> : <ReadyButton v={v} label="조사하기" />)}
         </>
@@ -68,6 +71,8 @@ export function Stage({
       return (
         <>
           {!spectator && <Accuse v={v} />}
+          {/* 지목 중에도 탁자를 보며 고르고, 봉투에서 더 낼 수 있다 (엔진은 지목 때도 공개를 받는다) */}
+          <Table v={v} canMove={!spectator} />
           <Chat v={v} canSend={!spectator} />
         </>
       );

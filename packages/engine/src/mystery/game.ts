@@ -12,6 +12,7 @@ import {
   type MysteryState,
 } from './types.js';
 import { accuse, grade, resolveAccusation } from './voting.js';
+import { place, reveal } from './table.js';
 
 /**
  * 머더 미스터리 한 판의 진행. 순수 함수만 — 시간·봇은 서버가 맡는다.
@@ -49,6 +50,7 @@ export function createMystery(config: MysteryConfig): MysteryState {
     searches: [],
     pending: {},
     revealed: [],
+    table: [],
     messages: [],
     votes: {},
     answers: {},
@@ -131,12 +133,10 @@ export function applyMystery(s: MysteryState, a: MysteryAction): MysteryActionRe
       if (s.phase !== 'discuss') return fail('wrong_phase');
       if (!lastRound(s)) return fail('not_last_round');
       return ok(enter(s, 'accuse'));
-    case 'reveal': {
-      if (s.phase !== 'discuss' && s.phase !== 'accuse') return fail('wrong_phase');
-      if (s.holder[a.clueId] !== me.id) return fail('invalid_target');
-      if (s.revealed.some((r) => r.clueId === a.clueId)) return ok(s);
-      return ok({ ...s, revealed: [...s.revealed, { clueId: a.clueId, by: me.id }] });
-    }
+    case 'reveal':
+      return reveal(s, me, a);
+    case 'place':
+      return place(s, me, a);
     case 'accuse':
       return accuse(s, me, a);
   }

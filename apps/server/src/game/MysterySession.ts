@@ -30,7 +30,11 @@ export type ClientMysteryAction =
   | { type: 'addRound' }
   | { type: 'conclude' }
   /** 배역 고르기: 이 배역을 맡는다 / roleId 가 null 이면 [다시 고르기] (2026-11-24) */
-  | { type: 'pickRole'; roleId: string | null };
+  | { type: 'pickRole'; roleId: string | null }
+  /** 봉투에서 탁자로 끌어다 놓은 공개: 놓은 자리(%) (사용자 2026-11-24) */
+  | { type: 'reveal'; clueId: string; x?: number; y?: number }
+  /** 탁자 위 자료 옮기기 */
+  | { type: 'place'; itemId: string; x: number; y: number };
 
 /** 배역 고르기 중의 진행 칸 이름 (대기실 다음, 대본 읽기 전) */
 export const CASTING_PHASE = 'casting';
@@ -360,7 +364,8 @@ function toEngine(id: string, a: Exclude<ClientMysteryAction, { type: 'pickRole'
     case 'move': return { type: 'move', playerId: id, locationId: a.locationId };
     case 'addRound': return { type: 'addRound', playerId: id };
     case 'conclude': return { type: 'conclude', playerId: id };
-    case 'reveal': return { type: 'reveal', playerId: id, clueId: a.clueId };
+    case 'reveal': return { type: 'reveal', playerId: id, clueId: a.clueId, ...('x' in a && a.x !== undefined && a.y !== undefined ? { x: a.x, y: a.y } : {}) };
+    case 'place': return { type: 'place', playerId: id, itemId: a.itemId, x: a.x, y: a.y };
     case 'accuse': return { type: 'accuse', playerId: id, targetId: a.targetId, ...(a.answer !== undefined ? { answer: a.answer } : {}) };
   }
 }

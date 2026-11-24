@@ -54,6 +54,7 @@ function mview(over: Partial<MysteryView> = {}, you: Partial<NonNullable<Mystery
     lastRound: false,
     canAddRound: false,
     revealed: [],
+    table: [],
     messages: [],
     result: null,
     ...over,
@@ -201,7 +202,9 @@ describe("MM_PLAY_01 progress lines in the chat (사용자 2026-10-20)", () => {
     room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
     room.emit("mview", mview({ phase: "investigate", round: 1, messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
     room.emit("mview", mview({ phase: "discuss", round: 1, messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
-    const lines = within(await screen.findByRole("region", { name: "대화" })).getAllByRole("listitem").map((li) => li.textContent);
+    // 토론에서는 탁자 아래로 대화 칸이 새로 그려지므로 토론 멘트가 뜬 뒤에 읽는다
+    await screen.findByText(/1라운드 토론이에요/);
+    const lines = within(screen.getByRole("region", { name: "대화" })).getAllByRole("listitem").map((li) => li.textContent);
     // 조사 시작 멘트는 없앰 (사용자 2026-10-23 "…문구 빼고")
     expect(lines.at(-2)).toContain("저는 집사예요.");
     expect(lines.at(-1)).toContain("1라운드 토론이에요");
@@ -781,7 +784,7 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
   });
 
   it("단서 tab holds my clue sheets; each tab keeps its own page", async () => {
-    const { room, user } = await open(mview({ phase: "discuss", round: 1 }, twoClues));
+    const { user } = await open(mview({ phase: "discuss", round: 1 }, twoClues));
     const { dlg, page } = await openFile(user);
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(page()).toHaveAccessibleName("개인 목표");
@@ -793,13 +796,12 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
     expect(page()).toHaveTextContent("1라운드 · 서재");
     expect(page()).not.toHaveTextContent("공개됨");
     expect(within(dlg).getByRole("button", { name: "이전 장" })).toBeDisabled();
-    await user.click(within(page()).getByRole("button", { name: "고친 유언장 공개" }));
-    expect(room.sentOf("reveal")[0]!.payload).toEqual({ clueId: "will" });
+    // 공개는 봉투에서 탁자로 끌어다 놓아서 한다: [공개] 버튼·"공개됨" 도장 없음 (사용자 2026-11-24)
+    expect(within(page()).queryByRole("button", { name: /공개$/ })).toBeNull();
     await user.click(within(dlg).getByRole("button", { name: "다음 장" }));
     expect(page()).toHaveAccessibleName("단서 2");
     expect(page()).toHaveTextContent("쓴 찻잔");
-    expect(page()).toHaveTextContent("공개됨");
-    expect(within(page()).queryByRole("button", { name: /공개$/ })).toBeNull();
+    expect(page()).not.toHaveTextContent("공개됨");
     // 사건 파일 탭으로 돌아가면 보던 장(개인 목표) 그대로
     await user.click(tab(dlg, /사건 파일/));
     expect(page()).toHaveAccessibleName("개인 목표");
@@ -921,15 +923,6 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
     expect(screen.getByRole("dialog", { name: "사건 파일" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "사건 파일" })).toBeNull());
-  });
-
-  it("revealing from the case file stamps the clue", async () => {
-    const { room, user } = await open(mview({ phase: "discuss", round: 1 }, twoClues));
-    const { dlg, page } = await openFile(user);
-    await user.click(tab(dlg, /단서/));
-    await user.click(within(page()).getByRole("button", { name: "고친 유언장 공개" }));
-    act(() => room.emit("mview", mview({ phase: "discuss", round: 1, revealed: [{ id: "will", text: "고친 유언장", by: "h1" }] }, { ...twoClues, clues: [{ ...twoClues.clues[0]!, revealed: true }, twoClues.clues[1]!] })));
-    expect(page()).toHaveTextContent("공개됨");
   });
 
   it("empty pages are skipped", async () => {

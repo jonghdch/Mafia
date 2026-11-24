@@ -132,7 +132,7 @@ describe("GAME_LINEUP_01 murder mystery", () => {
       viewerId: null, you: null, story: { id: "test-mansion", title: "저택 살인사건", intro: "", rounds: 2, map: { image: "test-mansion", locations: [] } },
       phase: "reading", round: 0,
       players: seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI, role: { id: "r", name: "정원사", profile: "" } })),
-      ready: [], moved: [], voted: [], revealed: [], messages: [], result: null,
+      ready: [], moved: [], voted: [], revealed: [], table: [], messages: [], result: null,
     } as unknown as MysteryView;
     room.emit("mview", v);
     renderApp("/r/ABCD", session);
@@ -170,7 +170,7 @@ describe("GAME_LINEUP_01 line above the cards (사용자 2026-10-23 \"카드 위
       story: { id: "test-mansion", title: "저택 살인사건", intro: "", rounds: 2, map: { locations: [] }, ...(storyLine ? { lineup: storyLine } : {}) },
       phase: "reading", round: 0,
       players: seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI, role: { id: "r", name: "정원사", profile: "" } })),
-      ready: [], moved: [], voted: [], revealed: [], messages: [], result: null,
+      ready: [], moved: [], voted: [], revealed: [], table: [], messages: [], result: null,
     } as unknown as MysteryView);
     renderApp("/r/ABCD", session);
     await screen.findByRole("list", { name: "참가자 카드" });

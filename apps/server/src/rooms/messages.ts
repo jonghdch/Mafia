@@ -29,14 +29,21 @@ export function parseGameAction(type: (typeof GAME_MESSAGES)[number], msg: unkno
 export function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg: unknown): ClientMysteryAction | null {
   const o = (msg && typeof msg === 'object' ? msg : {}) as Record<string, unknown>;
   const str = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 200;
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
   switch (type) {
     case 'move':
       return str(o.locationId) ? { type, locationId: o.locationId as string } : null;
     case 'search':
       // 길이는 엔진이 다시 본다 (100자)
       return str(o.text) ? { type, text: o.text as string } : null;
-    case 'reveal':
-      return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
+    case 'reveal': {
+      // 봉투에서 탁자로 끌어다 놓은 자리(x·y, %)는 있으면 둘 다 숫자 (사용자 2026-11-24). 범위는 엔진이 자른다
+      if (!str(o.clueId)) return null;
+      if (o.x === undefined && o.y === undefined) return { type, clueId: o.clueId as string };
+      return num(o.x) && num(o.y) ? { type, clueId: o.clueId as string, x: o.x as number, y: o.y as number } : null;
+    }
+    case 'place':
+      return str(o.itemId) && num(o.x) && num(o.y) ? { type, itemId: o.itemId as string, x: o.x as number, y: o.y as number } : null;
     case 'addRound':
     case 'conclude':
       return { type };

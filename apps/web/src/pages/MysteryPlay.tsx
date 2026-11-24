@@ -19,6 +19,7 @@ import { MysteryRole } from "./MysteryRole";
 import { useCountdown } from "../lib/useCountdown";
 import styles from "./MysteryPlay.module.css";
 import { Ending } from "./mystery/Ending";
+import { Envelope } from "./mystery/Envelope";
 import { FoundClues } from "./mystery/FoundClues";
 import { inRoom, lastPlace, withPersonaNames } from "./mystery/mysteryHelpers";
 import { Players } from "./mystery/Players";
@@ -40,7 +41,7 @@ export function phaseTitle(phase: MysteryPhase, round: number): string {
 
 /** MM_PLAY_01 머더 미스터리 게임. 서버가 내게 준 보기(mview)만 그린다 */
 export function MysteryPlay() {
-  const { state, actions } = useRoom();
+  const { state } = useRoom();
   const raw = state.mystery;
   const remaining = useCountdown(state.deadline, state.clockOffset);
   const [sheet, setSheet] = useState<"story" | "map" | "rules" | "case" | null>(null);
@@ -122,8 +123,10 @@ export function MysteryPlay() {
         <MysteryRules />
         <SheetClose onClose={() => setSheet(null)} />
       </Dialog>
-      <CaseFile v={named} open={sheet === "case"} onClose={() => setSheet(null)} onReveal={actions.reveal} />
+      <CaseFile v={named} open={sheet === "case"} onClose={() => setSheet(null)} />
       <FoundClues v={v} />
+      {/* 모은 자료는 늘 봉투에 (사용자 2026-11-24). 화면 오른쪽 아래, 참가자에게만 */}
+      <Envelope v={v} />
       {/* 머더 미스터리는 페르소나를 고르지 않으므로 roomCode 를 넘기지 않는다: 내 카드는 늘 프로필 카드 (사용자 2026-11-17) */}
       <PlayerCardDialog target={cardOf} onClose={() => setCardOf(null)} />
       {/* 오른쪽 칸(내 단서·공개된 단서)을 없애 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}

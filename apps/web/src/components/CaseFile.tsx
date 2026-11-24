@@ -200,11 +200,10 @@ function logPagesOf(v: MysteryView): Page[] {
 }
 
 /** 단서 탭: 내가 찾은 단서 한 장에 하나. 없으면 "아직 찾은 단서가 없어요." 한 장 */
-function cluePagesOf(v: MysteryView, onReveal: (clueId: string) => void): Page[] {
+function cluePagesOf(v: MysteryView): Page[] {
   const you = v.you!;
   const placeOf = (id: string) => v.story.map.locations.find((l) => l.id === id)?.name ?? "";
-  // 공개는 지금처럼 토론·지목 때만
-  const canReveal = v.phase === "discuss" || v.phase === "accuse";
+  // 공개는 봉투에서 탁자로 끌어다 놓아서 한다. 여기 [공개] 버튼·"공개됨" 도장은 없앴다 (사용자 2026-11-24)
   const pages: Page[] = [];
   if (you.clues.length === 0) {
     pages.push({
@@ -217,28 +216,12 @@ function cluePagesOf(v: MysteryView, onReveal: (clueId: string) => void): Page[]
     pages.push({
       id: `clue-${c.id}`,
       title: `단서 ${i + 1}`,
-      ...(c.revealed ? { stamp: "공개됨" } : {}),
       body: (
         <>
           <p className={styles.note}>
             {c.round}라운드 · {placeOf(c.locationId)}
           </p>
           <p className={`${styles.typed} ${styles.clue}`}>{c.text}</p>
-          {!c.revealed && canReveal && (
-            <div className={styles.revealRow}>
-              <button
-                type="button"
-                className={`${ui.button} ${styles.reveal}`}
-                aria-label={`${c.text} 공개`}
-                onClick={() => onReveal(c.id)}
-              >
-                공개
-              </button>
-              <span className={styles.note}>
-                모두가 볼 수 있게 공개된 단서에 올려요.
-              </span>
-            </div>
-          )}
         </>
       ),
     });
@@ -259,7 +242,7 @@ const TABS: { id: Tab; label: string }[] = [
  * (사용자 2026-10-23 "사건 파일 옆에 단서 넣고", "종이 넘김 버튼은 밖에 왼쪽 오른쪽 있게 해").
  * 사건 개요 장의 지도를 누르면 지도만 크게 띄운다. 그 창 밖을 누르면 확대만 닫히고, 한 번 더 누르면 사건 파일이 닫힌다.
  */
-export function CaseFile({ v, open, onClose, onReveal }: { v: FileView; open: boolean; onClose: () => void; onReveal: (clueId: string) => void }) {
+export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("file");
   const [at, setAt] = useState<Record<Tab, number>>({ file: 0, clues: 0, log: 0 });
   const [dir, setDir] = useState(0);
@@ -267,7 +250,7 @@ export function CaseFile({ v, open, onClose, onReveal }: { v: FileView; open: bo
   const prevRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ file: null, clues: null, log: null });
-  const pages = !v.you ? [] : tab === "file" ? pagesOf(v, setZoom) : tab === "clues" ? cluePagesOf(v, onReveal) : logPagesOf(v);
+  const pages = !v.you ? [] : tab === "file" ? pagesOf(v, setZoom) : tab === "clues" ? cluePagesOf(v) : logPagesOf(v);
   const count = pages.length;
   const i = Math.min(at[tab], Math.max(count - 1, 0));
   const flip = (d: -1 | 1) => {

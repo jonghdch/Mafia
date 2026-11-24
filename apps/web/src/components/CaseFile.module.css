@@ -424,14 +424,6 @@
   font-size: 17px;
   line-height: 1.7;
 }
-.revealRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-3);
-}
 .culprit {
   font-weight: 700;
   color: var(--stamp-red);

@@ -86,6 +86,10 @@ export function getMysteryView(s: MysteryState, viewerId: string | null): Myster
     canAddRound: s.phase === 'discuss' && lastRound(s) && s.rounds < MYSTERY_MAX_ROUNDS,
     voted: s.phase === 'accuse' ? Object.keys(s.votes) : [],
     revealed: s.revealed.map((r) => ({ id: r.clueId, text: clueText(r.clueId), by: r.by })),
+    table: s.table.map((p) => {
+      const f = s.finds.find((x) => x.clueId === p.id);
+      return { ...p, kind: 'clue' as const, text: clueText(p.id), round: f?.round ?? 0, locationId: f?.locationId ?? '' };
+    }),
     messages: s.messages.filter(wasThere).map(({ to: _, ...m }) => m),
     result: ended
       ? {
