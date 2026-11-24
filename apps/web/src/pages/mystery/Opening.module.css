@@ -1,0 +1,597 @@
+/* MM_PLAY_01 오프닝 (피그마 462:7624). 자리 값은 1440×900 프레임 기준이고, 화면 가운데(50%)에서 잰 거리로 둔다.
+   그래서 1440×900 에서 피그마와 같고, 더 크거나 작으면 가운데를 기준으로 모인다 */
+.scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: "Noto Sans KR", var(--font-sans, sans-serif);
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: #0b0808 url("/mystery/table-rug.webp") center / cover no-repeat;
+}
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.78) 100%);
+}
+.scene > * {
+  position: absolute;
+}
+
+/* 왼쪽 위: 제목 · 오프닝 (i) + 남은 시간 */
+.hud {
+  left: 28px;
+  top: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+}
+.title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dot {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-faint);
+}
+.phase {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.tag {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 4px;
+  padding: 6px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.timerDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* 위 가운데 음성 막대 */
+.voiceBar {
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  white-space: nowrap;
+}
+.voiceLabel {
+  font-size: 12px;
+  font-weight: 700;
+}
+.heard {
+  display: flex;
+  gap: 5px;
+}
+.heardDot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--color-surface);
+  border-radius: 12px;
+  background: var(--color-surface-strong, #282322);
+  font-size: 10px;
+  font-weight: 700;
+}
+.heardDot[data-me] {
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fcf7f7);
+}
+.heardDot[data-on] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 6px 1px rgba(217, 51, 51, 0.5);
+}
+.voiceWho {
+  font-size: 11px;
+  color: var(--color-accent-hover);
+}
+.voiceRule {
+  width: 1px;
+  height: 18px;
+  background: var(--color-border);
+}
+.voiceBtn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 15px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.voiceBtn[data-on] {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fcf7f7);
+}
+.voiceBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.voiceBtn:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 2px;
+}
+
+.leave {
+  right: 28px;
+  top: 12px;
+  z-index: 3;
+}
+
+/* 사회자 한 줄 */
+.narrator {
+  left: 50%;
+  top: 74px;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(760px, calc(100vw - 32px));
+  padding: 7px 16px 7px 14px;
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.narratorTag {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-accent-hover);
+}
+
+/* 사람: 캐릭터 카드 + 이름표 + 말풍선 */
+.people {
+  inset: 0;
+  pointer-events: none;
+}
+.person {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.person[data-slot="tl"] {
+  left: calc(50% - 502px);
+  top: calc(50% - 346px);
+}
+.person[data-slot="tr"] {
+  left: calc(50% + 418px);
+  top: calc(50% - 344px);
+  --tilt: -3deg;
+}
+.person[data-slot="bl"] {
+  left: calc(50% - 242px);
+  top: calc(50% + 192px);
+  --tilt: 3deg;
+}
+.person[data-slot="me"] {
+  left: calc(50% + 158px);
+  top: calc(50% + 190px);
+}
+.person[data-slot="ml"] {
+  left: calc(50% - 640px);
+  top: calc(50% - 60px);
+  --tilt: 2deg;
+}
+.pcard {
+  position: relative;
+  width: 84px;
+  height: 133.2px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5.4px;
+  background: #333;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+  transform: rotate(var(--tilt, 0deg));
+  font: inherit;
+  cursor: pointer;
+}
+.pcard[data-on] {
+  box-shadow: 0 0 30px rgba(229, 51, 51, 0.45), 0 0 0 3px #db3338, 0 0 0 1px #0d0a0a;
+}
+.pcard:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
+}
+.pcard > * {
+  position: absolute;
+}
+.pShade {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 30px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+.pcard::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 94.2px;
+  width: 100%;
+  height: 39px;
+  background: linear-gradient(to top, rgba(46, 46, 46, 0.72), rgba(46, 46, 46, 0));
+}
+.pLanyard {
+  left: 33.6px;
+  top: 5.4px;
+  width: 16.8px;
+  height: 3px;
+  border-radius: 1.5px;
+  background: #0b0808;
+}
+.pInitial {
+  left: 0;
+  right: 0;
+  top: 39px;
+  text-align: center;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  color: #717171;
+}
+.pCaption {
+  left: 0;
+  top: 108px;
+  width: 100%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+.pName {
+  font-size: 6px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.36px;
+  color: #f5f5f5;
+}
+.pRole {
+  font-size: 3.9px;
+  line-height: 1.6;
+  color: #cecece;
+}
+.pTexture {
+  inset: 0;
+  background: url("../../assets/card-texture.jpg") center / cover;
+  mix-blend-mode: multiply;
+}
+.nameTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.65);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bubble {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* 피그마: 글 폭 300 + 좌우 14 + 테두리 */
+  width: 330px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-accent);
+  border-radius: 12px;
+  background: rgba(15, 13, 13, 0.88);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.bubble[data-me] {
+  background: rgba(183, 49, 50, 0.92);
+  color: #fff;
+}
+/* 위 두 사람은 카드 옆, 아래 두 사람은 카드 위 (피그마 자리) */
+.person[data-slot="tl"] .bubble,
+.person[data-slot="ml"] .bubble {
+  left: 112px;
+  top: 20px;
+}
+.person[data-slot="tr"] .bubble {
+  right: calc(100% + 18px);
+  top: 46px;
+}
+.person[data-slot="bl"] .bubble {
+  left: -123px;
+  bottom: calc(100% + 8px);
+}
+.person[data-slot="me"] .bubble {
+  left: -141px;
+  bottom: calc(100% + 8px);
+}
+.bubbleMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.bubbleWho {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-accent-hover);
+}
+.bubble[data-me] .bubbleWho {
+  color: inherit;
+}
+.bubbleState {
+  font-size: 10px;
+  color: var(--color-text-faint);
+}
+.bubble[data-me] .bubbleState {
+  color: inherit;
+}
+.bubbleText {
+  font-size: 15px;
+  line-height: normal;
+  letter-spacing: -0.2px;
+  overflow-wrap: anywhere;
+}
+
+/* 가운데 사건 개요 종이 + 밀랍 도장 */
+.paper {
+  left: calc(50% - 222px);
+  top: calc(50% - 176px);
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 440px;
+  min-height: 190px;
+  padding: 50px 22px 20px;
+  background: url("/mystery/opening-paper.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 1.5px rgba(26, 15, 8, 0.18)) drop-shadow(0 1px 0.75px rgba(26, 15, 8, 0.45));
+  color: #29211a;
+  font-family: "Noto Serif KR", serif;
+}
+.seal {
+  position: absolute;
+  left: 50%;
+  top: -36px;
+  width: 86px;
+  height: 90.4px;
+  transform: translateX(-50%);
+}
+.paperTitle {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1c1610;
+}
+.paperText {
+  font-size: 13px;
+  line-height: 21px;
+}
+
+/* 아래: 소개 n/2 + [채팅 · 보내기] [다음으로] */
+.bottom {
+  left: calc(50% - 380px);
+  bottom: 18px;
+  z-index: 3;
+  width: 760px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.introCount {
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(20, 15, 15, 0.9);
+  font-size: 12px;
+  font-weight: 700;
+  color: #e9dfd3;
+}
+.inputRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chatForm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 4px 6px 4px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+.chatInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chatInput::placeholder {
+  color: var(--color-text-faint);
+}
+.chatInput:focus {
+  outline: none;
+}
+.chatForm:focus-within {
+  border-color: var(--color-accent-hover);
+}
+.send,
+.next {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.doneNote,
+.waiting {
+  flex: 1;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.waiting {
+  flex: none;
+}
+
+/* 오른쪽 가장자리 [기록] 탭 + 펼친 대화 기록 */
+.logTab {
+  right: 0;
+  top: 160px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border: 1px solid var(--color-border);
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: var(--color-surface);
+  box-shadow: -4px 4px 16px rgba(0, 0, 0, 0.4);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.logTab:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 2px;
+}
+.logChevron {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+}
+.logLabel {
+  font-size: 11px;
+  font-weight: 700;
+}
+.logCount {
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fcf7f7);
+  font-size: 10px;
+  font-weight: 700;
+}
+.log {
+  right: 48px;
+  top: 120px;
+  z-index: 4;
+  width: 340px;
+  max-height: calc(100% - 260px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: rgba(15, 13, 13, 0.94);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+}
+.log[hidden] {
+  display: none;
+}
+
+/* 오른쪽 아래 내 파일철 (닫힘, 20%만 보임). 누르면 사건 파일 */
+.folder {
+  left: calc(100% - 286px);
+  top: calc(100% - 85px);
+  z-index: 2;
+  width: 286px;
+  height: 381px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+.folder:hover {
+  transform: translateY(-10px);
+}
+.folder:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 4px;
+}
+.folderTilt {
+  position: absolute;
+  left: 15px;
+  top: 10px;
+  transform: rotate(-5deg) scale(1.2);
+  transform-origin: top left;
+  filter: drop-shadow(-3.6px -3.6px 7.2px rgba(0, 0, 0, 0.6));
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.level > i {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folder {
+    transition: none;
+  }
+}

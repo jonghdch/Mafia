@@ -193,13 +193,16 @@ describe("MM_ROLE_01 reading: role check (사용자 2026-10-20, 페르소나 선
 
 describe("MM_PLAY_01 progress lines in the chat (사용자 2026-10-20)", () => {
   it("posts the moderator lines into the chat feed as phases change", async () => {
-    const { room } = await open(mview());
+    const { room, user } = await open(mview());
     room.emit("mview", mview({ phase: "opening" }));
-    const feed = await screen.findByRole("region", { name: "대화" });
+    // 오프닝 (피그마 462:7624): 전체 대화는 오른쪽 [기록] 탭을 펼쳐서, 가운데 위 사회자 칸에는 마지막 멘트 첫 문장
+    await user.click(await screen.findByRole("button", { name: /기록/ }));
+    const feed = screen.getByRole("region", { name: "대화" });
     expect(within(feed).getByText(/한 사람씩 자기 배역을 소개해 주세요/).closest("li")).toHaveTextContent("사회자");
     expect(within(feed).getByText("회장이 서재에서 쓰러졌다.")).toBeInTheDocument();
-    // 안내 문구는 채팅창 밖에 따로 두지 않는다
-    expect(screen.getAllByText(/한 사람씩 자기 배역을 소개해 주세요/)).toHaveLength(1);
+    expect(screen.getByText("한 사람씩 자기 배역을 소개해 주세요.")).toBeInTheDocument();
+    // 사건 개요는 가운데 종이
+    expect(screen.getByRole("region", { name: "사건 개요" })).toHaveTextContent("회장이 서재에서 쓰러졌다.");
     room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
     room.emit("mview", mview({ phase: "investigate", round: 1, messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
     room.emit("mview", mview({ phase: "discuss", round: 1, messages: [{ round: 0, playerId: "ai1", text: "저는 집사예요." }] }));
@@ -541,6 +544,20 @@ describe("MM_PLAY_01 opening: two intro lines each (사용자 2026-10-20)", () =
     room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "h1", text: "a" }, { round: 0, playerId: "h1", text: "b" }] }, { introLeft: 0 }));
     expect(await screen.findByText(/소개를 다 했어요/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "메시지" })).not.toBeInTheDocument();
+  });
+
+  // 피그마 462:7624: 사람마다 카드·이름표, 마지막으로 한 말은 말풍선. 내 이름표는 "배역 · 나". 오른쪽 아래 내 파일철을 누르면 사건 파일
+  it("shows each person's card with their last line as a bubble; my folder opens the case file", async () => {
+    const { user } = await open(
+      mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "처음 말" }, { round: 0, playerId: "ai1", text: "집사 안개입니다." }] }, { introLeft: 2 }),
+    );
+    const people = screen.getByRole("list", { name: "참가자" });
+    expect(within(people).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(people).getByText("조카 · 나")).toBeInTheDocument();
+    expect(within(people).getByText("집사 안개입니다.")).toBeInTheDocument();
+    expect(within(people).queryByText("처음 말")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "사건 파일 열기" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("the moderator explains the two-line rule", async () => {

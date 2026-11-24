@@ -537,3 +537,11 @@
 .mark[data-right] {
   color: var(--color-success);
 }
+/* 오프닝 장면 위 오류 줄: 아래 입력 줄 바로 위 */
+.sceneError {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  z-index: 5;
+  transform: translateX(-50%);
+}

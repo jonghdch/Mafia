@@ -22,6 +22,7 @@ import { Ending } from "./mystery/Ending";
 import { Envelope } from "./mystery/Envelope";
 import { FoundClues } from "./mystery/FoundClues";
 import { inRoom, lastPlace, withPersonaNames } from "./mystery/mysteryHelpers";
+import { Opening } from "./mystery/Opening";
 import { Players } from "./mystery/Players";
 import { Stage } from "./mystery/Stage";
 
@@ -67,8 +68,13 @@ export function MysteryPlay() {
   if (v.phase === "reading") return <MysteryRole v={v} spectator={spectator} />;
   // 토론·지목은 탁자 장면: 카펫(Table 의 tableBackdrop)이 본문 뒤 화면 전체에 깔린다 (사용자 2026-11-24)
   const tableScene = v.phase === "discuss" || v.phase === "accuse";
+  // 오프닝은 머리줄·참가자 줄 없이 장면 하나 (피그마 462:7624, 사용자 2026-11-24)
+  const opening = v.phase === "opening";
   return (
     <div className={styles.page} data-scene={tableScene ? "table" : undefined}>
+      {opening && <Opening v={named} spectator={spectator} onRules={() => setSheet("rules")} onCase={() => setSheet("case")} onCard={setCardOf} />}
+      {!opening && (
+        <>
       <header className={`${styles.header} ${!v.you ? styles.headerMany : ""}`}>
         {/* 머리줄 = 왼쪽 제목 + (i) 규칙 · 한가운데 남은 시간 · 오른쪽 [나가기] (사용자 2026-10-23 "헤더의 규칙을 (i)로 바꾸고 저택 살인사건 · 3라운드 토론 바로 오른쪽에 둬. 타이머는 헤더의 한 가운데에 둬야함").
             세 칸 격자(1fr auto 1fr)라 양쪽 폭과 상관없이 시간이 정가운데. 제목이 길면 말줄임 */}
@@ -109,6 +115,8 @@ export function MysteryPlay() {
           ) : undefined
         }
       />
+        </>
+      )}
       {/* 읽기만 하는 창이라 바깥을 눌러도, [닫기]로도 닫힌다. 전에는 Esc 뿐이었다 (사용자 2026-10-22 "팝업 안꺼지는데") */}
       <Dialog dismissible open={sheet === "story"} onClose={() => setSheet(null)} title="사건 개요">
         <p className={styles.intro}>{v.story.intro}</p>
@@ -132,12 +140,18 @@ export function MysteryPlay() {
       {/* 머더 미스터리는 페르소나를 고르지 않으므로 roomCode 를 넘기지 않는다: 내 카드는 늘 프로필 카드 (사용자 2026-11-17) */}
       <PlayerCardDialog target={cardOf} onClose={() => setCardOf(null)} />
       {/* 오른쪽 칸(내 단서·공개된 단서)을 없애 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
+      {opening ? (
+        <div className={styles.sceneError}>
+          <ErrorLine error={state.lastError} />
+        </div>
+      ) : (
       <div className={`${styles.body} ${inRoom(v) && !browsing ? styles.bodyWide : ""}`}>
         <main className={styles.main}>
           {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />}
           <ErrorLine error={state.lastError} />
         </main>
       </div>
+      )}
     </div>
   );
 }

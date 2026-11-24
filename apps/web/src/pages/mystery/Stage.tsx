@@ -35,12 +35,8 @@ export function Stage({
         </section>
       );
     case "opening":
-      return (
-        <>
-          <Chat v={v} canSend={!spectator} />
-          {!spectator && <ReadyButton v={v} label="다음으로" />}
-        </>
-      );
+      // 오프닝은 Opening.tsx 장면이 그린다
+      return null;
     case "investigate": {
       // 장소에 가면 거기 있는 사람끼리만 대화 (사용자 2026-10-23).
       // 고르기 전에는 대화 칸이 없다 — 앞선 대화 읽기(2026-10-20)를 없앰 (사용자 2026-10-23 "이거 빼."). 가지 않는 관전자도 같다

@@ -10,6 +10,7 @@ import { useRoom } from "../lib/RoomContext";
 import { useCountdown } from "../lib/useCountdown";
 import roleStyles from "./GameRole.module.css";
 import styles from "./MysteryCasting.module.css";
+import { FolderCover } from "./mystery/FolderCover";
 
 /**
  * MM_ROLE_01 배역 고르기 (대본 읽기 전, 2026-11-24 "배역은 스스로 정하도록"). 피그마 "MM_ROLE_01 / 배역 선택" (468:7056).
@@ -56,30 +57,7 @@ export function MysteryCasting({ v, spectator }: { v: CastingView; spectator: bo
             const status = isMine ? "내 배역" : taker ? `${taker} 님이 골랐어요` : !r.open ? "이번 인원에서는 고를 수 없어요" : null;
             const cover = (
               <>
-                <span className={styles.roleName}>{r.name}</span>
-                <span className={styles.taker}>{taker ?? " "}</span>
-                <span className={styles.caseLabel}>사건명</span>
-                <span className={styles.caseName}>{v.story.title}</span>
-                <span className={styles.caseLine} aria-hidden="true" />
-                <span className={styles.sideTab} aria-hidden="true">
-                  <span>{v.story.title}</span>
-                </span>
-                <span className={styles.idCard} aria-hidden="true">
-                  <span className={styles.idShade} />
-                  <span className={styles.idLanyard} />
-                  <span className={styles.idInitial}>{(taker ?? r.name).slice(0, 1)}</span>
-                  <span className={styles.idCaption}>
-                    <span className={styles.idName}>{taker ?? r.name}</span>
-                    <span className={styles.idRole}>{r.name}</span>
-                  </span>
-                  <span className={styles.idTexture} />
-                </span>
-                <img className={styles.stamp} src="/mystery/stamp-confidential.webp" alt="" aria-hidden="true" />
-                <span className={styles.company} aria-hidden="true">
-                  <span className={styles.companyLine} />
-                  <span className={styles.companyName}>MUR-PIA Corporation</span>
-                  <span className={styles.companySub}>PROJECT LUMEN CORE</span>
-                </span>
+                <FolderCover title={r.name} sub={taker ?? ""} story={v.story.title} cardName={taker ?? r.name} cardRole={r.name} />
                 {status && <span className={`${styles.status} ${isMine ? styles.statusMine : ""}`}>{status}</span>}
               </>
             );
