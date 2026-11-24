@@ -14,7 +14,7 @@ const prefersReducedMotion = () => {
 
 /**
  * LOADING_01. 페이지 이동·방 접속을 기다리는 동안 화면 전체를 덮는다 (사용자 2026-10-23 "페이지 이동 중 로딩 시간동안 뜨는 화면").
- * 가운데 "머-피아" + 얇게 흐르는 막대. 움직임 줄이기 설정이면 막대가 멈춰 있다.
+ * 가운데 "머-피아" + 얇게 흐르는 막대 + 그 아래 상황 문구(v2.63). 움직임 줄이기 설정이면 막대가 멈춰 있다.
  */
 export function LoadingScreen({ label = "불러오는 중이에요" }: { label?: string }) {
   const [shown, setShown] = useState(false);
@@ -34,7 +34,7 @@ export function LoadingScreen({ label = "불러오는 중이에요" }: { label?:
       <span className={styles.track} aria-hidden="true">
         <span className={styles.bar} />
       </span>
-      <span className="sr-only">{label}</span>
+      <p className={styles.label}>{label}</p>
     </div>
   );
 }

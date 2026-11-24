@@ -23,6 +23,11 @@
   top: -0.062em;
   left: -0.029em;
 }
+/* 막대 아래 상황 문구 (v2.63): 흐린 작은 글씨 */
+.label {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
 /* 얇은 막대가 왼쪽에서 오른쪽으로 흐른다 */
 .track {
   position: relative;

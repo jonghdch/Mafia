@@ -27,6 +27,8 @@ describe("LoadingScreen", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveTextContent("불러오는 중이에요");
+    // v2.63: 상황 문구는 막대 아래에 눈에 보인다 (화면 읽기 전용이 아님)
+    expect(screen.getByText("불러오는 중이에요")).not.toHaveClass("sr-only");
     // 머-피아 글자는 꾸밈이라 읽지 않는다
     expect(status.querySelector("[aria-hidden='true']")).toHaveTextContent("머-피아");
   });
