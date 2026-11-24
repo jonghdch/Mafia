@@ -1,4 +1,5 @@
 import type { CastingView } from "@mafia/engine";
+import { useEffect, useState } from "react";
 import { ErrorLine } from "../components/ErrorLine";
 import { LeaveButton } from "../components/LeaveButton";
 import { PageShell } from "../components/PageShell";
@@ -12,8 +13,9 @@ import styles from "./MysteryCasting.module.css";
 
 /**
  * MM_ROLE_01 배역 고르기 (대본 읽기 전, 2026-11-24 "배역은 스스로 정하도록"). 피그마 "MM_ROLE_01 / 배역 선택" (468:7056).
- * 이야기의 배역(이름·공개 설정)을 보고 하나를 누르면 바로 내 배역이 된다. 먼저 누른 사람이 가져가고, 다른 배역을 누르면 바뀐다.
- * 모두 고르면 대본 읽기로, 시간이 다 되면 안 고른 사람은 남은 배역에 무작위. 범인은 배역이 다 정해진 뒤 정해진다.
+ * 배역마다 닫힌 파일철 표지(피그마 파일철 컴포넌트 383:650). 표지 맨 위는 배역 이름을 크게 (사용자 2026-11-24 "배역 이름 크게 하는게 더 나을듯").
+ * 파일철을 눌러 고르고 [이 배역으로 준비 완료]로 맡는다. 먼저 맡은 사람이 가져가고 [다시 고르기]로 내려놓는다.
+ * 모두 맡으면 대본 읽기로, 시간이 다 되면 안 고른 사람은 남은 배역에 무작위. 범인은 배역이 다 정해진 뒤 정해진다.
  */
 export function MysteryCasting({ v, spectator }: { v: CastingView; spectator: boolean }) {
   const { state, actions } = useRoom();
@@ -22,14 +24,18 @@ export function MysteryCasting({ v, spectator }: { v: CastingView; spectator: bo
   const mine = v.viewerId === null ? null : (v.players.find((p) => p.id === v.viewerId)?.roleId ?? null);
   const humans = v.players.filter((p) => !p.isAI).length;
   const ais = v.players.length - humans;
-  const picked = v.players.filter((p) => p.roleId !== null).length;
+  // 누른 파일철 (아직 맡지 않음). 맡은 배역이 바뀌면 그쪽으로 맞춘다
+  const [choice, setChoice] = useState<string | null>(mine);
+  useEffect(() => setChoice(mine), [mine]);
+  const chosen = v.roles.find((r) => r.id === choice);
+  const canConfirm = !!chosen && chosen.id !== mine && chosen.open && !chosen.takenBy;
 
   return (
     <PageShell
       title={`게임 준비 · ${v.story.title}`}
       center={
         <span className={roleStyles.timer} aria-label="남은 시간">
-          {remaining === null ? "" : `남은 시간 ${formatTime(remaining)}`}
+          {remaining === null ? "" : formatTime(remaining)}
         </span>
       }
       action={spectator ? <SpectatorLeave /> : <LeaveButton />}
@@ -37,7 +43,7 @@ export function MysteryCasting({ v, spectator }: { v: CastingView; spectator: bo
       <div className={styles.page}>
         <div className={styles.head}>
           <h2 className={styles.h2}>배역 고르기</h2>
-          <p className={ui.hint}>
+          <p className={styles.lead}>
             {spectator ? "참가자들이 배역을 고르는 중이에요." : "이번 사건에서 맡을 사람을 골라요. 먼저 고른 사람이 가져가요."}
           </p>
         </div>
@@ -45,28 +51,54 @@ export function MysteryCasting({ v, spectator }: { v: CastingView; spectator: bo
         <ul className={styles.grid} aria-label="배역 목록">
           {v.roles.map((r) => {
             const isMine = mine === r.id;
-            const taker = r.takenBy && !isMine ? nameOf(r.takenBy) : null;
-            const status = isMine ? "내 배역" : taker ? `${taker} 님이 골랐어요` : !spectator && !r.open ? "이번 인원에서는 고를 수 없어요" : null;
-            const body = (
+            const taker = r.takenBy ? nameOf(r.takenBy) : null;
+            const blocked = !isMine && (!!r.takenBy || !r.open);
+            const status = isMine ? "내 배역" : taker ? `${taker} 님이 골랐어요` : !r.open ? "이번 인원에서는 고를 수 없어요" : null;
+            const cover = (
               <>
-                <span className={styles.name}>{r.name}</span>
-                <span className={styles.profile}>{r.profile}</span>
+                <span className={styles.roleName}>{r.name}</span>
+                <span className={styles.taker}>{taker ?? " "}</span>
+                <span className={styles.caseLabel}>사건명</span>
+                <span className={styles.caseName}>{v.story.title}</span>
+                <span className={styles.caseLine} aria-hidden="true" />
+                <span className={styles.sideTab} aria-hidden="true">
+                  <span>{v.story.title}</span>
+                </span>
+                <span className={styles.idCard} aria-hidden="true">
+                  <span className={styles.idShade} />
+                  <span className={styles.idLanyard} />
+                  <span className={styles.idInitial}>{(taker ?? r.name).slice(0, 1)}</span>
+                  <span className={styles.idCaption}>
+                    <span className={styles.idName}>{taker ?? r.name}</span>
+                    <span className={styles.idRole}>{r.name}</span>
+                  </span>
+                  <span className={styles.idTexture} />
+                </span>
+                <img className={styles.stamp} src="/mystery/stamp-confidential.webp" alt="" aria-hidden="true" />
+                <span className={styles.company} aria-hidden="true">
+                  <span className={styles.companyLine} />
+                  <span className={styles.companyName}>MUR-PIA Corporation</span>
+                  <span className={styles.companySub}>PROJECT LUMEN CORE</span>
+                </span>
                 {status && <span className={`${styles.status} ${isMine ? styles.statusMine : ""}`}>{status}</span>}
               </>
             );
+            const cls = `${styles.folder} ${choice === r.id ? styles.picked : ""} ${blocked ? styles.blocked : ""}`;
             return (
-              <li key={r.id}>
+              <li key={r.id} className={styles.cell}>
                 {spectator ? (
-                  <div className={`${styles.card} ${r.takenBy ? styles.taken : ""}`}>{body}</div>
+                  <div className={cls}>{cover}</div>
                 ) : (
                   <button
                     type="button"
-                    className={`${styles.card} ${isMine ? styles.mine : ""} ${!r.open ? styles.taken : ""}`}
-                    aria-pressed={isMine}
-                    disabled={!r.open}
-                    onClick={() => !isMine && actions.pickRole(r.id)}
+                    className={cls}
+                    aria-label={`${r.name}${status ? `, ${status}` : ""}`}
+                    aria-pressed={choice === r.id}
+                    disabled={blocked}
+                    title={r.profile}
+                    onClick={() => setChoice(r.id)}
                   >
-                    {body}
+                    {cover}
                   </button>
                 )}
               </li>
@@ -75,14 +107,31 @@ export function MysteryCasting({ v, spectator }: { v: CastingView; spectator: bo
         </ul>
 
         <div className={styles.foot}>
-          <p className={ui.hint}>
+          <p className={styles.footNote}>
             사람 {humans}명{ais > 0 ? ` · AI ${ais}명` : ""} · 배역 {v.roles.length}개 중 {v.seats}개를 맡아요. 시간이 다 되면 남은 배역에서 무작위로 정해요.
-            {mine ? ` 지금 ${picked}/${v.seats}명이 골랐어요. 모두 고르면 대본 읽기가 시작돼요.` : ""}
           </p>
-          {!spectator && mine && (
-            <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => actions.pickRole(null)}>
-              다시 고르기
-            </button>
+          {!spectator && (
+            <div className={styles.footButtons}>
+              <button
+                type="button"
+                className={`${ui.button} ${ui.ghost}`}
+                disabled={!mine && choice === null}
+                onClick={() => {
+                  setChoice(null);
+                  if (mine) actions.pickRole(null);
+                }}
+              >
+                다시 고르기
+              </button>
+              <button
+                type="button"
+                className={`${ui.button} ${ui.primary}`}
+                disabled={!canConfirm}
+                onClick={() => chosen && actions.pickRole(chosen.id)}
+              >
+                이 배역으로 준비 완료
+              </button>
+            </div>
           )}
         </div>
         <ErrorLine error={state.lastError} />

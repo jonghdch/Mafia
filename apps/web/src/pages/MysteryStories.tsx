@@ -29,11 +29,10 @@ export function MysteryStories() {
                     className={styles.card}
                     style={s.image ? ({ "--card-image": `url("${s.image}")` } as React.CSSProperties) : undefined}
                   >
-                    {s.test && <span className={styles.testTag}>테스트</span>}
+                    {/* 왼쪽 위 상자 = 인원 (사용자 2026-11-24 "테스트 박스 말고 4~5로 넣어") */}
+                    <span className={styles.testTag}>{s.players.min === s.players.max ? `${s.players.min}명` : `${s.players.min}~${s.players.max}명`}</span>
                     <span className={styles.title}>{s.title}</span>
-                    <span className={styles.meta}>
-                      {s.players.min === s.players.max ? `${s.players.min}명` : `${s.players.min}~${s.players.max}명`} · {s.summary}
-                    </span>
+                    <span className={styles.meta}>{s.summary}</span>
                   </Link>
                 </li>
               ))}

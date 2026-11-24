@@ -80,14 +80,17 @@ describe("room create: murder mystery stories", () => {
     expect(await screen.findByText("스토리를 불러오지 못했어요")).toBeInTheDocument();
   });
 
-  it("a test story is marked 테스트 on its card", async () => {
+  // 카드 왼쪽 위 상자 = 인원 (사용자 2026-11-24 "테스트 박스 말고 4~5로 넣어")
+  it("the card box shows the player range, not 테스트", async () => {
     vi.spyOn(scenarios, "fetchScenarios").mockResolvedValue([
-      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "", players: { min: 4, max: 6 }, test: true },
+      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "폭풍우 치는 밤", players: { min: 4, max: 5 }, test: true },
     ]);
     seedProfile();
     renderApp("/create/mystery");
     const link = await screen.findByRole("link", { name: /저택 살인사건/ });
-    expect(within(link).getByText("테스트")).toBeInTheDocument();
+    expect(within(link).getByText("4~5명")).toBeInTheDocument();
+    expect(within(link).queryByText("테스트")).toBeNull();
+    expect(within(link).getByText("폭풍우 치는 밤")).toBeInTheDocument();
   });
 
   it("[방 만들기] creates a mystery room with the story and capacity, then opens it", async () => {

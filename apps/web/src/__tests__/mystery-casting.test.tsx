@@ -55,18 +55,24 @@ describe("MM_ROLE_01 casting: players pick their own role", () => {
     expect(screen.getByRole("heading", { level: 2, name: "배역 고르기" })).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "배역 목록" })).getAllByRole("listitem")).toHaveLength(5);
     expect(card("정원사")).toBeEnabled();
-    expect(card("정원사")).toHaveTextContent("장미 정원을 가꾼다.");
+    // 피그마 파일철 표지에는 공개 설정 글이 없다: 마우스를 올리면 보인다
+    expect(card("정원사")).toHaveAttribute("title", "장미 정원을 가꾼다.");
     expect(card("집사")).toBeDisabled();
     expect(card("집사")).toHaveTextContent("수아 님이 골랐어요");
     expect(card("화가")).toBeDisabled();
     expect(card("화가")).toHaveTextContent("이번 인원에서는 고를 수 없어요");
     expect(screen.getByText(/사람 2명 · AI 2명 · 배역 5개 중 4개를 맡아요/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "다시 고르기" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "다시 고르기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "이 배역으로 준비 완료" })).toBeDisabled();
   });
 
-  it("pressing a role sends pickRole; my role is marked and [다시 고르기] sends null", async () => {
+  // 피그마 468:7056: 파일철을 눌러 고르고 [이 배역으로 준비 완료]로 맡는다
+  it("pressing a folder picks it; [이 배역으로 준비 완료] sends pickRole; [다시 고르기] sends null", async () => {
     const { room, user } = await open(cast());
     await user.click(card("조카"));
+    expect(card("조카")).toHaveAttribute("aria-pressed", "true");
+    expect(room.sentOf("pickRole")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "이 배역으로 준비 완료" }));
     expect(room.sentOf("pickRole").map((s) => s.payload)).toEqual([{ roleId: "niece" }]);
     const mine = cast({
       roles: cast().roles.map((r) => (r.id === "niece" ? { ...r, takenBy: "h1" } : r)),
@@ -75,7 +81,7 @@ describe("MM_ROLE_01 casting: players pick their own role", () => {
     act(() => room.emit("mcast", mine));
     expect(card("조카")).toHaveAttribute("aria-pressed", "true");
     expect(card("조카")).toHaveTextContent("내 배역");
-    expect(screen.getByText(/지금 2\/4명이 골랐어요/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "이 배역으로 준비 완료" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "다시 고르기" }));
     expect(room.sentOf("pickRole").at(-1)!.payload).toEqual({ roleId: null });
   });
