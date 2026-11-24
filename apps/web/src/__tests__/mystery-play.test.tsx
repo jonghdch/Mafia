@@ -1,7 +1,7 @@
 import type { MysteryView } from "@mafia/engine";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EXP_KEY } from "../lib/exp";
 import { mysteryNarrate, toPlace } from "../lib/mysteryNarration";
 import { RoomSession } from "../lib/roomSession";
@@ -558,6 +558,23 @@ describe("MM_PLAY_01 opening: two intro lines each (사용자 2026-10-20)", () =
     expect(within(people).queryByText("처음 말")).toBeNull();
     await user.click(screen.getByRole("button", { name: "사건 파일 열기" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("a bubble closes 7 seconds after the line; a new line opens it again (사용자 2026-11-25)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { room } = await open(mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "집사 안개입니다." }] }, { introLeft: 2 }));
+      const people = screen.getByRole("list", { name: "참가자" });
+      expect(within(people).getByText("집사 안개입니다.")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(6900));
+      expect(within(people).getByText("집사 안개입니다.")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(200));
+      expect(within(people).queryByText("집사 안개입니다.")).toBeNull();
+      act(() => room.emit("mview", mview({ phase: "opening", messages: [{ round: 0, playerId: "ai1", text: "집사 안개입니다." }, { round: 0, playerId: "ai1", text: "열쇠는 제가 가져요." }] }, { introLeft: 2 })));
+      expect(within(people).getByText("열쇠는 제가 가져요.")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the moderator explains the two-line rule", async () => {

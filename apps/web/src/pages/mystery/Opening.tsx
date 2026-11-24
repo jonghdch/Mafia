@@ -17,6 +17,8 @@ import styles from "./Opening.module.css";
 
 /** 인물 자리 (피그마 462:7624 기준 1440×900, 화면 가운데에서 잰 거리). 내 자리는 늘 오른쪽 아래(피그마 "조카 · 나") */
 const SLOTS = ["tl", "tr", "bl", "me", "ml"] as const;
+/** 말풍선은 말한 뒤 7초만 (사용자 2026-11-25 "채팅 친 이후 7초 뒤에는 채팅 박스가 닫혔으면") */
+export const BUBBLE_MS = 7000;
 
 /**
  * MM_PLAY_01 오프닝 (피그마 "MM_PLAY_01 / 오프닝" 462:7624, 사용자 2026-11-24 "오프닝 화면도 피그마랑 다르고").
@@ -56,7 +58,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
   const free = SLOTS.filter((s) => s !== "me" || !me);
   others.forEach((p, i) => free[i] && seated.push({ p, slot: free[i]! }));
   if (me) seated.push({ p: me, slot: "me" });
-  const lastLine = (id: string) => [...v.messages].reverse().find((m) => m.playerId === id)?.text ?? null;
+  const bubbles = useBubbles(v.messages);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -151,7 +153,7 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
           const mine = p.id === v.viewerId;
           const talking = speaking.has(p.id);
           const interim = mine && speech.interim ? speech.interim : null;
-          const line = interim ?? lastLine(p.id);
+          const line = interim ?? bubbles[p.id] ?? null;
           return (
             <li key={p.id} className={styles.person} data-slot={slot}>
               <button
@@ -248,6 +250,40 @@ export function Opening({ v, spectator, onRules, onCase, onCard }: {
       )}
     </div>
   );
+}
+
+/**
+ * 사람마다 마지막 말을 처음 본 때부터 BUBBLE_MS 동안만 돌려준다. 새로 말하면 다시 7초.
+ * 시각은 내 화면 기준 (서버 시각이 아니라 받은 때, Claude 판단)
+ */
+function useBubbles(messages: Named["messages"]): Record<string, string> {
+  const [seen, setSeen] = useState<Record<string, { i: number; text: string; at: number }>>({});
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const last: Record<string, { i: number; text: string }> = {};
+    messages.forEach((m, i) => (last[m.playerId] = { i, text: m.text }));
+    setSeen((cur) => {
+      let changed = false;
+      const next = { ...cur };
+      for (const [id, l] of Object.entries(last)) {
+        if (cur[id]?.i === l.i) continue;
+        next[id] = { ...l, at: Date.now() };
+        changed = true;
+      }
+      return changed ? next : cur;
+    });
+    setNow(Date.now());
+  }, [messages]);
+  // 가장 먼저 닫힐 말풍선 때에 맞춰 한 번 다시 그린다
+  useEffect(() => {
+    const ends = Object.values(seen).map((b) => b.at + BUBBLE_MS).filter((t) => t > now);
+    if (ends.length === 0) return;
+    const t = setTimeout(() => setNow(Date.now()), Math.min(...ends) - now);
+    return () => clearTimeout(t);
+  }, [seen, now]);
+  const out: Record<string, string> = {};
+  for (const [id, b] of Object.entries(seen)) if (now - b.at < BUBBLE_MS) out[id] = b.text;
+  return out;
 }
 
 /** 말하는 중 막대 (피그마 voice/level 342:2005) */
