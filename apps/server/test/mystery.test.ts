@@ -39,22 +39,20 @@ async function makeFull(n: number, over: Record<string, unknown> = {}) {
   return { room, host, guests, all: [host, ...guests] };
 }
 
-/** 사람 자리 하나를 매 단계 간단히 움직인다: 준비 · 서재로 이동 · (범인 쪽이면) 숨기지 않기 · 첫 후보 지목 */
-async function drive(c: TestClient) {
+/** 사람 자리 하나를 매 단계 간단히 움직인다: 준비 · 서재로 이동 · (방장이면) 마지막 토론에서 결론 · 첫 후보 지목 */
+async function drive(c: TestClient, { host = false } = {}) {
   let key = '';
   for (;;) {
     const v = last(c);
     if (v?.phase === 'ended') return;
     if (v) {
       const me = v.players.find((p) => p.id === v.viewerId)!;
-      const k = `${v.phase}|${v.round}|${v.moved.length}|${v.you?.hideDecided}`;
+      const k = `${v.phase}|${v.round}|${v.moved.length}`;
       if (k !== key) {
         key = k;
-        if (v.phase === 'reading' || v.phase === 'opening' || v.phase === 'discuss') c.send('ready');
+        if (v.phase === 'reading' || v.phase === 'opening' || (v.phase === 'discuss' && !v.lastRound)) c.send('ready');
+        if (v.phase === 'discuss' && v.lastRound && host) c.send('conclude');
         if (v.phase === 'investigate' && !v.moved.includes(me.id)) c.send('move', { locationId: 'study' });
-        if (v.phase === 'investigate' && v.moved.includes(me.id)) {
-          if ((v.you!.culprit || v.you!.accomplice) && !v.you!.hideDecided) c.send('hide', { clueId: null });
-        }
         if (v.phase === 'accuse' && !v.voted.includes(me.id)) {
           const pool = v.players.map((p) => p.id).filter((id) => id !== me.id);
           // 범인 쪽이 아니면 동기·수단·수법을 적는다 (사용자 2026-11-17)
@@ -117,7 +115,7 @@ describe('mystery room', () => {
     await waitFor(() => room.state.seats.length === 4);
     host.send('start');
     await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
-    await drive(host);
+    await drive(host, { host: true });
     expect(last(host)!.result!.scores).toHaveLength(4);
     const bots = (room.state.seats.toJSON() as any[]).filter((x) => x.isAI).map((x) => x.id);
     const searches: { playerId: string; text: string }[] = (room as any).session.snapshot.searches;
@@ -138,7 +136,7 @@ describe('mystery room', () => {
     // 마피아 view 는 오지 않는다
     expect(host.of('view')).toEqual([]);
 
-    await Promise.all(all.map((c) => drive(c)));
+    await Promise.all(all.map((c, i) => drive(c, { host: i === 0 })));
     const end = last(host)!;
     expect(end.result).not.toBeNull();
     expect(end.result!.scores).toHaveLength(4);
@@ -151,6 +149,23 @@ describe('mystery room', () => {
       else expect(y.answer).toMatchObject({ motive: '해고', means: '가위', method: '밀쳤다', marks: expect.any(Object) });
     }
     for (const c of all) expect(c.errors()).toEqual([]);
+  }, 20_000);
+
+  // 마지막 토론의 [다음 라운드]·[결론 내리기]는 방장만 (사용자 2026-11-19)
+  it('only the host can add a round or conclude', async () => {
+    const { room, host, guests } = await makeFull(4);
+    host.send('start');
+    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    const session: any = (room as any).session;
+    // 마지막 토론으로 바로 옮긴다
+    session.state = { ...session.snapshot, phase: 'discuss', round: 2 };
+    guests[0]!.send('conclude');
+    guests[0]!.send('addRound');
+    await waitFor(() => guests[0]!.errors().filter((e) => e === 'not_host').length === 2, 5000, 'not_host');
+    expect(session.snapshot.phase).toBe('discuss');
+    host.send('addRound');
+    await waitFor(() => session.snapshot.phase === 'investigate', 5000, 'added');
+    expect(session.snapshot).toMatchObject({ round: 3, rounds: 3 });
   }, 20_000);
 
   // 새 조사 방식 (사용자 2026-10-23): 장소를 고르고 행동을 글로. 키가 없는 테스트에서는 숨은 자리 낱말로 판정한다
@@ -166,7 +181,7 @@ describe('mystery room', () => {
     const story = getScenario('test-mansion')!;
     const session: any = (room as any).session;
     const placements: Record<string, string> = session.snapshot.setup.placements;
-    const [clueId, loc] = Object.entries(placements).find(([id]) => story.clues.find((c) => c.id === id)!.round === 1)!;
+    const [clueId, loc] = Object.entries(placements)[0]!;
     const clue = story.clues.find((c) => c.id === clueId)!;
     const other = story.map.locations.find((l) => l.id !== loc)!.id;
     host.send('move', { locationId: loc });
@@ -176,7 +191,6 @@ describe('mystery room', () => {
     host.send('search', { text: `${clue.spots[loc]}을 열어 본다` });
     await waitFor(() => last(host)!.you!.searches.length === 1, 5000, 'judged');
     expect(last(host)!.you!.searches[0]!.clue).toEqual({ id: clueId, text: clue.text });
-    expect(last(host)!.you!.triesLeft).toBe(2);
     host.send('speak', { text: '여기 뭐가 있어요' });
     await waitFor(() => last(guests[0]!)!.messages.some((m) => m.text === '여기 뭐가 있어요'), 5000, 'place chat');
     await sleep(100);
@@ -219,26 +233,15 @@ describe('mystery room', () => {
     expect(host.errors()).toEqual(['wrong_mode', 'game_started']);
   });
 
-  it('persona: during reading a player sets a persona name/photo that everyone sees on the seat; only then', async () => {
+  // 머더 미스터리는 페르소나 선택을 없앴다 (사용자 2026-11-17)
+  it('persona is refused in a mystery game', async () => {
     const { host } = await makeFull(4);
-    host.send('persona', { name: '에이다' });
-    await waitFor(() => host.errors().length === 1);
-    expect(host.errors()).toEqual(['not_in_game']);
     host.send('start');
     await waitFor(() => last(host)?.phase === 'reading');
-    const photo = 'data:image/png;base64,iVBORw0KGgo=';
-    host.send('persona', { name: '  에이다  ', photo, intro: '비밀 소개', personality: '숨길 성격' });
-    const seat = () => (host.room.state.seats.toJSON() as any[]).find((x) => x.id === host.seatId());
-    await waitFor(() => seat()?.personaName === '에이다');
-    expect(seat().personaPhoto).toBe(photo);
-    expect(JSON.stringify(host.room.state.toJSON())).not.toMatch(/비밀 소개|숨길 성격/);
-    // 내 프로필로 되돌리기
-    host.send('persona', null);
-    await waitFor(() => seat()?.personaName === '');
-    host.send('persona', { name: '' });
-    host.send('persona', { name: 'x'.repeat(30) });
-    await waitFor(() => host.errors().length === 3);
-    expect(host.errors().slice(1)).toEqual(['invalid_payload', 'invalid_payload']);
+    host.send('persona', { name: '에이다' });
+    await waitFor(() => host.errors().includes('wrong_mode'));
+    const seat = (host.room.state.seats.toJSON() as any[]).find((x) => x.id === host.seatId());
+    expect(seat.personaName).toBe('');
   });
 
   // 마피아 페르소나도 공개 (사용자 2026-10-24 "공개로 바꿈", 2026-10-19 "본인만 보는 캐릭터"를 뒤집음): 이름·사진만, 직업 확인 때만

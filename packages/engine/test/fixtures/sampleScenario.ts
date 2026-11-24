@@ -11,7 +11,6 @@ export const sampleScenario: Scenario = {
   summary: '테스트용 사건',
   intro: '저택 주인이 서재에서 쓰러진 채 발견되었다.',
   players: { min: 4, max: 5 },
-  rounds: 3,
   map: {
     locations: [
       { id: 'study', name: '서재', x: 20, y: 20 },
@@ -47,10 +46,10 @@ export const sampleScenario: Scenario = {
     },
   ],
   clues: [
-    { id: 'mud', round: 1, text: '서재 바닥에 흙 발자국이 있다.', fact: '정원사의 신발', pointsTo: 'gardener', cases: ['gardener'], locations: ['study', 'garden'], spots: { study: '창가 바닥', garden: '화단 옆 흙길' } },
-    { id: 'shears', round: 2, text: '창고에 날이 젖은 정원 가위가 있다.', fact: '정원사의 도구', pointsTo: 'gardener', cases: ['gardener'], locations: ['cellar'], spots: { cellar: '공구 선반' } },
-    { id: 'pills', round: 1, text: '주방 서랍에 수면제 빈 통이 있다.', fact: '집사가 산 약', pointsTo: 'butler', cases: ['butler'], locations: ['kitchen', 'cellar'], spots: { kitchen: '찬장 서랍', cellar: '약 상자' } },
-    { id: 'cup', round: 2, text: '서재 찻잔에서 쓴 냄새가 난다.', fact: '집사가 탄 차', pointsTo: 'butler', cases: ['butler'], locations: ['study'], spots: { study: '책상 위 찻잔' } },
-    { id: 'will', round: 1, text: '고친 유언장 초안이 있다.', fact: '유산 분배가 바뀌었다', pointsTo: null, locations: ['study', 'cellar'], spots: { study: '책상 서랍', cellar: '낡은 궤짝' } },
+    { id: 'mud', text: '서재 바닥에 흙 발자국이 있다.', fact: '정원사의 신발', pointsTo: 'gardener', cases: ['gardener'], locations: ['study', 'garden'], spots: { study: '창가 바닥', garden: '화단 옆 흙길' } },
+    { id: 'shears', text: '창고에 날이 젖은 정원 가위가 있다.', fact: '정원사의 도구', pointsTo: 'gardener', cases: ['gardener'], locations: ['cellar'], spots: { cellar: '공구 선반' } },
+    { id: 'pills', text: '주방 서랍에 수면제 빈 통이 있다.', fact: '집사가 산 약', pointsTo: 'butler', cases: ['butler'], locations: ['kitchen', 'cellar'], spots: { kitchen: '찬장 서랍', cellar: '약 상자' } },
+    { id: 'cup', text: '서재 찻잔에서 쓴 냄새가 난다.', fact: '집사가 탄 차', pointsTo: 'butler', cases: ['butler'], locations: ['study'], spots: { study: '책상 위 찻잔' } },
+    { id: 'will', text: '고친 유언장 초안이 있다.', fact: '유산 분배가 바뀌었다', pointsTo: null, locations: ['study', 'cellar'], spots: { study: '책상 서랍', cellar: '낡은 궤짝' } },
   ],
 };

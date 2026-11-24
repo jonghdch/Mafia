@@ -63,8 +63,6 @@ export interface CulpritCase {
 
 export interface Clue {
   id: string;
-  /** 풀리는 라운드 (1부터) */
-  round: number;
   /** 플레이어에게 보이는 기본 문장 (AI 가 각색한다) */
   text: string;
   /** 시스템용 사실 메모 (플레이어에게 보이지 않는다) */
@@ -95,8 +93,6 @@ export interface Scenario {
   /** 참가자 소개 화면 카드 위 한 줄 (선택, 80자 이내). 없으면 기본 문구 (사용자 2026-10-23 "머더 미스터리 스토리 각각에서 나오는 문구 다 다르게") */
   lineup?: string;
   players: { min: number; max: number };
-  /** 조사↔토론 라운드 수. 3 (사용자 2026-10-20 "2라운드로 진행하면 안될 것 같아") */
-  rounds: number;
   map: { image?: string; locations: MapLocation[] };
   roles: ScenarioRole[];
   culprits: CulpritCase[];
@@ -106,8 +102,6 @@ export interface Scenario {
 const MIN_CULPRIT_CLUES = 2;
 /** 참가자 소개 문구 최대 길이 */
 export const LINEUP_MAX = 80;
-/** 한 판 30~40분에 맞춘 라운드 수 (사용자 2026-10-20) */
-export const ROUNDS = 3;
 
 /** 형식 검사. 빈 배열이면 통과. 문장은 작가가 바로 고칠 수 있게 칸 경로를 앞에 붙인다 */
 export function validateScenario(s: Scenario): string[] {
@@ -118,7 +112,6 @@ export function validateScenario(s: Scenario): string[] {
 
   if (!s.id || !s.title) errs.push('id·title: 비어 있어요');
   if (s.lineup !== undefined && (!s.lineup.trim() || s.lineup.length > LINEUP_MAX)) errs.push(`lineup: 1~${LINEUP_MAX}자`);
-  if (s.rounds !== ROUNDS) errs.push(`rounds: ${ROUNDS}`);
   dupes(s.roles.map((r) => r.id)).forEach((d) => errs.push(`roles: 겹치는 id ${d}`));
   dupes(s.map.locations.map((l) => l.id)).forEach((d) => errs.push(`map.locations: 겹치는 id ${d}`));
   dupes(s.clues.map((c) => c.id)).forEach((d) => errs.push(`clues: 겹치는 id ${d}`));
@@ -152,7 +145,6 @@ export function validateScenario(s: Scenario): string[] {
   }
 
   for (const cl of s.clues) {
-    if (!Number.isInteger(cl.round) || cl.round < 1 || cl.round > s.rounds) errs.push(`clues.${cl.id}.round: 1~${s.rounds}`);
     if (cl.locations.length === 0) errs.push(`clues.${cl.id}.locations: 비어 있어요`);
     for (const l of cl.locations) if (!locIds.has(l)) errs.push(`clues.${cl.id}.locations: 없는 장소 ${l}`);
     for (const l of cl.locations) if (!cl.spots?.[l]?.trim()) errs.push(`clues.${cl.id}.spots.${l}: 숨은 자리가 비어 있어요`);

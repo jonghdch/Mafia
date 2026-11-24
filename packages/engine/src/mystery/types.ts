@@ -6,22 +6,23 @@ import type { PlayerSeat } from '../types.js';
 export type MysteryPhase = 'reading' | 'opening' | 'investigate' | 'discuss' | 'accuse' | 'ended';
 
 /**
- * 단계별 길이(초). 한 판을 다 채우면 약 35분 (사용자 2026-10-20 "30분에서 40분으로 잡자").
- * 서버가 초 단위를 곱한다. 모두 준비하면 일찍 넘어간다
+ * 단계별 길이(초). 서버가 초 단위를 곱한다. 모두 누르면 일찍 넘어간다
+ * (사용자 2026-11-19 "조사 시간은 8분, 토론 시간은 10분 … 원하면 다음으로 넘길 수 있게")
  */
 export const MYSTERY_SECONDS: Readonly<Record<Exclude<MysteryPhase, 'ended'>, number>> = {
   reading: 240,
   opening: 240,
-  /** 장소에서 대화하고 행동을 글로 써 2~3번 판정받는 시간 (사용자 2026-10-23 새 조사 방식, 90 → 150초) */
-  investigate: 150,
-  discuss: 360,
+  investigate: 480,
+  discuss: 600,
   accuse: 180,
 };
 
 /** 오프닝 자기소개는 한 사람당 두 줄. 모두 다 쓰면 바로 조사로 (사용자 2026-10-20) */
 export const OPENING_LINES = 2;
-/** 조사 한 라운드에 할 수 있는 행동 수 */
-export const SEARCH_TRIES = 3;
+/** 기본 라운드 수. 마지막 토론에서 방장이 [다음 라운드]를 누르면 한 라운드 더 (사용자 2026-11-19) */
+export const MYSTERY_ROUNDS = 2;
+/** [다음 라운드]로 늘릴 수 있는 최대 라운드 수 */
+export const MYSTERY_MAX_ROUNDS = 3;
 /** 행동 글 길이 */
 export const SEARCH_TEXT_MAX = 100;
 /** 판정 묘사 길이 (서버가 자른다) */
@@ -35,8 +36,10 @@ export interface MysteryMessage {
   round: number;
   playerId: string;
   text: string;
-  /** 조사 중 장소 대화: 그 라운드에 이 장소에 있던 사람만 본다 (사용자 2026-10-23). 없으면 모두 */
+  /** 조사 중 장소 대화: 말한 장소 (사용자 2026-10-23). 없으면 모두에게 */
   locationId?: string;
+  /** 장소 대화를 받은 사람 = 말할 때 그 장소에 있던 사람 (말한 사람 포함). 떠난 사람·나중에 온 사람은 못 본다 */
+  to?: string[];
 }
 
 /** 조사 행동 하나: 플레이어가 쓴 글과 판정 결과 */
@@ -72,18 +75,16 @@ export interface MysteryState {
   phase: MysteryPhase;
   /** 0 = 조사 전(대본·오프닝), 1부터 라운드 */
   round: number;
+  /** 이번 판의 라운드 수. MYSTERY_ROUNDS 에서 시작해 [다음 라운드]마다 1씩 (최대 MYSTERY_MAX_ROUNDS) */
+  rounds: number;
   players: MysteryPlayer[];
   ready: string[];
-  /** 이번 라운드 이동: playerId → locationId */
+  /** 지금 있는 장소: playerId → locationId. 조사 중에는 자유롭게 옮긴다 (사용자 2026-11-19) */
   moves: Record<string, string>;
-  /** 이번 라운드에 숨김·넘김을 정한 범인 쪽 */
-  hideDecided: string[];
-  /** 지난 라운드까지의 이동 기록 */
+  /** 이동 기록 (옮길 때마다 한 줄) */
   visits: { round: number; playerId: string; locationId: string }[];
-  /** 숨겨진 단서 → 숨긴 사람. 엔딩까지 아무도 못 찾는다 */
-  hidden: Record<string, string>;
-  /** 단서 → 가진 사람들 (찾은 순서) */
-  holders: Record<string, string[]>;
+  /** 단서 → 가진 사람. 단서는 하나뿐이라 한 명 (사용자 2026-11-24) */
+  holder: Record<string, string>;
   /** 단서를 찾은 라운드·장소 (가진 사람별) */
   finds: { clueId: string; playerId: string; round: number; locationId: string }[];
   /** 조사 행동 기록 (판정이 끝난 것) */
@@ -118,9 +119,9 @@ export interface MysteryScore {
 export interface MysteryResult {
   culpritId: string;
   accompliceId: string | null;
-  /** 팀전: 최종 지목된 사람(동률·무표면 null) / 개인전: 단독 최다 지목자(없으면 null) */
+  /** 가장 많이 지목된 사람 (동률·무표면 null) */
   accused: string | null;
-  /** 범인이 잡혔나 (팀전: 지목됨, 개인전: 단독 최다 지목) */
+  /** 범인이 가장 많이 지목됐나 */
   caught: boolean;
   winners: string[];
   scores: MysteryScore[];
@@ -139,11 +140,13 @@ export type MysteryAction =
   | { type: 'search'; playerId: string; text: string }
   /** 서버만: 판정 결과. failed = 판정하지 못함(횟수를 쓰지 않는다) */
   | { type: 'searchResult'; playerId: string; clueId: string | null; narration: string; failed?: boolean }
-  /** 범인 쪽만, 이동한 뒤. null = 숨기지 않음 */
-  | { type: 'hide'; playerId: string; clueId: string | null }
   | { type: 'reveal'; playerId: string; clueId: string }
-  /** 첫 지목엔 범인 쪽이 아니면 answer 가 있어야 한다. 재투표엔 지목만 */
+  /** 범인 쪽이 아니면 answer 가 있어야 한다 */
   | { type: 'accuse'; playerId: string; targetId: string; answer?: MysteryAnswer }
+  /** 마지막 토론에서 방장만 (방장인지는 서버가 본다): 한 라운드 더 */
+  | { type: 'addRound'; playerId: string }
+  /** 마지막 토론에서 방장만: [결론 내리기] → 범인 지목 */
+  | { type: 'conclude'; playerId: string }
   /** 서버만, 끝난 뒤 한 번: 지목 답 채점 결과 */
   | { type: 'grade'; marks: Record<string, MysteryMarks> };
 
@@ -154,14 +157,12 @@ export type MysteryError =
   | 'unknown_player'
   | 'invalid_target'
   | 'invalid_text'
-  | 'already_moved'
   | 'not_moved'
-  | 'already_decided'
-  | 'wrong_role'
+  | 'not_last_round'
+  | 'max_rounds'
   | 'invalid_answer'
   | 'wrong_mode'
   | 'chat_limit'
-  | 'no_tries'
   | 'busy';
 
 export type MysteryActionResult = { ok: true; state: MysteryState } | { ok: false; error: MysteryError };
@@ -202,20 +203,13 @@ export interface MysteryView {
     /** 범인 쪽만: 이번 사건 */
     case?: { motive: string; weapon: string; method: string; timeline: string[]; cover: string[] };
     move: string | null;
-    /** 범인 쪽만, 이동한 뒤: 숨길 수 있는 단서 */
-    hideOptions: { id: string; text: string }[];
-    hideDecided: boolean;
     /** 오프닝에서 더 쓸 수 있는 소개 줄 수 (오프닝이 아니면 0) */
     introLeft: number;
-    /** 내가 숨긴 단서 */
-    hid: { id: string; text: string }[];
     clues: MysteryClueView[];
     /** 라운드마다 내가 간 곳과 거기서 본 사람 */
     seen: { round: number; locationId: string; with: string[] }[];
     /** 조사 중: 지금 나와 같은 장소에 있는 사람 (바로 보인다, 사용자 2026-10-23) */
     here: string[];
-    /** 조사 중: 이번 라운드에 남은 행동 수 */
-    triesLeft: number;
     /** 판정을 기다리는 내 행동 글. 없으면 null */
     searching: string | null;
     /** 내 행동과 판정 결과 (모든 라운드). 찾은 단서는 원문 그대로 */
@@ -225,8 +219,12 @@ export interface MysteryView {
     answer: (MysteryAnswer & { marks: MysteryMarks | null }) | null;
   } | null;
   ready: string[];
-  /** 이번 라운드에 이동을 마친 사람 (어디로 갔는지는 안 보인다) */
+  /** 이번 라운드에 장소에 간 사람 (어디로 갔는지는 안 보인다) */
   moved: string[];
+  /** 마지막 라운드 토론인가: 방장이 [다음 라운드]·[결론 내리기]를 고른다 */
+  lastRound: boolean;
+  /** 지금 [다음 라운드]로 한 라운드 더 할 수 있나 */
+  canAddRound: boolean;
   voted: string[];
   revealed: { id: string; text: string; by: string }[];
   messages: MysteryMessage[];
@@ -238,7 +236,7 @@ export interface MysteryView {
     method: string;
     timeline: string[];
     ending: string;
-    clues: { id: string; text: string; locationId: string | null; holders: string[]; hidden: boolean; pointsTo: string | null }[];
+    clues: { id: string; text: string; locationId: string | null; holder: string | null; pointsTo: string | null }[];
     roles: { playerId: string; roleId: string; secret: string }[];
     votes: Record<string, MysteryVote>;
   }) | null;

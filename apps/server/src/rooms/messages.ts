@@ -35,11 +35,11 @@ export function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg:
     case 'search':
       // 길이는 엔진이 다시 본다 (100자)
       return str(o.text) ? { type, text: o.text as string } : null;
-    case 'hide':
-      if (o.clueId === null || o.clueId === undefined) return { type, clueId: null };
-      return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
     case 'reveal':
       return str(o.clueId) ? { type, clueId: o.clueId as string } : null;
+    case 'addRound':
+    case 'conclude':
+      return { type };
     case 'accuse':
       if (!str(o.targetId)) return null;
       // 지목 답(동기·수단·수법). 있으면 세 칸 모두 글이어야 한다. 길이·필요 여부는 엔진이 본다 (100자)

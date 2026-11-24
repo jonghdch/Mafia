@@ -30,17 +30,12 @@ describe('validateScenario', () => {
     expect(validateScenario(s)).toContain(`map.locations.${s.map.locations[1]!.id}.image: "/" 나 https:// 로 시작하는 주소만`);
   });
 
-  it('reports missing ids, bad rounds and unknown references', () => {
+  it('reports missing ids and unknown references', () => {
     const s = clone();
-    s.rounds = 4;
     s.clues[0]!.locations = ['nowhere'];
     s.clues[1]!.pointsTo = 'ghost';
     s.culprits[0]!.roleId = 'cook';
     const errs = validateScenario(s);
-    expect(errs).toContain('rounds: 3');
-    const two = clone();
-    two.rounds = 2;
-    expect(validateScenario(two)).toContain('rounds: 3');
     expect(errs).toContain('clues.mud.locations: 없는 장소 nowhere');
     expect(errs).toContain('clues.shears.pointsTo: 없는 배역 ghost');
     expect(errs).toContain('culprits.cook: 범인 후보(side=candidate) 배역이 아니에요');
@@ -116,7 +111,7 @@ describe('setupMystery', () => {
   it('refuses a player count outside the story range or an invalid story', () => {
     expect(() => setupMystery(sampleScenario, players(3), 1)).toThrow(/players/);
     const bad = clone();
-    bad.rounds = 9;
-    expect(() => setupMystery(bad, players(4), 1)).toThrow(/rounds/);
+    bad.clues[0]!.locations = ['nowhere'];
+    expect(() => setupMystery(bad, players(4), 1)).toThrow(/invalid scenario/);
   });
 });

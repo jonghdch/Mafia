@@ -1,4 +1,4 @@
-import { SEARCH_TEXT_MAX, SEARCH_TRIES, type MysteryView } from "@mafia/engine";
+import { SEARCH_TEXT_MAX, type MysteryView } from "@mafia/engine";
 import { useEffect, useState, type FormEvent } from "react";
 import { MansionMap, RoomView } from "../../components/MansionMap";
 import ui from "../../components/ui.module.css";
@@ -6,26 +6,37 @@ import { useRoom } from "../../lib/RoomContext";
 import styles from "../MysteryPlay.module.css";
 import { nameOf, placeOf, toPlace } from "./mysteryHelpers";
 
-export function Investigate({ v, spectator }: { v: MysteryView; spectator: boolean }) {
+export function Investigate({
+  v,
+  spectator,
+  browsing,
+  setBrowsing,
+}: {
+  v: MysteryView;
+  spectator: boolean;
+  browsing: boolean;
+  setBrowsing: (b: boolean) => void;
+}) {
   const { actions } = useRoom();
   const you = v.you;
   const moved = !!you?.move;
-  // 가면 라운드 끝까지 못 옮기니 한 번 더 묻는다 (사용자 2026-10-23 "그 장소가면 턴 끝나기 전까지 못옮김")
+  // 조사 중에는 장소를 자유롭게 옮긴다 (사용자 2026-11-19). [다른 장소로]를 누르면 지도를 다시 연다(browsing, 화면이 갖는다)
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => setPicked(null), [v.round]);
+  useEffect(() => setPicked(null), [v.round, you?.move]);
   const here = moved ? v.story.map.locations.find((l) => l.id === you!.move) : undefined;
+  const showMap = !here || browsing;
   return (
     <>
       {/* 간 뒤에는 지도를 거두고 그 방 그림만 (사용자 2026-10-23 "지도 사라지고 그 장소 이미지") */}
-      {here && <RoomView mapImage={v.story.map.image} location={here} />}
+      {!showMap && <RoomView mapImage={v.story.map.image} location={here!} />}
       <p className={ui.hint} role="status">
         {spectator
           ? "참가자들이 장소를 골라 조사하는 중이에요."
-          : moved
+          : moved && !browsing
             ? `${placeOf(v, you!.move)}에 있어요. ${you!.here.length ? `함께 있는 사람: ${you!.here.map((id) => nameOf(v, id)).join(", ")}` : "아직 아무도 없어요."}`
-            : "조사할 장소를 하나 고르세요. 가면 이번 라운드가 끝날 때까지 옮길 수 없어요."}
+            : "조사할 장소를 고르세요. 조사 시간에는 언제든 다른 장소로 옮길 수 있어요."}
       </p>
-      {!here && (
+      {showMap && (
         <MansionMap
           image={v.story.map.image}
           locations={v.story.map.locations}
@@ -34,49 +45,30 @@ export function Investigate({ v, spectator }: { v: MysteryView; spectator: boole
           onPick={setPicked}
         />
       )}
-      {!spectator && !moved && picked && (
+      {!spectator && showMap && (picked || browsing) && (
         <div className={styles.readyRow}>
-          <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => actions.move(picked)}>
-            {toPlace(placeOf(v, picked))} 가기
-          </button>
+          {browsing && (
+            <button type="button" className={ui.button} onClick={() => setBrowsing(false)}>
+              돌아가기
+            </button>
+          )}
+          {picked && picked !== you?.move && (
+            <button type="button" className={`${ui.button} ${ui.primary}`} onClick={() => actions.move(picked)}>
+              {toPlace(placeOf(v, picked))} 가기
+            </button>
+          )}
         </div>
       )}
-      {you && moved && <SearchBox v={v} />}
-      {/* 범인 쪽만: 이동한 곳의 단서 하나를 숨길 수 있다 (사용자 2026-10-20 "단서 숨기기").
-          머피아(살인)는 없앴다 (사용자 2026-11-17 "범인이 유저를 죽이지는 못하게 하자") */}
-      {you && (you.culprit || you.accomplice) && moved && !you.hideDecided && (
-        <section className={styles.hide} aria-labelledby="mm-hide">
-          <h2 id="mm-hide" className={styles.h2}>흔적 지우기</h2>
-          <p className={ui.hint}>
-            {you.hideOptions.length > 0
-              ? "이곳에서 찾을 수 있는 단서예요. 하나를 숨기면 엔딩 전까지 아무도 찾지 못해요."
-              : "이곳에는 숨길 단서가 없어요."}
-          </p>
-          <ul className={styles.hideList}>
-            {you.hideOptions.map((c) => (
-              <li key={c.id}>
-                <span>{c.text}</span>
-                <button type="button" className={ui.button} aria-label={`${c.text} 숨기기`} onClick={() => actions.hide(c.id)}>
-                  숨기기
-                </button>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className={`${ui.button} ${ui.ghost}`} onClick={() => actions.hide(null)}>
-            숨기지 않기
-          </button>
-        </section>
-      )}
+      {you && moved && !browsing && <SearchBox v={v} onLeave={() => setBrowsing(true)} />}
     </>
   );
 }
 
 /** 이 장소에서 할 행동을 글로 쓰고 [실행하기] → AI 판정. 결과는 장면 묘사 + 찾은 단서 원문 (사용자 2026-10-23) */
-function SearchBox({ v }: { v: MysteryView }) {
+function SearchBox({ v, onLeave }: { v: MysteryView; onLeave: () => void }) {
   const { actions } = useRoom();
   const you = v.you!;
   const [text, setText] = useState("");
-  const total = SEARCH_TRIES;
   const done = you.searches.filter((x) => x.round === v.round);
   const ready = v.viewerId !== null && v.ready.includes(v.viewerId);
   const submit = (e: FormEvent) => {
@@ -90,7 +82,10 @@ function SearchBox({ v }: { v: MysteryView }) {
     <section className={styles.search} aria-labelledby="mm-search">
       <div className={styles.searchHead}>
         <h2 id="mm-search" className={styles.h2}>조사 행동</h2>
-        <span className={ui.hint}>남은 행동 {you.triesLeft}/{total}</span>
+        {/* 판정을 기다리는 동안은 옮길 수 없다 */}
+        <button type="button" className={`${ui.button} ${ui.ghost}`} disabled={you.searching !== null} onClick={onLeave}>
+          다른 장소로
+        </button>
       </div>
       {done.length > 0 && (
         <ol className={styles.results} aria-label="이번 라운드 행동">
@@ -113,11 +108,8 @@ function SearchBox({ v }: { v: MysteryView }) {
           살펴보는 중… <span className={styles.act}>{you.searching}</span>
         </p>
       )}
-      {you.triesLeft === 0 && you.searching === null ? (
-        <p className={ui.hint}>이번 라운드 행동을 다 썼어요. 같은 장소 사람과 이야기하며 기다려요.</p>
-      ) : (
-        you.triesLeft > 0 &&
-        !ready && (
+      {/* 행동 횟수 제한 없음 (사용자 2026-11-19) */}
+      {!ready && (
           <form className={styles.chatForm} onSubmit={submit}>
             <input
               className={ui.input}
@@ -132,20 +124,19 @@ function SearchBox({ v }: { v: MysteryView }) {
               실행하기
             </button>
           </form>
-        )
       )}
-      {/* 조사 마치기: 이동한 뒤 언제든. 모두 마치면 시간 전에 토론으로 (사용자 2026-10-23 "세번째 행동하면 결과 확인하기도 전에 꺼지는데") */}
+      {/* [토론하기]: 이동한 뒤 언제든. 모두 누르면 시간 전에 토론으로 (사용자 2026-11-19) */}
       <div className={styles.finishRow}>
         {ready ? (
           <>
-            <span className={ui.hint} role="status">조사를 마쳤어요. 다른 사람을 기다리는 중이에요…</span>
+            <span className={ui.hint} role="status">다른 사람이 [토론하기]를 누르길 기다리는 중이에요…</span>
             <button type="button" className={ui.button} onClick={actions.unready}>
               취소
             </button>
           </>
         ) : (
-          <button type="button" className={`${ui.button} ${you.triesLeft === 0 ? ui.primary : ""}`} onClick={actions.ready}>
-            조사 마치기
+          <button type="button" className={ui.button} onClick={actions.ready}>
+            토론하기
           </button>
         )}
       </div>

@@ -25,7 +25,7 @@ export const inRoom = (v: MysteryView) => v.phase === "investigate" && !!v.you?.
 
 /** 이번 단계에 할 일을 마쳤나 (준비·이동·지목) */
 export function doneIds(v: MysteryView): string[] {
-  // 조사 = [조사 마치기]를 누른 사람 (사용자 2026-10-23). 전에는 이동만 해도 ✓
+  // 조사 = [토론하기]를 누른 사람 (사용자 2026-10-23, 버튼 이름 2026-11-19). 전에는 이동만 해도 ✓
   if (v.phase === "investigate") return v.ready;
   if (v.phase === "accuse") return v.voted;
   return v.ready;

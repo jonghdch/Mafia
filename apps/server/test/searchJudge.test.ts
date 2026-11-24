@@ -97,12 +97,11 @@ describe('MysterySession search flow', () => {
     await waitFor(() => s.snapshot.phase === 'investigate', 3000, 'investigate');
     s.act('a', { type: 'move', locationId: 'study' });
     const me = () => s.view('a').you!;
-    if (me().culprit || me().accomplice) s.act('a', { type: 'hide', clueId: null });
-    while (me().triesLeft > 0) {
+    for (let i = 0; i < 3; i++) {
       expect(s.act('a', { type: 'search', text: '책상 서랍을 열어 본다' })).toEqual({ ok: true });
       await waitFor(() => me().searching === null, 1000, 'judged');
     }
-    // AI 는 모두 [조사 마치기]를 눌렀고, 사람의 마지막 결과가 그대로 보인다
+    // AI 는 모두 [토론하기]를 눌렀고, 사람의 마지막 결과가 그대로 보인다
     await waitFor(() => ['b', 'c', 'd'].every((id) => s.snapshot.ready.includes(id)), 3000, 'bots ready');
     await sleep(50);
     expect(s.snapshot.phase).toBe('investigate');
@@ -119,7 +118,7 @@ describe('MysterySession search flow', () => {
       return { clueId: i.candidates[0]?.id ?? null, narration: '무언가 보인다.' };
     });
     expect(s.snapshot.phase).toBe('investigate');
-    const [clueId, loc] = Object.entries(s.snapshot.setup.placements).find(([id]) => scenario.clues.find((c) => c.id === id)!.round === 1)!;
+    const [clueId, loc] = Object.entries(s.snapshot.setup.placements)[0]!;
     expect(s.act('a', { type: 'move', locationId: loc })).toEqual({ ok: true });
     const expected = searchCandidates(s.snapshot, 'a');
     expect(s.act('a', { type: 'search', text: '살펴본다' })).toEqual({ ok: true });
@@ -133,7 +132,7 @@ describe('MysterySession search flow', () => {
     s.dispose();
   });
 
-  it('a failing judge tells only that player and does not use up a try', async () => {
+  it('a failing judge tells only that player and leaves no record', async () => {
     const { s, notes } = session(async () => {
       throw new Error('down');
     });
@@ -142,7 +141,7 @@ describe('MysterySession search flow', () => {
     await sleep(0);
     expect(notes).toEqual([['b', 'search_failed']]);
     const you = (s.view('b') as MysteryView).you!;
-    expect(you.triesLeft).toBe(3);
+    expect(you.searches).toEqual([]);
     expect(you.searching).toBeNull();
     s.dispose();
   });
@@ -159,24 +158,26 @@ describe('mystery stub bot searching', () => {
       voted: [],
       players: [{ id: 'b', name: 'b', isAI: true, alive: true, role: { id: 'cook', name: '요리사', profile: '' } }],
       story: { map: { locations: [{ id: 'study', name: '서재', x: 0, y: 0 }] } },
-      you: { culprit: false, accomplice: false, canKill: false, hideDecided: false, hideOptions: [], triesLeft: 3, searching: null, searches: [], ...you },
+      you: { culprit: false, accomplice: false, searching: null, searches: [], ...you },
     }) as unknown as MysteryView;
 
-  it('writes one untried common spot at a time, waits while judging, and presses [조사 마치기] when out of tries', () => {
+  it('writes one untried common spot at a time, waits while judging, and presses [토론하기] after 3 tries', () => {
     const bot = createMysteryBot(() => 0);
     const first = bot.decide(base({})) as { type: string; text: string };
     expect(first).toEqual({ type: 'search', text: SEARCH_LINES[0] });
     const next = bot.decide(base({ searches: [{ round: 1, locationId: 'study', text: SEARCH_LINES[0]!, narration: '', clue: null }] })) as { text: string };
     expect(next.text).toBe(SEARCH_LINES[1]);
     expect(bot.decide(base({ searching: SEARCH_LINES[0]! }))).toBeNull();
-    expect(bot.decide(base({ triesLeft: 0 }))).toEqual({ type: 'ready' });
+    const three = SEARCH_LINES.slice(0, 3).map((text) => ({ round: 1, locationId: 'study', text, narration: '', clue: null }));
+    expect(bot.decide(base({ searches: three }))).toEqual({ type: 'ready' });
+    expect(bot.decide({ ...base({ searches: three }), ready: ['b'] } as MysteryView)).toBeNull();
   });
 
-  it('a culprit-side bot decides hide first, then searches, then finishes; nothing once ready', () => {
+  it('in the last discussion a bot speaks once and never presses ready (the host decides)', () => {
     const bot = createMysteryBot(() => 0.9);
-    expect(bot.decide(base({ culprit: true, triesLeft: 0 }))).toEqual({ type: 'hide', clueId: null });
-    expect(bot.decide(base({ culprit: true, hideDecided: true, triesLeft: 0 }))).toEqual({ type: 'ready' });
-    const ready = { ...base({ triesLeft: 0 }), ready: ['b'] } as MysteryView;
-    expect(bot.decide(ready)).toBeNull();
+    const v = { ...base({ clues: [] }), phase: 'discuss', lastRound: true, messages: [] } as unknown as MysteryView;
+    const out = bot.decide(v) as { type: string }[];
+    expect(out.map((a) => a.type)).toEqual(['speak']);
+    expect(bot.decide({ ...v, messages: [{ round: 1, playerId: 'b', text: '음' }] })).toBeNull();
   });
 });

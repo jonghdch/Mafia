@@ -87,12 +87,11 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   // 머더 미스터리
   ai_not_allowed: "머더 미스터리는 사람만 참여할 수 있어요.",
   wrong_mode: "이 방에서는 할 수 없는 행동이에요.",
-  already_moved: "이번 라운드에는 이미 이동했어요.",
   not_moved: "먼저 조사할 장소로 이동해 주세요.",
-  no_tries: "이번 라운드 행동을 다 썼어요.",
   busy: "앞선 행동을 살펴보는 중이에요.",
-  search_failed: "조사가 잘 되지 않았어요. 다시 해 보세요. 행동 횟수는 그대로예요.",
-  already_decided: "이번 라운드에는 이미 정했어요.",
+  search_failed: "조사가 잘 되지 않았어요. 다시 해 보세요.",
+  not_last_round: "마지막 라운드 토론에서만 할 수 있어요.",
+  max_rounds: "라운드를 더 늘릴 수 없어요.",
   invalid_answer: "동기·수단·수법을 모두 적어 주세요.",
 };
 export function gameErrorText(code: string): string {

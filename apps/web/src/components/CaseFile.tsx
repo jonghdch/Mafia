@@ -160,12 +160,6 @@ function pagesOf(v: FileView, onZoom: (z: Exclude<Zoom, null>) => void): Page[] 
                 </dd>
               </>
             )}
-            {you.hid.length > 0 && (
-              <>
-                <dt>숨긴 단서</dt>
-                <dd>{you.hid.map((h) => h.text).join(", ")}</dd>
-              </>
-            )}
           </dl>
           <RoleHelp talk={[]} ask={[]} cover={you.case.cover} />
         </>

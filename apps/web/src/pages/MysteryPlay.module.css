@@ -348,28 +348,6 @@
   color: var(--color-text-muted);
 }
 
-/* 흔적 지우기 (범인 쪽) */
-.hide {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-card);
-  background: color-mix(in oklch, var(--color-accent) 20%, var(--color-surface));
-}
-.hideList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.hideList li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 /* 지목 */
 .fieldset {
   border: 0;
@@ -486,13 +464,6 @@
   color: var(--color-text);
   font-weight: 600;
 }
-.hiddenTag {
-  margin-left: var(--space-2);
-  padding: 0 var(--space-1);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-input);
-  color: var(--color-accent-hover);
-}
 
 /* 조사 결과: 카드가 뒤집히듯 한 장씩 (사용자 2026-10-20 "단서 발견 연출") */
 .found {
@@ -534,9 +505,6 @@
 .culpritLine {
   font-size: 18px;
   font-weight: 650;
-}
-.clues li[data-hidden] p:first-child {
-  color: var(--color-accent-hover);
 }
 @media (prefers-reduced-motion: reduce) {
   .clueCard,

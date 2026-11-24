@@ -43,8 +43,8 @@ export const GAME_MESSAGES = [
   'finalVote',
 ] as const;
 
-/** 머더 미스터리에서만 쓰는 요청. ready·unready·speak 는 GAME_MESSAGES 를 같이 쓴다 */
-export const MYSTERY_MESSAGES = ['move', 'search', 'hide', 'reveal', 'accuse'] as const;
+/** 머더 미스터리에서만 쓰는 요청. ready·unready·speak 는 GAME_MESSAGES 를 같이 쓴다. addRound·conclude 는 방장만 (방이 확인한다) */
+export const MYSTERY_MESSAGES = ['move', 'search', 'reveal', 'accuse', 'addRound', 'conclude'] as const;
 
 export interface ErrorMessage {
   type: 'error';

@@ -19,7 +19,7 @@ export function Ending({ v }: { v: MysteryView }) {
   const iWon = v.viewerId !== null && r.winners.includes(v.viewerId);
   const isHost = state.mySeatId !== null && state.mySeatId === state.hostId;
   const scores = [...r.scores].sort((a, b) => a.rank - b.rank);
-  const holders = (ids: string[]) => (ids.length ? ids.map((id) => nameOf(v, id)).join(", ") : "아무도 못 찾음");
+  const holder = (id: string | null) => (id ? nameOf(v, id) : "아무도 못 찾음");
   return (
     <div className={styles.ending}>
       <section className={`${styles.card} ${styles.reveal}`} aria-labelledby="mm-head">
@@ -71,11 +71,10 @@ export function Ending({ v }: { v: MysteryView }) {
           <h2 id="mm-all-clues" className={styles.h2}>모든 단서</h2>
           <ul className={styles.clues}>
             {r.clues.map((c) => (
-              <li key={c.id} data-hidden={c.hidden || undefined}>
+              <li key={c.id}>
                 <p>{c.text}</p>
                 <p className={styles.meta}>
-                  {placeOf(v, c.locationId)} · {holders(c.holders)}
-                  {c.hidden && <span className={styles.hiddenTag}>숨겨짐</span>}
+                  {placeOf(v, c.locationId)} · {holder(c.holder)}
                 </p>
               </li>
             ))}

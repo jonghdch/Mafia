@@ -7,7 +7,18 @@ import { Chat } from "./Chat";
 import { Investigate } from "./Investigate";
 import { inRoom } from "./mysteryHelpers";
 
-export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) {
+export function Stage({
+  v,
+  spectator,
+  browsing,
+  setBrowsing,
+}: {
+  v: MysteryView;
+  spectator: boolean;
+  /** [다른 장소로]로 지도를 다시 연 상태: 지도가 폭을 다 쓰게 한 칸으로 */
+  browsing: boolean;
+  setBrowsing: (b: boolean) => void;
+}) {
   switch (v.phase) {
     case "reading":
       return (
@@ -30,11 +41,11 @@ export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) 
       // 고르기 전에는 대화 칸이 없다 — 앞선 대화 읽기(2026-10-20)를 없앰 (사용자 2026-10-23 "이거 빼."). 가지 않는 관전자도 같다
       // 간 뒤에는 넓은 화면에서 두 칸: 왼쪽 = 방 그림·행동·범인 칸, 오른쪽 = 장소 대화. 840px 이하는 위아래로 (사용자 2026-10-23).
       // 고르기 전에는 지도가 폭을 다 써야 눌러 보기 편해서 한 줄 그대로 (Claude 판단)
-      if (inRoom(v)) {
+      if (inRoom(v) && !browsing) {
         return (
           <div className={styles.roomCols}>
             <div className={styles.roomCol}>
-              <Investigate v={v} spectator={spectator} />
+              <Investigate v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />
             </div>
             <div className={styles.roomCol}>
               {/* 대화 아래 "○○에 있는 사람에게만 보여요." 안내는 뺐다. 줄마다 장소 꼬리표는 그대로 (사용자 2026-10-23 "창고에 있는 사람에게만 보여요. 이 문구 지워") */}
@@ -43,13 +54,14 @@ export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) 
           </div>
         );
       }
-      return <Investigate v={v} spectator={spectator} />;
+      return <Investigate v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />;
     }
     case "discuss":
+      // 마지막 토론은 방장이 [다음 라운드]·[결론 내리기]를 고르고, 그 전 토론은 모두 [조사하기]를 누르면 넘어간다 (사용자 2026-11-19)
       return (
         <>
           <Chat v={v} canSend={!spectator} />
-          {!spectator && <ReadyButton v={v} label="다음으로" />}
+          {!spectator && (v.lastRound ? <HostChoice v={v} /> : <ReadyButton v={v} label="조사하기" />)}
         </>
       );
     case "accuse":
@@ -62,6 +74,26 @@ export function Stage({ v, spectator }: { v: MysteryView; spectator: boolean }) 
     default:
       return null;
   }
+}
+
+function HostChoice({ v }: { v: MysteryView }) {
+  const { state, actions } = useRoom();
+  const isHost = state.mySeatId !== null && state.mySeatId === state.hostId;
+  if (!isHost) {
+    return (
+      <div className={styles.readyRow}>
+        <span className={ui.hint} role="status">방장이 다음 라운드로 갈지, 결론을 낼지 정해요.</span>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.readyRow}>
+      {v.canAddRound && (
+        <button type="button" className={ui.button} onClick={actions.addRound}>다음 라운드</button>
+      )}
+      <button type="button" className={`${ui.button} ${ui.primary}`} onClick={actions.conclude}>결론 내리기</button>
+    </div>
+  );
 }
 
 function ReadyButton({ v, label }: { v: MysteryView; label: string }) {

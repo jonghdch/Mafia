@@ -212,12 +212,14 @@ export interface RoomActions {
   deadChat(text: string): void;
   /** 머더 미스터리 대본 읽기: 이번 판 페르소나(이름·사진만). null = 내 프로필 */
   persona(p: { name: string; photo: string | null } | null): void;
-  /** 머더 미스터리: 조사 장소로 이동 (라운드마다 한 번) */
+  /** 머더 미스터리: 조사 장소로 이동 (조사 중 자유롭게, 사용자 2026-11-19) */
   move(locationId: string): void;
   /** 머더 미스터리: 이동한 곳에서 할 행동을 글로 (서버의 AI 가 판정) */
   search(text: string): void;
-  /** 머더 미스터리 범인 쪽: 이동한 곳의 단서 하나 숨기기, null = 숨기지 않음 */
-  hide(clueId: string | null): void;
+  /** 머더 미스터리 방장, 마지막 토론: [다음 라운드] (사용자 2026-11-19) */
+  addRound(): void;
+  /** 머더 미스터리 방장, 마지막 토론: [결론 내리기] → 범인 지목 */
+  conclude(): void;
   /** 머더 미스터리: 내 단서를 모두에게 공개 */
   reveal(clueId: string): void;
   /** 머더 미스터리: 범인 지목. 범인 쪽이 아니면 동기·수단·수법 답을 함께 (v2.74) */
@@ -333,7 +335,8 @@ export class RoomSession {
       persona: (p) => send("persona")(p),
       move: (locationId) => send("move")({ locationId }),
       search: (text) => send("search")({ text }),
-      hide: (clueId) => send("hide")({ clueId }),
+      addRound: () => send("addRound")({}),
+      conclude: () => send("conclude")({}),
       reveal: (clueId) => send("reveal")({ clueId }),
       accuse: (targetId, answer) => send("accuse")({ targetId, ...(answer ? { answer } : {}) }),
       leave: () => this.leave(),

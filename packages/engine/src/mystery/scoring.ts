@@ -16,7 +16,7 @@ const CHAT_EXP_CAP = 30;
 export function scoreMystery(s: MysteryState, culpritId: string, caught: boolean, marks: Record<string, MysteryMarks> | null): MysteryScore[] {
   const goalsOf = (playerId: string) => {
     const role = s.scenario.roles.find((r) => r.id === s.players.find((p) => p.id === playerId)!.roleId)!;
-    return (role.goals ?? []).filter((g) => s.holders[g.clueId]?.includes(playerId)).map((g) => g.id);
+    return (role.goals ?? []).filter((g) => s.holder[g.clueId] === playerId).map((g) => g.id);
   };
   const raw = s.players.map((p) => {
     const onSide = culpritSide(s, p.id);

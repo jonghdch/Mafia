@@ -1,6 +1,6 @@
 import type { MysteryPhase } from "@mafia/engine";
 import { FileSearch, FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CaseFile } from "../components/CaseFile";
 import { Dialog } from "../components/Dialog";
 import { ErrorLine } from "../components/ErrorLine";
@@ -45,6 +45,9 @@ export function MysteryPlay() {
   const remaining = useCountdown(state.deadline, state.clockOffset);
   const [sheet, setSheet] = useState<"story" | "map" | "rules" | "case" | "revealed" | null>(null);
   const [cardOf, setCardOf] = useState<CardTarget | null>(null);
+  // 조사 중 [다른 장소로]를 눌러 지도를 다시 연 상태. 지도가 폭을 다 쓰게 두 칸 배치를 끈다. 옮기거나 라운드가 바뀌면 닫는다
+  const [browsing, setBrowsing] = useState(false);
+  useEffect(() => setBrowsing(false), [raw?.round, raw?.you?.move]);
   if (!raw) {
     return (
       <div className={styles.page}>
@@ -131,9 +134,9 @@ export function MysteryPlay() {
       {/* 머더 미스터리는 페르소나를 고르지 않으므로 roomCode 를 넘기지 않는다: 내 카드는 늘 프로필 카드 (사용자 2026-11-17) */}
       <PlayerCardDialog target={cardOf} onClose={() => setCardOf(null)} />
       {/* 오른쪽 칸(내 단서·공개된 단서)은 사건 파일·머리줄 창으로 옮겨 본문이 폭을 다 쓴다 (사용자 2026-10-23) */}
-      <div className={`${styles.body} ${inRoom(v) ? styles.bodyWide : ""}`}>
+      <div className={`${styles.body} ${inRoom(v) && !browsing ? styles.bodyWide : ""}`}>
         <main className={styles.main}>
-          {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} />}
+          {v.phase === "ended" ? <Ending v={v} /> : <Stage v={v} spectator={spectator} browsing={browsing} setBrowsing={setBrowsing} />}
           <ErrorLine error={state.lastError} />
         </main>
       </div>

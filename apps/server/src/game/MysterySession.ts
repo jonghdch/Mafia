@@ -17,7 +17,7 @@ import { limits } from '../config.js';
 import { LINEUP_PHASE, type Outcome } from './GameSession.js';
 
 /** 클라이언트가 보낼 수 있는 것 = 봇과 같다 (자리 id 는 서버가 붙인다) */
-export type ClientMysteryAction = MysteryBotAction | { type: 'unready' };
+export type ClientMysteryAction = MysteryBotAction | { type: 'unready' } | { type: 'addRound' } | { type: 'conclude' };
 
 export interface MysteryHooks {
   publish(): void;
@@ -68,11 +68,6 @@ export class MysterySession {
   }
 
   /** 참가자 소개 단계인가 (대본 읽기와 오프닝 사이) */
-  /** 페르소나 이름으로 부른다 (사용자 2026-10-24). 대본 읽기 때만 부른다(부르는 쪽이 확인) */
-  rename(seatId: string, name: string): void {
-    this.state = { ...this.state, players: this.state.players.map((p) => (p.id === seatId ? { ...p, name } : p)) };
-  }
-
   get inLineup(): boolean {
     return this.lineup !== null;
   }
@@ -275,7 +270,8 @@ function toEngine(id: string, a: ClientMysteryAction): MysteryAction {
     case 'search': return { type: 'search', playerId: id, text: a.text };
     case 'speak': return { type: 'speak', playerId: id, text: a.text };
     case 'move': return { type: 'move', playerId: id, locationId: a.locationId };
-    case 'hide': return { type: 'hide', playerId: id, clueId: a.clueId };
+    case 'addRound': return { type: 'addRound', playerId: id };
+    case 'conclude': return { type: 'conclude', playerId: id };
     case 'reveal': return { type: 'reveal', playerId: id, clueId: a.clueId };
     case 'accuse': return { type: 'accuse', playerId: id, targetId: a.targetId, ...(a.answer !== undefined ? { answer: a.answer } : {}) };
   }

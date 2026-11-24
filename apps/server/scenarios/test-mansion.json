@@ -13,7 +13,6 @@
     "min": 4,
     "max": 6
   },
-  "rounds": 3,
   "map": {
     "image": "test-mansion",
     "locations": [
@@ -272,7 +271,6 @@
   "clues": [
     {
       "id": "will",
-      "round": 1,
       "text": "고쳐 쓴 유언장 초안이 나왔다. 조카의 몫이 크게 줄어 있다.",
       "fact": "회장이 유언장을 바꾸려 했다",
       "pointsTo": null,
@@ -287,7 +285,6 @@
     },
     {
       "id": "ledger",
-      "round": 1,
       "text": "장부의 은식기 목록과 실제 수량이 맞지 않는다.",
       "fact": "집사의 횡령",
       "pointsTo": null,
@@ -302,7 +299,6 @@
     },
     {
       "id": "medical",
-      "round": 1,
       "text": "왕진 가방 속 진료 기록: 회장은 몇 달을 넘기기 어렵다는 진단.",
       "fact": "주치의가 숨긴 병세",
       "pointsTo": null,
@@ -317,7 +313,6 @@
     },
     {
       "id": "window",
-      "round": 1,
       "text": "서재 창문 걸쇠가 바깥에서 억지로 비틀려 있다.",
       "fact": "누군가 정원 쪽에서 창문을 열었다",
       "pointsTo": null,
@@ -332,7 +327,6 @@
     },
     {
       "id": "letter",
-      "round": 2,
       "text": "반쯤 타다 만 해고 통지서. 받는 사람은 정원사, 날짜는 오늘.",
       "fact": "정원사의 동기",
       "pointsTo": null,
@@ -347,7 +341,6 @@
     },
     {
       "id": "umbrella",
-      "round": 2,
       "text": "젖은 우산이 하나 세워져 있다. 주인을 아는 사람이 없다.",
       "fact": "폭풍 속에 누군가 밖에 나갔다 왔다 (사건과 무관)",
       "pointsTo": null,
@@ -362,7 +355,6 @@
     },
     {
       "id": "clock",
-      "round": 3,
       "text": "서재 괘종시계가 10시 20분에 멈춰 있다. 유리가 깨졌다.",
       "fact": "쓰러질 때 시계를 쳤다 (사건 시각)",
       "pointsTo": null,
@@ -375,7 +367,6 @@
     },
     {
       "id": "boots",
-      "round": 3,
       "text": "흙투성이 장화 한 켤레. 밑창에 서재 카펫 실밥이 끼어 있다.",
       "fact": "정원사가 서재에 들어갔다",
       "pointsTo": "gardener",
@@ -393,7 +384,6 @@
     },
     {
       "id": "prescription",
-      "round": 3,
       "text": "수면제 처방전. 날짜는 사흘 전, 받은 사람은 집사다.",
       "fact": "집사가 미리 약을 받아 두었다",
       "pointsTo": "butler",
@@ -411,7 +401,6 @@
     },
     {
       "id": "blouse",
-      "round": 3,
       "text": "소매 단추 하나가 떨어진 실크 블라우스가 빨래 바구니 밑에 숨겨져 있다.",
       "fact": "조카의 블라우스",
       "pointsTo": "niece",
@@ -429,7 +418,6 @@
     },
     {
       "id": "mud",
-      "round": 1,
       "text": "서재 카펫에 흙 묻은 장화 발자국이 창문에서 벽난로까지 이어진다.",
       "fact": "정원사의 장화",
       "pointsTo": "gardener",
@@ -445,7 +433,6 @@
     },
     {
       "id": "shears",
-      "round": 2,
       "text": "구석에 날이 젖은 정원 가위가 숨겨져 있다.",
       "fact": "정원사가 챙긴 가위",
       "pointsTo": "gardener",
@@ -463,7 +450,6 @@
     },
     {
       "id": "glove",
-      "round": 2,
       "text": "정원 화단에 버려진 작업 장갑 한 짝. 손바닥에 서재 벽난로 그을음이 묻었다.",
       "fact": "정원사의 장갑",
       "pointsTo": "gardener",
@@ -479,7 +465,6 @@
     },
     {
       "id": "cup",
-      "round": 1,
       "text": "서재 찻잔 바닥에 쓴맛 나는 하얀 가루가 남아 있다.",
       "fact": "수면제를 탄 차",
       "pointsTo": "butler",
@@ -495,7 +480,6 @@
     },
     {
       "id": "pills",
-      "round": 1,
       "text": "찬장 안쪽에 빈 수면제 통. 처방받은 사람은 집사다.",
       "fact": "집사의 수면제",
       "pointsTo": "butler",
@@ -513,7 +497,6 @@
     },
     {
       "id": "keys",
-      "round": 2,
       "text": "집사의 열쇠 꾸러미에서 서재 열쇠만 방금 닦은 듯 반짝인다.",
       "fact": "집사가 다시 서재에 들어갔다",
       "pointsTo": "butler",
@@ -531,7 +514,6 @@
     },
     {
       "id": "button",
-      "round": 1,
       "text": "벽난로 옆에 찢어진 소매 단추 하나. 실크 블라우스에 다는 단추다.",
       "fact": "조카의 블라우스",
       "pointsTo": "niece",
@@ -547,7 +529,6 @@
     },
     {
       "id": "candlestick",
-      "round": 2,
       "text": "침실 옷장 속에 닦아 낸 촛대. 받침 틈에 핏자국이 남았다.",
       "fact": "조카가 숨긴 흉기",
       "pointsTo": "niece",
@@ -563,7 +544,6 @@
     },
     {
       "id": "backdoor",
-      "round": 2,
       "text": "주방 뒷문 빗장이 밤 10시 넘어 열렸다는 요리사의 메모.",
       "fact": "요리사가 문을 열어 줬다",
       "pointsTo": "cook",

@@ -7,9 +7,8 @@ export type MysteryBotAction =
   | { type: 'move'; locationId: string }
   /** 조사 행동 글. 판정은 서버가 사람과 똑같이 한다 */
   | { type: 'search'; text: string }
-  | { type: 'hide'; clueId: string | null }
   | { type: 'reveal'; clueId: string }
-  /** 첫 지목엔 범인 쪽이 아니면 답이 있어야 한다 */
+  /** 범인 쪽이 아니면 답이 있어야 한다 */
   | { type: 'accuse'; targetId: string; answer?: MysteryAnswer };
 
 /**
@@ -46,6 +45,8 @@ const ANSWERS: MysteryAnswer[] = [
   { motive: '돈 문제', means: '손에 잡히는 물건', method: '몰래 다가가 해쳤다' },
   { motive: '오래된 원한', means: '독', method: '음료에 몰래 탔다' },
 ];
+/** 봇이 한 라운드에 뒤지는 횟수 */
+const BOT_TRIES = 3;
 const DISCUSS = ['저는 그 시간에 다른 곳에 있었어요.', '이 단서, 좀 이상하지 않아요?', '누가 서재 근처에 갔었죠?', '조금 더 들어 봐요.'];
 
 export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
@@ -68,29 +69,28 @@ export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
             const loc = pick(v.story.map.locations, rand);
             return loc ? { type: 'move', locationId: loc.id } : null;
           }
-          if ((you.culprit || you.accomplice) && !you.hideDecided) {
-            const clue = rand() < 0.5 ? pick(you.hideOptions, rand) : undefined;
-            return { type: 'hide', clueId: clue?.id ?? null };
-          }
-          // 한 번에 하나씩. 결과가 오면 서버가 다시 묻는다
-          if (you.triesLeft > 0 && you.searching === null) {
-            const tried = new Set(you.searches.filter((x) => x.round === v.round).map((x) => x.text));
+          // 한 번에 하나씩. 결과가 오면 서버가 다시 묻는다. 횟수 제한은 없지만 봇은 라운드마다 BOT_TRIES 번만
+          const tried = new Set(you.searches.filter((x) => x.round === v.round).map((x) => x.text));
+          if (tried.size < BOT_TRIES && you.searching === null) {
             const text = pick(SEARCH_LINES.filter((t) => !tried.has(t)), rand);
             if (text) return { type: 'search', text };
           }
-          // 행동을 다 쓰고(숨기기도 정한 뒤) 판정도 다 받았으면 [조사 마치기]. 라운드는 사람까지 모두 마쳐야 일찍 끝난다 (사용자 2026-10-23)
+          // 뒤질 만큼 뒤지고 판정도 다 받았으면 [토론하기]. 라운드는 사람까지 모두 눌러야 일찍 끝난다 (사용자 2026-10-23)
           if (you.searching === null && !ready) return { type: 'ready' };
           return null;
         }
         case 'discuss': {
-          if (ready) return null;
+          // 마지막 토론은 준비가 없으니 이번 라운드에 말했는지로 멈춘다
+          const spoke = v.messages.some((m) => m.playerId === me.id && m.round === v.round && !m.locationId);
+          if (ready || spoke) return null;
           const out: MysteryBotAction[] = [];
           // 범인 쪽이 아니면 가진 단서 하나를 공개해 본다
           const hidden = you.clues.filter((c) => !c.revealed);
           const clue = !you.culprit && !you.accomplice ? pick(hidden, rand) : undefined;
           if (clue) out.push({ type: 'reveal', clueId: clue.id });
           out.push({ type: 'speak', text: pick(DISCUSS, rand)! });
-          out.push({ type: 'ready' });
+          // 마지막 토론은 방장이 넘긴다
+          if (!v.lastRound) out.push({ type: 'ready' });
           return out;
         }
         case 'accuse': {

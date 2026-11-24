@@ -1,5 +1,5 @@
 import { cluesFor } from './scenario.js';
-import { SEARCH_TRIES, type MysteryActionResult, type MysteryError, type MysteryPhase, type MysteryState } from './types.js';
+import { type MysteryActionResult, type MysteryError, type MysteryPhase, type MysteryState } from './types.js';
 
 // 조사·지목·점수·보기가 함께 쓰는 판 규칙 조회 (순수 함수)
 
@@ -21,30 +21,18 @@ export function playerByRole(s: MysteryState, roleId: string | undefined): strin
   return roleId === undefined ? null : (s.players.find((p) => p.roleId === roleId)?.id ?? null);
 }
 
-/** 이번 라운드에 이 장소에서 찾을 수 있는 단서 (이번 사건, 풀린 라운드, 숨겨지지 않음) */
+/**
+ * 이 장소에서 찾을 수 있는 단서 (이번 사건). 라운드로 잠그지 않는다: 1라운드부터 모두 찾을 수 있다
+ * (사용자 2026-11-19 "다음 라운드에만 얻을 수 있는 단서를 넣는건 에바야")
+ */
 export function cluesAt(s: MysteryState, locationId: string): string[] {
   return cluesFor(s.scenario, s.setup.culprit)
-    .filter((c) => c.round <= s.round && s.setup.placements[c.id] === locationId && !(c.id in s.hidden))
+    .filter((c) => s.setup.placements[c.id] === locationId)
     .map((c) => c.id);
 }
 
-function triesUsed(s: MysteryState, playerId: string): number {
-  return s.searches.filter((x) => x.round === s.round && x.playerId === playerId).length;
-}
-
-export function triesLeft(s: MysteryState, playerId: string): number {
-  return Math.max(0, SEARCH_TRIES - triesUsed(s, playerId));
-}
-
-/** 범인이 숨길 수 있는 단서: 그 장소에 있고 아직 아무도 안 가진 것 */
-export function hideable(s: MysteryState, locationId: string): string[] {
-  return cluesAt(s, locationId).filter((id) => !(s.holders[id]?.length));
-}
-
-/** 숨기기를 정해야 하는 사람 = 이번 판 범인 쪽 중 실제로 있는 사람 */
-export function hiders(s: MysteryState): string[] {
-  return s.players.filter((p) => culpritSide(s, p.id)).map((p) => p.id);
-}
+/** 마지막 라운드인가 (방장이 [다음 라운드]로 늘리기 전까지) */
+export const lastRound = (s: MysteryState): boolean => s.round >= s.rounds;
 
 export function enter(s: MysteryState, phase: MysteryPhase): MysteryState {
   const next: MysteryState = { ...s, phase, ready: [] };
@@ -52,7 +40,6 @@ export function enter(s: MysteryState, phase: MysteryPhase): MysteryState {
     next.round = s.round + 1;
     next.moves = {};
     next.pending = {};
-    next.hideDecided = [];
   }
   if (phase === 'accuse') next.votes = {};
   return next;

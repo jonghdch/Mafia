@@ -359,14 +359,14 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   /**
-   * 내 자리의 이번 판 페르소나: 이름·사진만 모두에게 (머더 미스터리 대본 읽기, 사용자 2026-10-20 "페르소나 결정할 수 있게").
-   * 마피아도 직업 확인 때 공개 (사용자 2026-10-24 "공개로 바꿈" — 2026-10-19 "본인만 보는 캐릭터"를 뒤집음)
+   * 마피아 직업 확인 때 내 자리의 이번 판 페르소나: 이름·사진만 모두에게 (사용자 2026-10-24 "공개로 바꿈" — 2026-10-19 "본인만 보는 캐릭터"를 뒤집음).
+   * 머더 미스터리는 페르소나 선택을 없앴다 (사용자 2026-11-17)
    */
   private setPersona(client: Client, msg: unknown): Outcome {
     const seat = members.seatOf(this.m, this.state, client);
     if (!seat || !this.session) return { ok: false, code: 'not_in_game' };
-    const choosing = this.session instanceof MysterySession ? this.session.snapshot.phase === 'reading' : this.session.snapshot.phase === 'role_reveal';
-    if (!choosing || this.session.inLineup) return { ok: false, code: 'wrong_phase' };
+    if (this.session instanceof MysterySession) return { ok: false, code: 'wrong_mode' };
+    if (this.session.snapshot.phase !== 'role_reveal' || this.session.inLineup) return { ok: false, code: 'wrong_phase' };
     const persona = parsePersona(msg);
     if (persona === undefined) return { ok: false, code: 'invalid_payload' };
     seat.personaName = persona?.name ?? '';
@@ -456,6 +456,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (this.session instanceof GameSession) return this.sendError(client, 'wrong_mode');
     const action = parseMysteryAction(type, msg);
     if (!action) return this.sendError(client, 'invalid_payload');
+    // 마지막 토론의 [다음 라운드]·[결론 내리기]는 방장만 (사용자 2026-11-19)
+    if ((action.type === 'addRound' || action.type === 'conclude') && this.m.sessionToSeat.get(client.sessionId) !== this.state.hostId) {
+      return this.sendError(client, 'not_host');
+    }
     this.reply(client, this.withMystery(client, (s, id) => s.act(id, action)));
   }
 
