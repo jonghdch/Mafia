@@ -151,6 +151,27 @@ describe('mystery room', () => {
     for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);
 
+  // 버그: 지목 답 채점이 끝나기 전에 방장이 대기실로 돌아가면 채점 결과(점수·EXP)가 버려졌다
+  it('the host cannot go back to the lobby until grading is done', async () => {
+    const { room, host, all } = await makeFull(4);
+    host.send('start');
+    await waitFor(() => !!(room as any).session, 5000, 'started');
+    const s: any = (room as any).session;
+    // 채점이 오래 걸리는 판정기로 바꾸고 판을 끝까지
+    const pending: (() => void)[] = [];
+    const release = () => pending.splice(0).forEach((f) => f());
+    s.answerJudge = () => new Promise((res) => pending.push(() => res({ motive: true, means: true, method: true })));
+    await Promise.all(all.map((c, i) => drive(c, { host: i === 0 })));
+    expect(s.snapshot.result.graded).toBe(false);
+    host.send('backToLobby');
+    await waitFor(() => host.errors().includes('grading'), 5000, 'grading refused');
+    expect(room.state.phase).toBe('ended');
+    release();
+    await waitFor(() => s.snapshot.result.graded === true, 5000, 'graded');
+    host.send('backToLobby');
+    await waitFor(() => room.state.phase === '', 5000, 'lobby');
+  }, 20_000);
+
   // 마지막 토론의 [다음 라운드]·[결론 내리기]는 방장만 (사용자 2026-11-19)
   it('only the host can add a round or conclude', async () => {
     const { room, host, guests } = await makeFull(4);

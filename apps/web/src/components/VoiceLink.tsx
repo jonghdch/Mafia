@@ -126,11 +126,13 @@ export function VoiceLink({ children }: { children: ReactNode }) {
     };
   }, [chatOn, actions]);
 
-  // 말할 수 없는 단계로 넘어가면 받아쓰기를 끈다 (엔딩·대본 읽기에서 마이크가 켜져 있지 않게)
+  // 말할 수 없는 단계로 넘어가면 받아쓰기와 음성 마이크를 끈다. 그 단계엔 마이크 버튼이 없어 켜진 채 남으면 끌 수 없다
   const talkPhase = TALK_PHASES.has(state.phase);
   useEffect(() => {
-    if (!talkPhase) chat?.stop();
-  }, [talkPhase, chat]);
+    if (talkPhase) return;
+    chat?.stop();
+    void mesh?.setMic(false);
+  }, [talkPhase, chat, mesh]);
 
   const value = useMemo(() => ({ mesh, chat }), [mesh, chat]);
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

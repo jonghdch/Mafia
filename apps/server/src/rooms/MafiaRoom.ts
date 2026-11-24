@@ -458,6 +458,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const denied = members.requireHost(this.m, this.state, client);
     if (denied) return denied;
     if (!this.session || !this.session.ended) return { ok: false, code: 'game_not_ended' };
+    // 머더 미스터리는 지목 답 채점이 끝난 뒤에만 (채점 결과가 버려지지 않게)
+    if (this.session instanceof MysterySession && !this.session.graded) return { ok: false, code: 'grading' };
     this.session.dispose();
     this.session = undefined;
     this.replayId = null;

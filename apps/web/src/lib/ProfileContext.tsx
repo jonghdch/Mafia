@@ -91,8 +91,11 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         photo: data.photo,
         characters: data.characters,
       };
-      setProfile(next); // 저장소가 막혀도 이번 접속 동안은 메모리에서 쓴다
-      return saveProfile(next);
+      // 저장에 성공했을 때만 메모리도 바꾼다. 실패하면 부르는 화면이 오류를 보이고 그대로 머문다
+      // (전엔 먼저 바꿔서, 삭제가 실패하면 페르소나가 사라져 "찾을 수 없음" 화면이 됐다)
+      const ok = saveProfile(next);
+      if (ok) setProfile(next);
+      return ok;
     },
     [profile],
   );

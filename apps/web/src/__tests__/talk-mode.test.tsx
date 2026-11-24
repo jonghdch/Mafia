@@ -190,6 +190,17 @@ describe("MM_PLAY_01 ① 음성", () => {
     expect(screen.getByText("들리는 사람이 없어요.")).toBeInTheDocument();
   });
 
+  // 버그: 토론에서 마이크를 켠 채 엔딩으로 가면 끌 버튼이 없는데 마이크가 켜진 채 남았다
+  it("the mic turns off when the game moves to a phase without a chat box (ending)", async () => {
+    const fake = fakeVoiceEnv();
+    voiceDeps.env = () => fake.env;
+    const { room, user } = await game("voice");
+    await user.click(screen.getByRole("button", { name: "마이크 켜기" }));
+    expect(await screen.findByRole("button", { name: "마이크 끄기" })).toBeInTheDocument();
+    act(() => room.setState({ phase: "ended" }));
+    await waitFor(() => expect(fake.track.stop).toHaveBeenCalled());
+  });
+
   it("spectators do not join the voice", async () => {
     const fake = fakeVoiceEnv();
     voiceDeps.env = () => fake.env;

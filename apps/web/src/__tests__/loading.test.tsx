@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOADING_DELAY_MS, LoadingScreen } from "../components/LoadingScreen";
 import * as net from "../lib/net";
 import { lazyPage } from "../lib/lazyPage";
+import { RoomSession } from "../lib/roomSession";
+import { FakeRoom } from "../test/fakeRoom";
 import { renderApp, seedProfile } from "../test/utils";
 
 // LOADING_01 (사용자 2026-10-23 "페이지 이동 중 로딩 시간동안 뜨는 화면")
@@ -90,5 +92,37 @@ describe("room gate", () => {
     renderApp("/r/ABCD");
     const label = await screen.findByText("다시 접속하는 중이에요", {}, { timeout: 2000 });
     expect(label.closest("[role='status']")).toHaveTextContent("머-피아");
+  });
+
+  it("a normal reconnect still finishes and shows the room", async () => {
+    let finish: (r: FakeRoom) => void = () => {};
+    vi.mocked(net.reconnect).mockReturnValue(new Promise((res) => (finish = res as (r: FakeRoom) => void)) as never);
+    seedProfile();
+    net.saveToken("ABCD", "tok");
+    const session = new RoomSession();
+    renderApp("/r/ABCD", session);
+    await screen.findByText("다시 접속하는 중이에요", {}, { timeout: 2000 });
+    const room = new FakeRoom({ code: "ABCD" });
+    await act(async () => finish(room));
+    expect(room.leave).not.toHaveBeenCalled();
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(screen.queryByText("다시 접속하는 중이에요")).not.toBeInTheDocument();
+  });
+
+  // 버그: 재접속을 기다리다 방 화면을 떠났는데, 늦게 온 연결이 다시 방에 붙어 서버에는 방에 남았다
+  it("leaving the page while reconnecting closes the late connection instead of joining", async () => {
+    let finish: (r: FakeRoom) => void = () => {};
+    vi.mocked(net.reconnect).mockReturnValue(new Promise((res) => (finish = res as (r: FakeRoom) => void)) as never);
+    seedProfile();
+    net.saveToken("ABCD", "tok");
+    const session = new RoomSession();
+    const view = renderApp("/r/ABCD", session);
+    await screen.findByText("다시 접속하는 중이에요", {}, { timeout: 2000 });
+    view.unmount();
+    const late = new FakeRoom({ code: "ABCD" });
+    await act(async () => finish(late));
+    expect(late.leave).toHaveBeenCalled();
+    expect(session.getState().connection).not.toBe("connected");
+    expect(session.getState().code).not.toBe("ABCD");
   });
 });

@@ -21,6 +21,15 @@ export function RoomGate() {
   const { state, session } = useRoom();
   const attached = state.code === code;
   const tried = useRef<string | null>(null);
+  const mounted = useRef(true);
+  const target = useRef(code);
+  target.current = code;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [resuming, setResuming] = useState(() => !attached && !!loadToken(code));
 
   useEffect(() => {
@@ -32,12 +41,23 @@ export function RoomGate() {
     }
     setResuming(true);
     session.markConnecting(code);
+    // 기다리는 동안 이 화면을 떠났거나 다른 방 주소로 옮겼으면 늦게 온 연결은 붙이지 않고 닫는다
+    // (안 그러면 화면은 홈인데 서버에는 방에 남는다)
+    const live = () => mounted.current && target.current === code;
     void reconnect(code)
       .then(async (room) => {
+        if (!live()) {
+          void room?.leave();
+          const s = session.getState();
+          if (s.code === code && s.connection === "connecting") session.reset();
+          return;
+        }
         if (room) await session.adopt(room);
         else session.reset();
       })
-      .finally(() => setResuming(false));
+      .finally(() => {
+        if (live()) setResuming(false);
+      });
   }, [attached, code, session]);
 
   // 접속·동기화를 기다리는 동안은 LOADING_01 (사용자 2026-10-23 "로딩 화면도 만들어줘")
