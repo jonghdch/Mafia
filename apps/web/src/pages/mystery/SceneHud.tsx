@@ -61,26 +61,26 @@ export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard,
   );
 }
 
-/** 음성 막대: ① 음성 = 들리는 사람·말하는 사람·마이크, ② 음성 채팅 = 받아쓰기 켜기·끄기. ③ 일반 채팅은 없다 */
+/** 가운데 막대: 이름·함께 있는 사람은 늘. ① 음성 = 말하는 사람·마이크, ② 음성 채팅 = 받아쓰기 켜기·끄기, ③ 일반 채팅 = 버튼 없음 */
 function VoiceBar({ v, label, heard, off }: { v: Named; label: string; heard: Named["players"]; off: boolean }) {
   const { mesh, chat } = useVoice();
   const meshSnap = useMeshSnapshot(mesh);
   const speech = useVoiceChatSnapshot(chat);
   const speaking = useSpeaking(v);
-  if (!mesh && !chat) return null;
+  // 막대는 대화 방식과 상관없이 늘 보인다(이름·사람). 마이크·받아쓰기 버튼만 방식에 따라 (사용자 2026-11-25 "헤더 중앙에 탭 없는데… 넣어줘")
   return (
     <div className={styles.voiceBar}>
       <Volume2 size={14} aria-hidden="true" />
       <span className={styles.voiceLabel}>{label}</span>
+      <ul className={styles.heard} aria-label={mesh ? "함께 듣는 사람" : "함께 있는 사람"}>
+        {heard.map((p) => (
+          <li key={p.id} className={styles.heardDot} data-me={p.id === v.viewerId || undefined} data-on={speaking.has(p.id) || undefined} title={p.name}>
+            {p.name.slice(0, 1)}
+          </li>
+        ))}
+      </ul>
       {mesh ? (
         <>
-          <ul className={styles.heard} aria-label="함께 듣는 사람">
-            {heard.map((p) => (
-              <li key={p.id} className={styles.heardDot} data-me={p.id === v.viewerId || undefined} data-on={speaking.has(p.id) || undefined} title={p.name}>
-                {p.name.slice(0, 1)}
-              </li>
-            ))}
-          </ul>
           {speaking.size > 0 && (
             <>
               <Level />
@@ -100,7 +100,7 @@ function VoiceBar({ v, label, heard, off }: { v: Named; label: string; heard: Na
             {meshSnap.micOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
           </button>
         </>
-      ) : (
+      ) : chat ? (
         <>
           <span className={styles.voiceWho} role="status">
             {!speech.supported ? "이 브라우저는 음성 입력을 지원하지 않아요" : speech.status === "listening" ? "듣는 중" : "음성 입력 꺼짐"}
@@ -118,7 +118,7 @@ function VoiceBar({ v, label, heard, off }: { v: Named; label: string; heard: Na
             {speech.status === "listening" ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
           </button>
         </>
-      )}
+      ) : null}
     </div>
   );
 }
