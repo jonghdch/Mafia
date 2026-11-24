@@ -3,7 +3,9 @@
 .scene {
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  /* clip: 오른쪽 아래 파일철이 화면 밖으로 나가 있어도 장면이 스크롤되지 않게.
+     hidden 이면 스크롤 칸이 되어 채팅을 치면 장면 전체가 위로 밀렸다 (사용자 2026-11-25) */
+  overflow: clip;
   color: var(--color-text);
   font-family: "Noto Sans KR", var(--font-sans, sans-serif);
 }
