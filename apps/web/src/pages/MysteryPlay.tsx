@@ -51,6 +51,10 @@ export function MysteryPlay() {
   // 조사 중 [다른 장소로]를 눌러 지도를 다시 연 상태. 지도가 폭을 다 쓰게 두 칸 배치를 끈다. 옮기거나 라운드가 바뀌면 닫는다
   const [browsing, setBrowsing] = useState(false);
   useEffect(() => setBrowsing(false), [raw?.round, raw?.you?.move]);
+  // 단계·라운드가 바뀌면 맨 위로. 긴 토론 화면을 내려 [결론 내리기]를 누르면 지목 칸이 화면 위쪽 밖에 생겨 안 보였다 (사용자 2026-11-25 "범인 지목 팝업도 안떠")
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [raw?.phase, raw?.round]);
   // 대본 읽기 전 배역 고르기 (2026-11-24). 판 보기(mview)가 오면 casting 은 비워진다
   if (state.casting && !raw) return <MysteryCasting v={state.casting} spectator={state.spectator || state.casting.viewerId === null} />;
   if (!raw) {

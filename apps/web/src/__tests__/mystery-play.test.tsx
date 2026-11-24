@@ -579,6 +579,21 @@ describe("MM_PLAY_01 opening: intro chat (소개 줄 수 제한 없음, 사용�
 });
 
 describe("MM_PLAY_01 accuse", () => {
+  // 버그 (사용자 2026-11-25 "범인 지목 팝업도 안떠"): 토론 화면이 길어 아래로 내려 [결론 내리기]를 누르면
+  // 지목 칸이 화면 위쪽 밖에 생겨 안 보였다. 단계가 바뀌면 맨 위로 올린다
+  it("when the phase changes the page goes back to the top so the accuse form is in view", async () => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      const { room } = await open(mview({ phase: "discuss", round: 2, lastRound: true }));
+      scroll.mockClear();
+      act(() => room.emit("mview", mview({ phase: "accuse", round: 2 })));
+      expect(await screen.findByRole("button", { name: "지목하기" })).toBeInTheDocument();
+      expect(scroll).toHaveBeenCalledWith(0, 0);
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
   it("pick a suspect (not me) and send it", async () => {
     const { room, user } = await open(mview({ phase: "accuse", round: 2 }, { accomplice: true }));
     const form = screen.getByRole("group", { name: "범인 지목" });
