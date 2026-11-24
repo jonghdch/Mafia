@@ -39,9 +39,17 @@ interface Page {
 }
 
 /**
- * 사건 파일 탭을 한 장씩: 사건 개요(+ 지도) · 내 배역(+ 비밀) · 개인 목표 · 연기 도우미 · (범인 쪽) 이번 사건. 빈 장은 뺀다.
- * 내 단서는 따로 "단서" 탭 (사용자 2026-10-23 "사건 파일 옆에 단서 넣고 거기에 자신이 찾은 단서를 넣는거고")
+ * 탭은 사건 개요 · 조사 기록 · 캐릭터 정보 셋 (사용자 2026-11-24). 내 단서 탭은 없앴다 — 모은 자료는 봉투에 있다.
+ * 사건 개요 탭 = 사건 개요(+ 지도) 한 장. 캐릭터 정보 탭 = 캐릭터 정보(+ 비밀) · 개인 목표 · 연기 도우미 · (범인 쪽) 이번 사건. 빈 장은 뺀다
  */
+function storyPagesOf(v: FileView, onZoom: (z: Exclude<Zoom, null>) => void): Page[] {
+  return pagesOf(v, onZoom).filter((p) => p.id === "story");
+}
+
+function charPagesOf(v: FileView, onZoom: (z: Exclude<Zoom, null>) => void): Page[] {
+  return pagesOf(v, onZoom).filter((p) => p.id !== "story");
+}
+
 function pagesOf(v: FileView, onZoom: (z: Exclude<Zoom, null>) => void): Page[] {
   const you = v.you!;
   const me = v.players.find((p) => p.id === v.viewerId);
@@ -66,7 +74,7 @@ function pagesOf(v: FileView, onZoom: (z: Exclude<Zoom, null>) => void): Page[] 
     {
       // 내 배역 + 비밀을 한 장에 (사용자 2026-10-23 "사건파일에 내 배역이랑 비밀 합쳐"). 비밀 쪽에 CONFIDENTIAL 도장
       id: "role",
-      title: "내 배역",
+      title: "캐릭터 정보",
       body: (
         <>
           <div className={styles.roleTop}>
@@ -199,58 +207,28 @@ function logPagesOf(v: MysteryView): Page[] {
   ];
 }
 
-/** 단서 탭: 내가 찾은 단서 한 장에 하나. 없으면 "아직 찾은 단서가 없어요." 한 장 */
-function cluePagesOf(v: MysteryView): Page[] {
-  const you = v.you!;
-  const placeOf = (id: string) => v.story.map.locations.find((l) => l.id === id)?.name ?? "";
-  // 공개는 봉투에서 탁자로 끌어다 놓아서 한다. 여기 [공개] 버튼·"공개됨" 도장은 없앴다 (사용자 2026-11-24)
-  const pages: Page[] = [];
-  if (you.clues.length === 0) {
-    pages.push({
-      id: "clue-none",
-      title: "단서",
-      body: <p className={styles.typed}>아직 찾은 단서가 없어요.</p>,
-    });
-  }
-  you.clues.forEach((c, i) => {
-    pages.push({
-      id: `clue-${c.id}`,
-      title: `단서 ${i + 1}`,
-      body: (
-        <>
-          <p className={styles.note}>
-            {c.round}라운드 · {placeOf(c.locationId)}
-          </p>
-          <p className={`${styles.typed} ${styles.clue}`}>{c.text}</p>
-        </>
-      ),
-    });
-  });
-  return pages;
-}
-
-type Tab = "file" | "clues" | "log";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "file", label: "사건 파일" },
-  { id: "clues", label: "단서" },
-  { id: "log", label: "조사 기록" },
+type Tab = "story" | "log" | "char";
+const TABS: { id: Tab; label: string; head: string }[] = [
+  { id: "story", label: "사건 개요", head: "CASE FILE" },
+  { id: "log", label: "조사 기록", head: "FIELD LOG" },
+  { id: "char", label: "캐릭터 정보", head: "CHARACTER" },
 ];
 
 /**
  * 사건 파일: 게임 화면 오른쪽 "내 배역"·"내 단서" 칸을 빼서, 참가자 줄 오른쪽 작은 버튼으로 여는 서류철로 옮겼다.
- * 서류철 위 탭 두 개(사건 파일 / 단서), 탭마다 보던 장을 따로 기억한다. 장은 서류철 양옆 ‹ › 나 ←/→ 로 넘긴다
- * (사용자 2026-10-23 "사건 파일 옆에 단서 넣고", "종이 넘김 버튼은 밖에 왼쪽 오른쪽 있게 해").
+ * 서류철 위 탭 셋(사건 개요 / 조사 기록 / 캐릭터 정보, 사용자 2026-11-24), 탭마다 보던 장을 따로 기억한다.
+ * 장은 서류철 양옆 ‹ › 나 ←/→ 로 넘긴다 (사용자 2026-10-23 "종이 넘김 버튼은 밖에 왼쪽 오른쪽 있게 해").
  * 사건 개요 장의 지도를 누르면 지도만 크게 띄운다. 그 창 밖을 누르면 확대만 닫히고, 한 번 더 누르면 사건 파일이 닫힌다.
  */
 export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>("file");
-  const [at, setAt] = useState<Record<Tab, number>>({ file: 0, clues: 0, log: 0 });
+  const [tab, setTab] = useState<Tab>("story");
+  const [at, setAt] = useState<Record<Tab, number>>({ story: 0, log: 0, char: 0 });
   const [dir, setDir] = useState(0);
   const [zoom, setZoom] = useState<Zoom>(null);
   const prevRef = useRef<HTMLButtonElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
-  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ file: null, clues: null, log: null });
-  const pages = !v.you ? [] : tab === "file" ? pagesOf(v, setZoom) : tab === "clues" ? cluePagesOf(v) : logPagesOf(v);
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ story: null, log: null, char: null });
+  const pages = !v.you ? [] : tab === "story" ? storyPagesOf(v, setZoom) : tab === "char" ? charPagesOf(v, setZoom) : logPagesOf(v);
   const count = pages.length;
   const i = Math.min(at[tab], Math.max(count - 1, 0));
   const flip = (d: -1 | 1) => {
@@ -324,7 +302,6 @@ export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onC
                 onClick={() => pick(t.id)}
               >
                 {t.label}
-                {t.id === "clues" && <span className={styles.tabCount}>{v.you!.clues.length}</span>}
               </button>
             ))}
           </div>
@@ -334,7 +311,7 @@ export function CaseFile({ v, open, onClose }: { v: FileView; open: boolean; onC
             {/* key 를 바꿔 장을 넘길 때마다 종이가 미끄러져 들어오는 움직임을 다시 튼다 */}
             <article key={`${tab}-${page.id}`} className={styles.sheet} data-dir={dir > 0 ? "next" : dir < 0 ? "prev" : undefined} aria-labelledby="casefile-page">
               <header className={styles.sheetHead} aria-hidden="true">
-                <span>{tab === "file" ? "CASE FILE" : tab === "clues" ? "EVIDENCE" : "FIELD LOG"}</span>
+                <span>{TABS.find((t) => t.id === tab)!.head}</span>
                 <span>No. {String(i + 1).padStart(2, "0")}</span>
               </header>
               <div className={styles.titleRow}>

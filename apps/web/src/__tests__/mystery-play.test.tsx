@@ -712,7 +712,7 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
   const tab = (dlg: HTMLElement, name: RegExp) => within(dlg).getByRole("tab", { name });
   /** 그 이름의 장이 나올 때까지 → 로 넘긴다 */
   async function flipTo(user: User, dlg: HTMLElement, name: string) {
-    for (let i = 0; i < 20 && !within(dlg).queryByRole("article", { name }); i++) await user.keyboard("{ArrowRight}");
+    for (let i = 0; i < 20 && !within(dlg).queryByRole("article", { name }); i++) await user.click(within(dlg).getByRole("button", { name: "다음 장" }));
     return within(dlg).getByRole("article", { name });
   }
   const outside = (el: HTMLElement) => el.closest("[data-state]") as HTMLElement;
@@ -739,97 +739,91 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
     expect(Array.from(actions.children)).toEqual([caseBtn]);
   });
 
-  it("사건 파일 tab: 사건 개요(+ map) → 내 배역(+ 비밀) → 개인 목표 → 연기 도우미; side arrows and arrow keys; no [닫기], outside click closes", async () => {
-    const { user } = await open(mview({ phase: "discuss", round: 1 }, { goals: [{ id: "will", text: "유언장 초안을 손에 넣는다", done: true }] }));
+  // 탭은 사건 개요 · 조사 기록 · 캐릭터 정보 (사용자 2026-11-24). 내 단서 탭은 없다 — 모은 자료는 봉투에
+  it("tabs are 사건 개요 · 조사 기록 · 캐릭터 정보; 사건 개요 = story + map; no [닫기], outside click closes", async () => {
+    const { user } = await open(mview({ phase: "discuss", round: 1 }, twoClues));
     const { dlg, page } = await openFile(user);
-    expect(tab(dlg, /사건 파일/)).toHaveAttribute("aria-selected", "true");
+    expect(within(dlg).getAllByRole("tab").map((t) => t.textContent)).toEqual(["사건 개요", "조사 기록", "캐릭터 정보"]);
+    expect(tab(dlg, /사건 개요/)).toHaveAttribute("aria-selected", "true");
+    expect(within(dlg).getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "casefile-tab-story");
     expect(page()).toHaveAccessibleName("사건 개요");
+    expect(page()).toHaveTextContent("CASE FILE");
     expect(page()).toHaveTextContent("회장이 서재에서 쓰러졌다.");
     expect(within(page()).getByRole("button", { name: "지도 크게 보기" })).toBeInTheDocument();
     expect(page()).toHaveClass("sheet"); // 종이 = A4 세로 비율 (CSS aspect-ratio 210 / 297)
     // 지도 아래 안내 문구는 없앴다 (사용자 2026-10-23 "문구 지워"), 조사 기록도 사건 개요에서 뺐다
     expect(page()).not.toHaveTextContent("아직 간 곳이 없어요.");
-    expect(page()).not.toHaveTextContent("지도를 누르면 크게 보여요.");
     expect(page()).not.toHaveTextContent("내가 간 곳");
+    // 단서는 사건 파일에 없다
+    expect(dlg).not.toHaveTextContent("고친 유언장");
+    expect(within(dlg).queryByRole("tab", { name: /단서/ })).toBeNull();
     expect(within(dlg).queryByRole("button", { name: "닫기" })).toBeNull();
-    // 쪽수 "n / 전체"는 없앰 (사용자 2026-10-23 "사건 파일 아래에 쪽수 표시 없애"). 넘기기 ‹ ›는 그대로
+    // 쪽수 "n / 전체"는 없앰 (사용자 2026-10-23). 넘기기 ‹ ›는 서류철 밖 양옆
     expect(dlg).not.toHaveTextContent(/\d+ \/ \d+/);
-    // 넘기기 버튼은 서류철 밖 양옆
     const prev = within(dlg).getByRole("button", { name: "이전 장" });
     const next = within(dlg).getByRole("button", { name: "다음 장" });
     const folder = page().closest(".folder")!;
-    expect(folder.contains(prev)).toBe(false);
-    expect(folder.contains(next)).toBe(false);
     expect(prev.nextElementSibling).toBe(folder);
     expect(folder.nextElementSibling).toBe(next);
+    // 사건 개요는 한 장
     expect(prev).toBeDisabled();
-    await user.click(next);
-    // 내 배역 + 비밀 한 장 (사용자 2026-10-23 "내 배역이랑 비밀 합쳐")
-    expect(page()).toHaveAccessibleName("내 배역");
+    expect(next).toBeDisabled();
+    await user.click(outside(dlg));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "사건 파일" })).toBeNull());
+  });
+
+  it("캐릭터 정보 tab: 캐릭터 정보(+ 비밀) → 개인 목표 → 연기 도우미; each tab keeps its own page", async () => {
+    const { user } = await open(mview({ phase: "discuss", round: 1 }, { goals: [{ id: "will", text: "유언장 초안을 손에 넣는다", done: true }] }));
+    const { dlg, page } = await openFile(user);
+    await user.click(tab(dlg, /캐릭터 정보/));
+    expect(within(dlg).getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "casefile-tab-char");
+    // 캐릭터 정보 + 비밀 한 장 (사용자 2026-10-23 "내 배역이랑 비밀 합쳐")
+    expect(page()).toHaveAccessibleName("캐릭터 정보");
+    expect(page()).toHaveTextContent("CHARACTER");
     expect(page()).toHaveTextContent("조카");
     expect(page()).toHaveTextContent("유산");
     const secret = within(page()).getByRole("region", { name: "비밀" });
     expect(secret).toHaveTextContent("도박 빚이 크다.");
     expect(secret).toHaveTextContent("CONFIDENTIAL");
-    await user.keyboard("{ArrowRight}");
+    const prev = within(dlg).getByRole("button", { name: "이전 장" });
+    const next = within(dlg).getByRole("button", { name: "다음 장" });
+    expect(prev).toBeDisabled();
+    await user.click(next);
     expect(page()).toHaveAccessibleName("개인 목표");
     expect(page()).toHaveTextContent("달성");
     await user.keyboard("{ArrowRight}");
     expect(page()).toHaveAccessibleName("연기 도우미");
     expect(next).toBeDisabled();
-    expect(dlg).not.toHaveTextContent("아직 찾은 단서가 없어요.");
-    await user.click(prev);
+    await user.keyboard("{ArrowLeft}");
     expect(page()).toHaveAccessibleName("개인 목표");
-    await user.click(outside(dlg));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "사건 파일" })).toBeNull());
-  });
-
-  it("단서 tab holds my clue sheets; each tab keeps its own page", async () => {
-    const { user } = await open(mview({ phase: "discuss", round: 1 }, twoClues));
-    const { dlg, page } = await openFile(user);
-    await user.keyboard("{ArrowRight}{ArrowRight}");
+    // 다른 탭에 갔다 와도 보던 장 그대로
+    await user.click(tab(dlg, /사건 개요/));
+    expect(page()).toHaveAccessibleName("사건 개요");
+    await user.click(tab(dlg, /캐릭터 정보/));
     expect(page()).toHaveAccessibleName("개인 목표");
-    await user.click(tab(dlg, /단서/));
-    expect(tab(dlg, /단서/)).toHaveAttribute("aria-selected", "true");
-    expect(within(dlg).getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "casefile-tab-clues");
-    expect(page()).toHaveAccessibleName("단서 1");
-    expect(page()).toHaveTextContent("고친 유언장");
-    expect(page()).toHaveTextContent("1라운드 · 서재");
-    expect(page()).not.toHaveTextContent("공개됨");
-    expect(within(dlg).getByRole("button", { name: "이전 장" })).toBeDisabled();
-    // 공개는 봉투에서 탁자로 끌어다 놓아서 한다: [공개] 버튼·"공개됨" 도장 없음 (사용자 2026-11-24)
-    expect(within(page()).queryByRole("button", { name: /공개$/ })).toBeNull();
-    await user.click(within(dlg).getByRole("button", { name: "다음 장" }));
-    expect(page()).toHaveAccessibleName("단서 2");
-    expect(page()).toHaveTextContent("쓴 찻잔");
-    expect(page()).not.toHaveTextContent("공개됨");
-    // 사건 파일 탭으로 돌아가면 보던 장(개인 목표) 그대로
-    await user.click(tab(dlg, /사건 파일/));
-    expect(page()).toHaveAccessibleName("개인 목표");
-    await user.click(tab(dlg, /단서/));
-    expect(page()).toHaveAccessibleName("단서 2");
   });
 
   it("←/→ on a focused tab switches tabs (not pages)", async () => {
     const { user } = await open(mview({ phase: "discuss", round: 1 }, twoClues));
     const { dlg, page } = await openFile(user);
-    tab(dlg, /사건 파일/).focus();
+    tab(dlg, /사건 개요/).focus();
     await user.keyboard("{ArrowRight}");
-    expect(tab(dlg, /단서/)).toHaveAttribute("aria-selected", "true");
-    expect(tab(dlg, /단서/)).toHaveFocus();
-    expect(page()).toHaveAccessibleName("단서 1");
-    await user.keyboard("{ArrowLeft}");
+    expect(tab(dlg, /조사 기록/)).toHaveAttribute("aria-selected", "true");
+    expect(tab(dlg, /조사 기록/)).toHaveFocus();
+    expect(page()).toHaveAccessibleName("조사 기록");
+    await user.keyboard("{ArrowRight}");
+    expect(page()).toHaveAccessibleName("캐릭터 정보");
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(page()).toHaveAccessibleName("사건 개요");
   });
 
-  it("조사 기록 tab right of 단서: per round place and who was there (사용자 2026-10-23)", async () => {
+  it("조사 기록 tab: per round place and who was there (사용자 2026-10-23)", async () => {
     const seen = [
       { round: 1, locationId: "study", with: ["ai1"] },
       { round: 2, locationId: "garden", with: [] },
     ];
     const { user } = await open(mview({ phase: "discuss", round: 2 }, { seen }));
     const { dlg, page } = await openFile(user);
-    expect(within(dlg).getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, ""))).toEqual(["사건 파일", "단서", "조사 기록"]);
     await user.click(tab(dlg, /조사 기록/));
     expect(page()).toHaveAccessibleName("조사 기록");
     const rows = within(page()).getAllByRole("listitem");
@@ -846,12 +840,12 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
     expect(page()).toHaveTextContent("아직 조사 기록이 없어요.");
   });
 
-  // 내 배역 장 오른쪽 위 사원증, 누르면 크게 (사용자 2026-10-23 "사건 파일의 내 배역 오른쪽 위에 사원증 넣어 사원증도 클릭하면 팝업으로 확대해서 볼 수 있어")
-  it("내 배역 has an ID badge (story · photo · name · role); it zooms, and Esc/outside close the zoom only", async () => {
+  // 캐릭터 정보 장 오른쪽 위 사원증, 누르면 크게 (사용자 2026-10-23 "사건 파일의 내 배역 오른쪽 위에 사원증 넣어 사원증도 클릭하면 팝업으로 확대해서 볼 수 있어")
+  it("캐릭터 정보 has an ID badge (story · photo · name · role); it zooms, and Esc/outside close the zoom only", async () => {
     const { user } = await open(mview({ phase: "discuss", round: 1 }));
     const { dlg, page } = await openFile(user);
-    await user.click(within(dlg).getByRole("button", { name: "다음 장" }));
-    expect(page()).toHaveAccessibleName("내 배역");
+    await user.click(tab(dlg, /캐릭터 정보/));
+    expect(page()).toHaveAccessibleName("캐릭터 정보");
     const badge = within(page()).getByRole("button", { name: "사원증 크게 보기" });
     expect(badge).toHaveTextContent("저택 살인사건");
     expect(badge).toHaveTextContent(/민지/);
@@ -866,24 +860,7 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
     await user.click(outside(screen.getByRole("dialog", { name: "사원증" })));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "사원증" })).toBeNull());
     expect(screen.getByRole("dialog", { name: "사건 파일" })).toBeInTheDocument();
-    expect(page()).toHaveAccessibleName("내 배역");
-    expect(dlg).not.toHaveTextContent(/\d+ \/ \d+/);
-  });
-
-  it("no clues: the 단서 tab says so", async () => {
-    const { user } = await open(mview({ phase: "discuss", round: 1 }));
-    const { dlg, page } = await openFile(user);
-    await user.click(tab(dlg, /단서/));
-    expect(page()).toHaveTextContent("아직 찾은 단서가 없어요.");
-    expect(within(dlg).getByRole("button", { name: "이전 장" })).toBeDisabled();
-    expect(within(dlg).getByRole("button", { name: "다음 장" })).toBeDisabled();
-  });
-
-  it("no [공개] outside discussion/accusation (e.g. during investigation)", async () => {
-    const { user } = await open(mview({ phase: "investigate", round: 2 }, { ...twoClues, move: "study" }));
-    const { dlg, page } = await openFile(user);
-    await user.click(tab(dlg, /단서/));
-    expect(within(page()).queryByRole("button", { name: "고친 유언장 공개" })).toBeNull();
+    expect(page()).toHaveAccessibleName("캐릭터 정보");
   });
 
   it("the map is under the story; it is display only; clicking it opens a zoomed map", async () => {
@@ -928,15 +905,17 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
 
   it("empty pages are skipped", async () => {
     const { user } = await open(mview({ phase: "discuss", round: 1 }, { goals: [], talk: [], ask: [] }));
-    const { dlg } = await openFile(user);
-    // 사건 개요 · 내 배역(+ 비밀) — 두 장
-    await user.click(within(dlg).getByRole("button", { name: "다음 장" }));
+    const { dlg, page } = await openFile(user);
+    // 캐릭터 정보 탭은 캐릭터 정보(+ 비밀) 한 장만
+    await user.click(tab(dlg, /캐릭터 정보/));
+    expect(page()).toHaveAccessibleName("캐릭터 정보");
     expect(within(dlg).getByRole("button", { name: "다음 장" })).toBeDisabled();
   });
 
-  it("the culprit gets the case page last in the 사건 파일 tab; innocents don't", async () => {
+  it("the culprit gets the case page last in the 캐릭터 정보 tab; innocents don't", async () => {
     const { user } = await open(mview({ phase: "discuss", round: 1 }, culprit));
     const { dlg } = await openFile(user);
+    await user.click(tab(dlg, /캐릭터 정보/));
     const page = await flipTo(user, dlg, "이번 사건");
     expect(page).toHaveTextContent("당신이 범인이에요");
     expect(page).toHaveTextContent("유산이 줄어서");
@@ -952,7 +931,9 @@ describe("MM_PLAY_01 case file (사용자 2026-10-23)", () => {
   it("an innocent's file has no case page", async () => {
     const { user } = await open(mview({ phase: "discuss", round: 1 }));
     const { dlg } = await openFile(user);
-    for (let i = 0; i < 8; i++) await user.keyboard("{ArrowRight}");
+    await user.click(tab(dlg, /캐릭터 정보/));
+    const next = within(dlg).getByRole("button", { name: "다음 장" });
+    while (!(next as HTMLButtonElement).disabled) await user.click(next);
     expect(within(dlg).getByRole("article")).toHaveAccessibleName("연기 도우미");
     expect(dlg).not.toHaveTextContent("이번 사건");
     expect(dlg).not.toHaveTextContent("범행 도구");
