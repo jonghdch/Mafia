@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRoom } from "../lib/RoomContext";
 import { SendQueue, SpeechInput, speechSupported, type RecognitionLike, type SpeechStatus } from "../lib/speechInput";
-import { browserVoiceEnv, VoiceMesh, type VoiceEnv, type VoiceSnapshot } from "../lib/voice";
+import { browserVoiceEnv, EMPTY_VOICE, VoiceMesh, type VoiceEnv, type VoiceSnapshot } from "../lib/voice";
 
 // 머더 미스터리 대화 방식 ①·② 의 연결을 게임 화면 바깥(RoomScreen)에서 쥐고 있는다.
 // 단계가 바뀌어 대화 칸이 다시 그려져도 음성 연결·받아쓰기·보낼 줄이 끊기지 않게 하려는 것이다.
@@ -80,7 +80,7 @@ export function useVoice(): VoiceValue {
   return useContext(VoiceContext);
 }
 
-const EMPTY_MESH: VoiceSnapshot = { peers: [], connected: [], micOn: false, micPending: false, micError: null, speaking: [] };
+const EMPTY_MESH: VoiceSnapshot = EMPTY_VOICE;
 const noop = () => () => {};
 export function useMeshSnapshot(mesh: VoiceMesh | null): VoiceSnapshot {
   return useSyncExternalStore(mesh ? mesh.subscribe : noop, mesh ? mesh.getSnapshot : () => EMPTY_MESH);
@@ -133,6 +133,36 @@ export function VoiceLink({ children }: { children: ReactNode }) {
     chat?.stop();
     void mesh?.setMic(false);
   }, [talkPhase, chat, mesh]);
+
+  // 누르고 말하기: Space 를 누르는 동안만 내 소리 (피그마 음성 켜기 창 350:1194). 글 입력 중·사진 찍는 중(Space = 셔터)에는 쓰지 않는다
+  useEffect(() => {
+    if (!mesh) return;
+    const busy = () => {
+      const el = document.activeElement as HTMLElement | null;
+      const tag = el?.tagName;
+      // 버튼에 포커스가 있어도 누르고 말하기는 된다 (keyup 기본 동작을 막아 버튼이 눌리지 않게)
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!el?.isContentEditable || !!document.querySelector("[data-camera]");
+    };
+    const down = (e: globalThis.KeyboardEvent) => {
+      if ((e.key !== " " && e.code !== "Space") || e.repeat || !mesh.getSnapshot().pushToTalk || busy()) return;
+      e.preventDefault();
+      mesh.setHolding(true);
+    };
+    const up = (e: globalThis.KeyboardEvent) => {
+      if ((e.key !== " " && e.code !== "Space") || !mesh.getSnapshot().holding) return;
+      e.preventDefault();
+      mesh.setHolding(false);
+    };
+    const blur = () => mesh.setHolding(false);
+    document.addEventListener("keydown", down);
+    document.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      document.removeEventListener("keydown", down);
+      document.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+  }, [mesh]);
 
   const value = useMemo(() => ({ mesh, chat }), [mesh, chat]);
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;

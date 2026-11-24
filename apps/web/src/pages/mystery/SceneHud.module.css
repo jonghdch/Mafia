@@ -107,6 +107,18 @@
   font-size: 11px;
   color: var(--color-accent-hover);
 }
+/* 음성 꺼짐 (장소 고르는 중, 피그마 350:1194): 오른쪽 여백 6px, 흐린 글자 */
+.voiceBar[data-idle] {
+  padding-right: 6px;
+  color: var(--color-text-faint);
+}
+.voiceOff {
+  font-size: 12px;
+  font-weight: 700;
+}
+.voiceIdle {
+  font-size: 11px;
+}
 .voiceRule {
   width: 1px;
   height: 18px;

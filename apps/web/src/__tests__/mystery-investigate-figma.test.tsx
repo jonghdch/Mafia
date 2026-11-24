@@ -1,7 +1,10 @@
 import type { MysteryView } from "@mafia/engine";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { voiceDeps } from "../components/VoiceLink";
+import { browserVoiceEnv } from "../lib/voice";
+import { fakeVoiceEnv } from "../test/fakeVoice";
 import { RoomSession } from "../lib/roomSession";
 import { FakeRoom, seat } from "../test/fakeRoom";
 import { renderApp, seedProfile } from "../test/utils";
@@ -57,11 +60,12 @@ function mview(you: Partial<You> = {}, over: Partial<MysteryView> = {}): Mystery
   } as MysteryView;
 }
 
-async function open(v: MysteryView) {
+async function open(v: MysteryView, talkMode = "text") {
   seedProfile();
   const room = new FakeRoom({
     kind: "mystery",
     mode: "mystery",
+    talkMode,
     story: "저택 살인사건",
     seats: [seat("h1", "민지"), seat("ai1", "안개", { isAI: true })],
     phase: v.phase,
@@ -155,5 +159,46 @@ describe("MM_PLAY_01 investigate · Figma state frames", () => {
     expect(parseFloat(clue!.style.top)).toBeCloseTo((218.5 / 900) * 100, 2);
     expect(parseFloat(photo!.style.left)).toBeCloseTo((360 / 1440) * 100, 2);
     expect(parseFloat(photo!.style.top)).toBeCloseTo((321 / 900) * 100, 2);
+  });
+
+});
+
+// 음성 켜기 창 = 350:1194: 음성 방식 판에서 조사 장소를 고를 때 한 번 묻는다
+describe("MM_PLAY_01 investigate · voice join (350:1194)", () => {
+  afterEach(() => {
+    voiceDeps.env = browserVoiceEnv;
+    window.sessionStorage.clear();
+  });
+
+  it("asks once on the map; [마이크 켜기] opens the mic in push-to-talk and the bar shows 음성 꺼짐 until a place", async () => {
+    const fake = fakeVoiceEnv();
+    voiceDeps.env = () => fake.env;
+    const { user } = await open(mview({ move: null, here: [] }), "voice");
+    const dialog = await screen.findByRole("dialog", { name: "목소리로 같이 할까요?" });
+    expect(within(dialog).getByRole("radio", { name: /누르고 말하기/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("음성 꺼짐")).toBeInTheDocument();
+    expect(screen.getByText("장소에 들어가면 그 방 사람과 이어져요")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "마이크 켜기" }));
+    expect(fake.env.getMic).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "목소리로 같이 할까요?" })).toBeNull());
+    // 누르고 말하기: Space 를 누르는 동안만 내 소리 트랙이 켜진다
+    await user.keyboard("[Space>]");
+    expect((fake.track as { enabled?: boolean }).enabled).toBe(true);
+    await user.keyboard("[/Space]");
+    expect((fake.track as { enabled?: boolean }).enabled).toBe(false);
+  });
+
+  it("[글로만 할게요] closes it for this room without opening the mic; at a place the headset button turns listening back on", async () => {
+    const fake = fakeVoiceEnv();
+    voiceDeps.env = () => fake.env;
+    const { room, user } = await open(mview({ move: null, here: [] }), "voice");
+    const dialog = await screen.findByRole("dialog", { name: "목소리로 같이 할까요?" });
+    await user.click(within(dialog).getByRole("button", { name: "글로만 할게요" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "목소리로 같이 할까요?" })).toBeNull());
+    expect(window.sessionStorage.getItem("mm-voice-join:ABCD")).toBe("1");
+    expect(fake.env.getMic).toHaveBeenCalledTimes(1); // 창의 소리 막대만 잠깐 열었다
+    act(() => room.emit("mview", mview()));
+    await user.click(screen.getByRole("button", { name: "듣기 켜기" }));
+    expect(screen.getByRole("button", { name: "듣기 끄기" })).toHaveAttribute("aria-pressed", "true");
   });
 });

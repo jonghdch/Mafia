@@ -22,7 +22,8 @@ const SPEAKING_LEVEL = 0.04;
 
 export interface VoiceEnv {
   createPeer(config: RTCConfiguration): RTCPeerConnection;
-  getMic(): Promise<MediaStream>;
+  /** deviceId 가 있으면 그 마이크 (음성 켜기 창에서 고른 것) */
+  getMic(deviceId?: string): Promise<MediaStream>;
   /** 상대 소리를 튼다. 돌려준 함수로 멈춘다 */
   play(stream: MediaStream): () => void;
   /** 소리 크기(0~1)를 재는 함수를 돌려준다. 잴 수 없는 환경이면 null */
@@ -40,6 +41,12 @@ export interface VoiceSnapshot {
   micError: "denied" | "unavailable" | null;
   /** 지금 말하는 사람 (나 = me) */
   speaking: string[];
+  /** 상대 소리를 듣는 중 (머리줄 헤드셋 버튼, 피그마 voice-btn · 듣기) */
+  listening: boolean;
+  /** 누르고 말하기: Space 를 누르는 동안만 내 소리가 나간다 (피그마 음성 켜기 창 350:1194 "말하는 방식") */
+  pushToTalk: boolean;
+  /** 누르고 말하기에서 지금 Space 를 누르고 있다 */
+  holding: boolean;
 }
 
 interface Peer {
@@ -52,6 +59,8 @@ interface Peer {
   outIce: RTCIceCandidateInit[];
   iceTimer: ReturnType<typeof setTimeout> | null;
   stopPlay: (() => void) | null;
+  /** 받은 소리. 듣기를 껐다 켤 때 다시 튼다 */
+  stream: MediaStream | null;
   meter: { level(): number; stop(): void } | null;
   connected: boolean;
 }
@@ -59,7 +68,11 @@ interface Peer {
 export function browserVoiceEnv(): VoiceEnv {
   return {
     createPeer: (config) => new RTCPeerConnection(config),
-    getMic: () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }),
+    getMic: (deviceId) =>
+      navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) },
+        video: false,
+      }),
     play: (stream) => {
       const el = new Audio();
       el.autoplay = true;
@@ -101,6 +114,18 @@ export function browserVoiceEnv(): VoiceEnv {
   };
 }
 
+export const EMPTY_VOICE: VoiceSnapshot = {
+  peers: [],
+  connected: [],
+  micOn: false,
+  micPending: false,
+  micError: null,
+  speaking: [],
+  listening: true,
+  pushToTalk: false,
+  holding: false,
+};
+
 export interface VoiceSignaling {
   myId: string;
   send(to: string, kind: RtcSignal["kind"], data: unknown): void;
@@ -115,7 +140,8 @@ export class VoiceMesh {
   private mic: MediaStream | null = null;
   private micMeter: { level(): number; stop(): void } | null = null;
   private listeners = new Set<() => void>();
-  private snap: VoiceSnapshot = { peers: [], connected: [], micOn: false, micPending: false, micError: null, speaking: [] };
+  private snap: VoiceSnapshot = { ...EMPTY_VOICE };
+  private micDevice: string | undefined = undefined;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private closed = false;
 
@@ -211,7 +237,7 @@ export class VoiceMesh {
 
   private makePeer(id: string, initiator: boolean): Peer {
     const pc = this.env.createPeer(this.config);
-    const p: Peer = { id, pc, sender: null, initiator, chain: Promise.resolve(), outIce: [], iceTimer: null, stopPlay: null, meter: null, connected: false };
+    const p: Peer = { id, pc, sender: null, initiator, chain: Promise.resolve(), outIce: [], iceTimer: null, stopPlay: null, stream: null, meter: null, connected: false };
     this.peers.set(id, p);
     pc.onicecandidate = (e) => {
       if (!e.candidate || this.peers.get(id) !== p) return;
@@ -229,7 +255,8 @@ export class VoiceMesh {
       const stream = e.streams[0] ?? new MediaStream([e.track]);
       p.stopPlay?.();
       p.meter?.stop();
-      p.stopPlay = this.env.play(stream);
+      p.stream = stream;
+      p.stopPlay = this.snap.listening ? this.env.play(stream) : null;
       p.meter = this.env.meter(stream);
       this.ensurePolling();
     };
@@ -292,7 +319,7 @@ export class VoiceMesh {
     this.update({ micPending: true, micError: null });
     let stream: MediaStream;
     try {
-      stream = await this.env.getMic();
+      stream = await this.env.getMic(this.micDevice);
     } catch (e) {
       const name = (e as { name?: string } | null)?.name;
       this.update({ micPending: false, micError: name === "NotAllowedError" || name === "SecurityError" ? "denied" : "unavailable" });
@@ -304,10 +331,41 @@ export class VoiceMesh {
     }
     this.mic = stream;
     const track = stream.getAudioTracks()[0] ?? null;
+    if (track) track.enabled = !this.snap.pushToTalk || this.snap.holding;
     for (const p of this.peers.values()) void p.sender?.replaceTrack(track).catch(() => {});
     this.micMeter = this.env.meter(stream);
     this.ensurePolling();
     this.update({ micOn: true, micPending: false });
+  }
+
+  /** 다음에 켤 마이크 (음성 켜기 창에서 고른 장치). 켜져 있으면 다음에 켤 때부터 */
+  setMicDevice(deviceId: string | undefined) {
+    this.micDevice = deviceId || undefined;
+  }
+
+  /** 듣기 켜기·끄기: 끄면 상대 소리를 멈추고, 켜면 받은 소리를 다시 튼다 */
+  setListening(on: boolean) {
+    if (this.closed || on === this.snap.listening) return;
+    for (const p of this.peers.values()) {
+      p.stopPlay?.();
+      p.stopPlay = on && p.stream ? this.env.play(p.stream) : null;
+    }
+    this.update({ listening: on });
+  }
+
+  /** 누르고 말하기 켜기·끄기, Space 누름. 내 소리 트랙을 켜고 끈다 (마이크 장치는 그대로) */
+  setPushToTalk(on: boolean) {
+    this.update({ pushToTalk: on, holding: false });
+    this.applyTalk();
+  }
+  setHolding(on: boolean) {
+    if (on === this.snap.holding) return;
+    this.update({ holding: on });
+    this.applyTalk();
+  }
+  private applyTalk() {
+    const t = this.mic?.getAudioTracks()[0];
+    if (t) t.enabled = !this.snap.pushToTalk || this.snap.holding;
   }
 
   private releaseMic() {
@@ -324,7 +382,8 @@ export class VoiceMesh {
   }
   pollLevels() {
     const now: string[] = [];
-    if (this.micMeter && this.micMeter.level() > SPEAKING_LEVEL) now.push("me");
+    const live = !this.snap.pushToTalk || this.snap.holding;
+    if (this.micMeter && live && this.micMeter.level() > SPEAKING_LEVEL) now.push("me");
     for (const p of this.peers.values()) if (p.meter && p.meter.level() > SPEAKING_LEVEL) now.push(p.id);
     if (now.join(",") !== this.snap.speaking.join(",")) this.update({ speaking: now });
   }
@@ -339,6 +398,6 @@ export class VoiceMesh {
     this.pollTimer = null;
     this.closed = true;
     this.wanted = [];
-    this.update({ peers: [], connected: [], micOn: false, micPending: false, speaking: [] });
+    this.update({ peers: [], connected: [], micOn: false, micPending: false, speaking: [], holding: false });
   }
 }

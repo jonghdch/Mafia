@@ -1,4 +1,4 @@
-import { Mic, MicOff, Volume2 } from "lucide-react";
+import { HeadphoneOff, Headset, Mic, MicOff, Volume2, VolumeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { InfoButton } from "../../components/InfoTip";
@@ -23,7 +23,7 @@ export function useSpeaking(v: Named): Set<string> {
  * 장면 머리 (피그마 오프닝 462:7624 · 조사 350:1702 공통): 왼쪽 위 "제목 · 단계 (i)" + 남은 시간,
  * 가운데 위 음성 막대(음성·음성 채팅 방식일 때) 와 옆에 붙일 것(조사 중 카메라 바), 오른쪽 위 나가기
  */
-export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard, beside, voiceOff = false, leaveRight }: {
+export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard, beside, voiceOff = false, leaveRight, voiceIdle }: {
   v: Named;
   phaseLabel: string;
   spectator: boolean;
@@ -38,6 +38,8 @@ export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard,
   voiceOff?: boolean;
   /** 나가기를 아이콘 버튼으로, 화면 오른쪽 끝에서 이만큼 (조사 프레임은 174px). 없으면 글자 버튼, 오른쪽 28px */
   leaveRight?: number;
+  /** 아직 아무와도 이어지지 않은 때(조사 장소 고르기)의 안내. 음성 방식이면 막대가 "음성 꺼짐" 모양이 된다 (피그마 350:1194 voice-bar) */
+  voiceIdle?: string;
 }) {
   const { state } = useRoom();
   const remaining = useCountdown(state.deadline, state.clockOffset);
@@ -55,7 +57,7 @@ export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard,
         </span>
       </div>
       <div className={styles.center}>
-        {!spectator && <VoiceBar v={v} label={voiceLabel} heard={heard ?? v.players} off={voiceOff} />}
+        {!spectator && <VoiceBar v={v} label={voiceLabel} heard={heard ?? v.players} off={voiceOff} idle={voiceIdle} />}
         {beside}
       </div>
       <div className={styles.leave} style={leaveRight !== undefined ? { right: leaveRight, top: 14 } : undefined}>
@@ -66,11 +68,36 @@ export function SceneHud({ v, phaseLabel, spectator, onRules, voiceLabel, heard,
 }
 
 /** 가운데 막대: 이름·함께 있는 사람은 늘. ① 음성 = 말하는 사람·마이크, ② 음성 채팅 = 받아쓰기 켜기·끄기, ③ 일반 채팅 = 버튼 없음 */
-function VoiceBar({ v, label, heard, off }: { v: Named; label: string; heard: Named["players"]; off: boolean }) {
+function VoiceBar({ v, label, heard, off, idle }: { v: Named; label: string; heard: Named["players"]; off: boolean; idle?: string }) {
   const { mesh, chat } = useVoice();
   const meshSnap = useMeshSnapshot(mesh);
   const speech = useVoiceChatSnapshot(chat);
   const speaking = useSpeaking(v);
+  const micBtn = mesh && (
+    <button
+      type="button"
+      className={styles.voiceBtn}
+      data-on={meshSnap.micOn || undefined}
+      aria-pressed={meshSnap.micOn}
+      aria-label={meshSnap.micOn ? "마이크 끄기" : "마이크 켜기"}
+      disabled={meshSnap.micPending}
+      onClick={() => void mesh.setMic(!meshSnap.micOn)}
+    >
+      {meshSnap.micOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
+    </button>
+  );
+  // 장소 고르는 중 = 아무와도 안 이어짐 (피그마 350:1194): 소리 꺼짐 아이콘 · "음성 꺼짐" | 마이크 · 안내
+  if (mesh && idle) {
+    return (
+      <div className={styles.voiceBar} data-idle="">
+        <VolumeOff size={14} aria-hidden="true" />
+        <span className={styles.voiceOff}>음성 꺼짐</span>
+        <span className={styles.voiceRule} aria-hidden="true" />
+        {micBtn}
+        <span className={styles.voiceIdle}>{idle}</span>
+      </div>
+    );
+  }
   // 막대는 대화 방식과 상관없이 늘 보인다(이름·사람). 마이크·받아쓰기 버튼만 방식에 따라 (사용자 2026-11-25 "헤더 중앙에 탭 없는데… 넣어줘")
   return (
     <div className={styles.voiceBar}>
@@ -92,16 +119,16 @@ function VoiceBar({ v, label, heard, off }: { v: Named; label: string; heard: Na
             </>
           )}
           <span className={styles.voiceRule} aria-hidden="true" />
+          {micBtn}
+          {/* 듣기 켜기·끄기 (피그마 voice-btn · 듣기 (헤드셋)) */}
           <button
             type="button"
             className={styles.voiceBtn}
-            data-on={meshSnap.micOn || undefined}
-            aria-pressed={meshSnap.micOn}
-            aria-label={meshSnap.micOn ? "마이크 끄기" : "마이크 켜기"}
-            disabled={meshSnap.micPending}
-            onClick={() => void mesh.setMic(!meshSnap.micOn)}
+            aria-pressed={meshSnap.listening}
+            aria-label={meshSnap.listening ? "듣기 끄기" : "듣기 켜기"}
+            onClick={() => mesh.setListening(!meshSnap.listening)}
           >
-            {meshSnap.micOn ? <Mic size={16} aria-hidden="true" /> : <MicOff size={16} aria-hidden="true" />}
+            {meshSnap.listening ? <Headset size={16} aria-hidden="true" /> : <HeadphoneOff size={16} aria-hidden="true" />}
           </button>
         </>
       ) : chat ? (

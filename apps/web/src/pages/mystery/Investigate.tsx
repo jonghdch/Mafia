@@ -12,6 +12,7 @@ import cam from "./Evidence.module.css";
 import styles from "./Investigate.module.css";
 import { toPlace, type Named } from "./mysteryHelpers";
 import { useImageAspect, usePano } from "./Pano";
+import { VoiceJoin } from "./VoiceJoin";
 import { Level, MyFolder, SceneHud, useSpeaking } from "./SceneHud";
 
 /**
@@ -70,6 +71,7 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
       spectator={spectator}
       onRules={onRules}
       voiceLabel={here && !browsing ? `${here.name} · ${people.length}명` : "장소 고르는 중"}
+      voiceIdle={!here ? "장소에 들어가면 그 방 사람과 이어져요" : undefined}
       heard={here && !browsing ? people : v.players.filter((p) => p.id === v.viewerId)}
       beside={!showMap && !spectator && you ? <CameraBar on={camera} onToggle={() => setCamera(!camera)} onShoot={shoot} /> : undefined}
       // 피그마 조사 프레임: 나가기는 아이콘 버튼, 화면 오른쪽에서 174px (hud-right x 1238)
@@ -119,6 +121,7 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
           </section>
         )}
         {!caseOpen && <MyFolder v={v} onCase={onCase} />}
+        {!spectator && <VoiceJoin />}
       </div>
     );
   }
