@@ -79,6 +79,7 @@ export function createMysterySession(st: MafiaState, scenario: Scenario, hooks: 
       bots,
       searchJudge(),
       answerJudge(),
+      { casting: true },
     );
     return { ok: true, session };
   } catch {

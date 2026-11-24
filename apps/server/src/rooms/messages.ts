@@ -40,6 +40,10 @@ export function parseMysteryAction(type: (typeof MYSTERY_MESSAGES)[number], msg:
     case 'addRound':
     case 'conclude':
       return { type };
+    case 'pickRole':
+      // 배역 고르기 (2026-11-24). roleId 가 null 이면 [다시 고르기]
+      if (o.roleId === null) return { type, roleId: null };
+      return str(o.roleId) ? { type, roleId: o.roleId as string } : null;
     case 'accuse':
       if (!str(o.targetId)) return null;
       // 지목 답(동기·수단·수법). 있으면 세 칸 모두 글이어야 한다. 길이·필요 여부는 엔진이 본다 (100자)

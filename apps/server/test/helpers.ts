@@ -11,6 +11,8 @@ export const FAST = {
   roleRevealMs: 3_000,
   // 참가자 소개(직업 확인·대본 읽기 뒤)는 짧게. 소개 자체를 보는 테스트는 따로 늘린다
   lineupMs: 20,
+  // 머더 미스터리 배역 고르기: 짧게 두면 시간이 다 돼 무작위로 정해진다. 고르기 자체를 보는 테스트는 따로 늘린다
+  castingMs: 30,
   morningMs: 30,
   voteMs: 300,
   lastWordsMs: 150,
@@ -73,7 +75,7 @@ export interface TestClient {
   send(type: string, data?: unknown): void;
 }
 
-const LISTENED = ['you', 'replay', 'view', 'mview', 'error', 'kicked', 'inviteToken', 'mafiaChat', 'deadChat', 'privateChats', 'closed', 'inviteSent'];
+const LISTENED = ['you', 'replay', 'view', 'mview', 'error', 'kicked', 'inviteToken', 'mafiaChat', 'deadChat', 'privateChats', 'closed', 'inviteSent', 'mcast'];
 
 let n = 0;
 export function profile(nickname: string, extra: Record<string, unknown> = {}) {

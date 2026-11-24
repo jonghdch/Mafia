@@ -96,7 +96,7 @@ describe('MysterySession search flow', () => {
     s.act('a', { type: 'ready' });
     await waitFor(() => s.snapshot.phase === 'investigate', 3000, 'investigate');
     s.act('a', { type: 'move', locationId: 'study' });
-    const me = () => s.view('a').you!;
+    const me = () => (s.view('a') as MysteryView).you!;
     for (let i = 0; i < 3; i++) {
       expect(s.act('a', { type: 'search', text: '책상 서랍을 열어 본다' })).toEqual({ ok: true });
       await waitFor(() => me().searching === null, 1000, 'judged');

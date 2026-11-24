@@ -1,6 +1,13 @@
 import {
   MYSTERY_SECONDS,
+  applyCasting,
   applyMystery,
+  castingDone,
+  createCasting,
+  fillCasting,
+  getCastingView,
+  type CastingState,
+  type CastingView,
   createMystery,
   getMysteryView,
   searchCandidates,
@@ -17,7 +24,16 @@ import { limits } from '../config.js';
 import { LINEUP_PHASE, type Outcome } from './GameSession.js';
 
 /** 클라이언트가 보낼 수 있는 것 = 봇과 같다 (자리 id 는 서버가 붙인다) */
-export type ClientMysteryAction = MysteryBotAction | { type: 'unready' } | { type: 'addRound' } | { type: 'conclude' };
+export type ClientMysteryAction =
+  | MysteryBotAction
+  | { type: 'unready' }
+  | { type: 'addRound' }
+  | { type: 'conclude' }
+  /** 배역 고르기: 이 배역을 맡는다 / roleId 가 null 이면 [다시 고르기] (2026-11-24) */
+  | { type: 'pickRole'; roleId: string | null };
+
+/** 배역 고르기 중의 진행 칸 이름 (대기실 다음, 대본 읽기 전) */
+export const CASTING_PHASE = 'casting';
 
 export interface MysteryHooks {
   publish(): void;
@@ -31,9 +47,14 @@ export interface MysteryHooks {
  * `timeout` 은 이 클래스만 보낸다.
  */
 export class MysterySession {
-  /** 보기를 보내는 메시지 이름 (마피아는 'view') */
-  readonly viewChannel = 'mview';
-  private state: MysteryState;
+  /** 보기를 보내는 메시지 이름 (마피아는 'view'). 배역 고르기 중에는 'mcast' */
+  get viewChannel(): 'mview' | 'mcast' {
+    return this.casting ? 'mcast' : 'mview';
+  }
+  /** 배역 고르기가 끝나야 만든다 (범인은 배역이 다 정해진 뒤에 정한다) */
+  private state!: MysteryState;
+  /** 배역 고르기 중이면 그 상태. 끝나면 null */
+  private casting: CastingState | null = null;
   private stepKey = '';
   private phaseTimer: NodeJS.Timeout | undefined;
   private botTimers = new Set<NodeJS.Timeout>();
@@ -51,20 +72,30 @@ export class MysterySession {
     private readonly judge: SearchJudge = async (i) => keywordJudge(i),
     /** 지목 답 채점. 없으면 정답 낱말 비교 */
     private readonly answerJudge: AnswerJudge = async (i) => keywordAnswerJudge(i),
+    /** casting = 대본 읽기 전에 사람이 배역을 고른다 (방은 늘 켠다, 2026-11-24). 끄면 예전처럼 시스템이 무작위로 나눈다 */
+    private readonly options: { casting?: boolean } = {},
   ) {
-    this.state = createMystery(config);
+    if (options.casting) this.casting = createCasting(config);
+    else this.state = createMystery(config);
   }
 
   start(): void {
-    this.afterChange();
+    if (this.casting) this.enterCasting();
+    else this.afterChange();
   }
 
+  /** 엔진 상태. 배역 고르기 중에는 아직 없다 (inCasting 으로 확인) */
   get snapshot(): MysteryState {
     return this.state;
   }
 
+  /** 배역 고르기 단계인가 */
+  get inCasting(): boolean {
+    return this.casting !== null;
+  }
+
   get ended(): boolean {
-    return this.state.phase === 'ended';
+    return !this.casting && this.state.phase === 'ended';
   }
 
   /** 참가자 소개 단계인가 (대본 읽기와 오프닝 사이) */
@@ -72,12 +103,12 @@ export class MysterySession {
     return this.lineup !== null;
   }
 
-  view(seatId: string): MysteryView {
-    return getMysteryView(this.state, seatId);
+  view(seatId: string): MysteryView | CastingView {
+    return this.casting ? getCastingView(this.casting, seatId) : getMysteryView(this.state, seatId);
   }
 
-  publicView(): MysteryView {
-    return getMysteryView(this.state, null);
+  publicView(): MysteryView | CastingView {
+    return this.casting ? getCastingView(this.casting, null) : getMysteryView(this.state, null);
   }
 
   dispose(): void {
@@ -88,6 +119,7 @@ export class MysterySession {
   }
 
   act(seatId: string, a: ClientMysteryAction): Outcome {
+    if (this.casting || a.type === 'pickRole') return this.cast(seatId, a);
     if (a.type !== 'speak') return this.dispatch(seatId, a);
     const now = Date.now();
     if (now - (this.lastSpeakAt.get(seatId) ?? -Infinity) < limits.chatIntervalMs) return { ok: false, code: 'rate_limited' };
@@ -111,7 +143,7 @@ export class MysterySession {
   }
 
   /** 조사 행동이면 판정까지 돌린다 */
-  private dispatch(seatId: string, a: ClientMysteryAction): Outcome {
+  private dispatch(seatId: string, a: Exclude<ClientMysteryAction, { type: 'pickRole' }>): Outcome {
     const r = this.apply(toEngine(seatId, a));
     if (r.ok && a.type === 'search') void this.runSearch(seatId);
     return r;
@@ -191,6 +223,62 @@ export class MysterySession {
     this.hooks.publish();
   }
 
+  // ---- 배역 고르기 (2026-11-24 "배역은 스스로 정하도록") ----
+
+  /** 배역 고르기 중에는 pickRole 만 받는다. 모두 고르면 바로 대본 읽기 */
+  private cast(seatId: string, a: ClientMysteryAction): Outcome {
+    if (this.disposed || !this.casting || a.type !== 'pickRole') return { ok: false, code: 'wrong_phase' };
+    const r = applyCasting(
+      this.casting,
+      a.roleId === null ? { type: 'unpick', playerId: seatId } : { type: 'pick', playerId: seatId, roleId: a.roleId },
+    );
+    if (!r.ok) return { ok: false, code: r.error };
+    this.casting = r.state;
+    if (castingDone(r.state)) this.finishCasting(r.state.picks);
+    else {
+      this.hooks.publish();
+      this.scheduleCastingBots();
+    }
+    return { ok: true };
+  }
+
+  private enterCasting(): void {
+    clearTimeout(this.phaseTimer);
+    const ms = this.timers.castingMs;
+    const now = Date.now();
+    this.phaseTimer = setTimeout(() => {
+      // 시간이 다 되면 안 고른 사람은 남은 배역에 무작위로
+      if (this.casting && !this.disposed) this.finishCasting(fillCasting(this.casting));
+    }, ms);
+    this.hooks.progress({ phase: CASTING_PHASE, day: 0, deadline: now + ms, serverNow: now, result: '' });
+    this.hooks.publish();
+    this.scheduleCastingBots();
+  }
+
+  /** 배역이 다 정해졌다: 이제 범인·단서 배치를 정하고(setupMystery) 대본 읽기로 */
+  private finishCasting(assignment: Record<string, string>): void {
+    const c = this.casting!;
+    this.casting = null;
+    clearTimeout(this.phaseTimer);
+    for (const t of this.botTimers) clearTimeout(t);
+    this.botTimers.clear();
+    this.state = createMystery({ scenario: c.scenario, players: c.players, seed: c.seed, assignment });
+    this.afterChange();
+  }
+
+  /** 테스트 봇은 사람이 다 고른 뒤 남은 배역에서 무작위로 고른다 (봇이 사람보다 먼저 배역을 가져가지 않게) */
+  private scheduleCastingBots(): void {
+    for (const [seatId, bot] of this.bots) {
+      const t = setTimeout(() => {
+        this.botTimers.delete(t);
+        if (this.disposed || !this.casting) return;
+        const roleId = bot.cast?.(getCastingView(this.casting, seatId)) ?? null;
+        if (roleId) this.cast(seatId, { type: 'pickRole', roleId });
+      }, this.timers.aiActMs);
+      this.botTimers.add(t);
+    }
+  }
+
   private afterChange(): void {
     const s = this.state;
     if (s.phase === 'ended' && s.result && !s.result.graded && !this.grading) void this.grade();
@@ -240,7 +328,7 @@ export class MysterySession {
     for (let i = 0; i < 3; i++) {
       let d: ReturnType<MysteryBot['decide']>;
       try {
-        d = bot.decide(this.view(seatId));
+        d = bot.decide(getMysteryView(this.state, seatId));
       } catch {
         return;
       }
@@ -263,7 +351,7 @@ export class MysterySession {
   }
 }
 
-function toEngine(id: string, a: ClientMysteryAction): MysteryAction {
+function toEngine(id: string, a: Exclude<ClientMysteryAction, { type: 'pickRole' }>): MysteryAction {
   switch (a.type) {
     case 'ready': return { type: 'ready', playerId: id };
     case 'unready': return { type: 'unready', playerId: id };

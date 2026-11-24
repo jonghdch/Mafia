@@ -1,4 +1,4 @@
-import type { MysteryAnswer, MysteryView } from '@mafia/engine';
+import type { CastingView, MysteryAnswer, MysteryView } from '@mafia/engine';
 
 /** 봇이 서버에 요청할 수 있는 것. 서버가 봇 자리 id 를 붙여 엔진에 넘긴다 */
 export type MysteryBotAction =
@@ -17,6 +17,8 @@ export type MysteryBotAction =
  */
 export interface MysteryBot {
   decide(view: MysteryView): MysteryBotAction | MysteryBotAction[] | null;
+  /** 배역 고르기: 맡을 배역 id. 아직 안 고르거나 이미 골랐으면 null */
+  cast?(view: CastingView): string | null;
 }
 
 type Rand = () => number;
@@ -51,6 +53,13 @@ const DISCUSS = ['저는 그 시간에 다른 곳에 있었어요.', '이 단서
 
 export function createMysteryBot(rand: Rand = Math.random): MysteryBot {
   return {
+    // 사람이 모두 고른 뒤 남은 배역에서 무작위로만 고른다 (AI 는 머더 미스터리 참여자가 아니라 테스트용 자리, 2026-11-24)
+    cast(v) {
+      const me = v.players.find((p) => p.id === v.viewerId);
+      if (!me || me.roleId !== null) return null;
+      if (v.players.some((p) => !p.isAI && p.roleId === null)) return null;
+      return pick(v.roles.filter((r) => r.open && r.takenBy === null), rand)?.id ?? null;
+    },
     decide(v) {
       const me = v.players.find((p) => p.id === v.viewerId);
       const you = v.you;
