@@ -240,7 +240,7 @@ function PlaceChat({ v, placeId, placeName, canSend }: { v: Named; placeId: stri
     return (
       <button type="button" className={styles.chatTab} aria-label={`${placeName} 채팅 펼치기`} onClick={() => setFolded(false)}>
         <ChevronLeft size={14} aria-hidden="true" />
-        <span>{placeName} 채팅</span>
+        <span aria-hidden="true">{placeName}채팅</span>
       </button>
     );
   }
