@@ -115,10 +115,24 @@
 .room[data-dragging] {
   cursor: grabbing;
 }
+/* 자리·배율은 transform 으로만 (usePano imgStyle). 왼쪽 위 기준으로 키워야 계산한 자리와 맞는다 */
 .pano {
   position: absolute;
+  left: 0;
+  top: 0;
   max-width: none;
+  transform-origin: 0 0;
+  will-change: transform;
   pointer-events: none;
+}
+/* 더블클릭 확대·축소만 부드럽게, 끄는 동안은 전환 없이 (사용자 2026-11-25 "더블클릭해서 확대되는거 부드럽게") */
+.pano[data-glide] {
+  transition: transform 250ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pano[data-glide] {
+    transition: none;
+  }
 }
 /* 위·아래를 어둡게 해 글이 읽히게 (피그마 scrim) */
 .scrim {

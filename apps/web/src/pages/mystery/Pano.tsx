@@ -32,10 +32,13 @@ export function usePano(box: RefObject<HTMLElement>, aspect: number | null, key:
   const [zoom, setZoom] = useState(1);
   const [off, setOff] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  // 더블클릭 확대·축소만 부드럽게 옮긴다. 끌기 시작하면 바로 끈다 = 손을 그대로 따라간다 (사용자 2026-11-25 "더블클릭해서 확대되는거 부드럽게")
+  const [glide, setGlide] = useState(false);
   // 장소가 바뀌면 처음 모습으로
   useEffect(() => {
     setZoom(1);
     setOff(null);
+    setGlide(false);
   }, [key]);
   useLayoutEffect(() => {
     const el = box.current;
@@ -68,6 +71,7 @@ export function usePano(box: RefObject<HTMLElement>, aspect: number | null, key:
     const sx = e.clientX;
     const sy = e.clientY;
     const from = cur;
+    setGlide(false);
     setDragging(true);
     startDrag(e, {
       onMove: (x, y) => setOff(clamp({ x: from.x + x - sx, y: from.y + y - sy }, zoom)),
@@ -84,6 +88,7 @@ export function usePano(box: RefObject<HTMLElement>, aspect: number | null, key:
     // 누른 자리가 그대로 손가락 밑에 남게
     const u = (px - cur.x) / d.w;
     const v = (py - cur.y) / d.h;
+    setGlide(true);
     setZoom(next);
     setOff(clamp({ x: px - u * nd.w, y: py - v * nd.h }, next));
   };
@@ -97,11 +102,19 @@ export function usePano(box: RefObject<HTMLElement>, aspect: number | null, key:
       h: r1((((f.h / 100) * size.h) / d.h) * 100),
     };
   };
+  // 그림은 배율 1 크기로 깔고 transform(옮기기 + 키우기, 왼쪽 위 기준)으로만 움직인다: 레이아웃을 다시 하지 않고 GPU 로 옮긴다.
+  // view = 틀 위에서 그림이 놓인 자리·크기(px). 끌기 범위·찍기 계산과 같은 값
+  const base = dims(1);
+  const view = ready ? { x: cur.x, y: cur.y, w: d.w, h: d.h } : undefined;
   return {
     ready,
     zoomed: zoom !== 1,
     dragging,
-    imgStyle: ready ? { left: cur.x, top: cur.y, width: d.w, height: d.h } : undefined,
+    glide: glide && !dragging,
+    view,
+    imgStyle: view
+      ? { width: base.w, height: base.h, transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${zoom})` }
+      : undefined,
     onPointerDown,
     onDoubleClick,
     toImage,

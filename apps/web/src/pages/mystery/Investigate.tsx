@@ -133,7 +133,7 @@ export function Investigate({ v, spectator, browsing, setBrowsing, onRules, onCa
         onDoubleClick={pano.onDoubleClick}
       >
         {pano.ready ? (
-          <img className={styles.pano} src={roomImage} alt="" draggable={false} style={pano.imgStyle} />
+          <img className={styles.pano} src={roomImage} alt="" draggable={false} style={pano.imgStyle} data-glide={pano.glide || undefined} />
         ) : (
           <RoomArt mapImage={v.story.map.image} location={here!} />
         )}
