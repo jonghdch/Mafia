@@ -196,6 +196,22 @@ describe("persona page", () => {
     expect(screen.getByRole("link", { name: "프로필로" })).toBeInTheDocument();
   });
 
+  // 버그: 삭제 저장이 실패하면 메모리에서 먼저 지워져 "찾을 수 없는 페르소나" 화면으로 바뀌었다
+  it("a failed delete shows the error and keeps the persona", async () => {
+    const user = userEvent.setup();
+    seedProfile({ guest: false, characters: [seraph] });
+    renderApp("/persona/c1");
+    vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    await user.click(screen.getByRole("button", { name: "삭제" }));
+    await user.click(within(screen.getByRole("dialog", { name: "페르소나 삭제" })).getByRole("button", { name: "삭제" }));
+    expect(screen.getByText(SAVE_FAILED)).toBeInTheDocument();
+    expect(screen.queryByText("찾을 수 없는 페르소나예요.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("이름")).toHaveValue("한서린");
+    expect(loc()).toBe("/persona/c1");
+  });
+
   it("a storage failure shows an error and stays", async () => {
     const user = userEvent.setup();
     seedProfile({ guest: false, characters: [seraph] });
