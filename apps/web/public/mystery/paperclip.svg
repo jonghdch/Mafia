@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="22.5" height="58.5" viewBox="0 0 22.5 58.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="paperclip" filter="url(#filter0_d_0_18)">
+<path d="M7.25 39.25V7.25C7.25 3.25 9.25 1.25 13.25 1.25C17.25 1.25 19.25 3.25 19.25 7.25V45.25C19.25 50.5833 16.5833 53.25 11.25 53.25C5.91667 53.25 3.25 50.5833 3.25 45.25V13.25" stroke-width="2.5" stroke-linecap="round" stroke="#C92D26"/>
+</g>
+<defs>
+<filter id="filter0_d_0_18" x="0" y="0" width="22.5" height="58.5" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="2"/>
+<feGaussianBlur stdDeviation="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.35 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_18"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_18" result="shape"/>
+</filter>
+</defs>
+</svg>
