@@ -20,7 +20,7 @@ afterAll(async () => {
   await ts.shutdown();
 });
 
-const base = { name: '저택', visibility: 'public', kind: 'mystery', scenarioId: 'test-mansion', capacity: 4 };
+const base = { name: '저택', visibility: 'public', kind: 'mystery', scenarioId: 'test-mansion', capacity: 5 };
 
 /** 'voicePeers'·'rtcSignal' 도 기록한다 (helpers 의 join 은 듣지 않는 메시지) */
 async function joinV(roomId: string, opts: Record<string, unknown>): Promise<TestClient> {
@@ -86,7 +86,7 @@ describe('talk mode setting', () => {
   });
 
   it('cannot be changed once the game has started', async () => {
-    const { room, host } = await makeFull(4, { talkMode: 'voice' });
+    const { room, host } = await makeFull(5, { talkMode: 'voice' });
     host.send('start');
     await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
     host.send('setRoom', { talkMode: 'text' });
@@ -106,7 +106,7 @@ describe('talk mode setting', () => {
 
 describe('voice signaling relay', () => {
   it('in the lobby and in non-voice rooms nobody is told to connect', async () => {
-    const { host, all } = await makeFull(4, { talkMode: 'voiceChat' });
+    const { host, all } = await makeFull(5, { talkMode: 'voiceChat' });
     await toInvestigate(host, all);
     await sleep(50);
     for (const c of all) expect(c.of('voicePeers')).toEqual([]);
@@ -116,9 +116,9 @@ describe('voice signaling relay', () => {
   });
 
   it('after start (배역 고르기·대본 읽기): everyone hears everyone; signals are relayed with the sender id', async () => {
-    const { host, all } = await makeFull(4, { talkMode: 'voice' });
+    const { host, all } = await makeFull(5, { talkMode: 'voice' });
     host.send('start');
-    await waitFor(() => all.every((c) => peers(c)?.length === 3), 5000, 'peers');
+    await waitFor(() => all.every((c) => peers(c)?.length === 4), 5000, 'peers');
     const ids = all.map((c) => c.seatId());
     expect(peers(host)).toEqual(ids.filter((id) => id !== ids[0]).sort());
     host.send('rtcSignal', { to: ids[1], kind: 'offer', data: OFFER });
@@ -134,7 +134,7 @@ describe('voice signaling relay', () => {
 
   it('investigate: only people at the same place are peers; signals across places are dropped; moving reconnects', async () => {
     setTimers({ ...FAST, secondMs: 1_000 });
-    const { host, all } = await makeFull(4, { talkMode: 'voice' });
+    const { host, all } = await makeFull(5, { talkMode: 'voice' });
     await toInvestigate(host, all);
     const ids = all.map((c) => c.seatId());
     // 장소를 고르기 전에는 들릴 사람이 없다
@@ -163,16 +163,16 @@ describe('voice signaling relay', () => {
 
   it('discuss: everyone is a peer again; a dropped player leaves the peer lists', async () => {
     setTimers({ ...FAST, secondMs: 1_000 });
-    const { room, host, all } = await makeFull(4, { talkMode: 'voice' });
+    const { room, host, all } = await makeFull(5, { talkMode: 'voice' });
     await toInvestigate(host, all);
     for (const [i, c] of all.entries()) c.send('move', { locationId: i < 2 ? 'study' : 'parlor' });
     await waitFor(() => peers(host)?.length === 1, 5000, 'split');
     // 조사 시간을 기다리지 않고 토론으로 넘긴다
     const session: any = (room as any).session;
     session.apply({ type: 'timeout' });
-    await waitFor(() => all.every((c) => peers(c)?.length === 3), 5000, 'all again');
+    await waitFor(() => all.every((c) => peers(c)?.length === 4), 5000, 'all again');
     await all[3]!.room.leave(true);
-    await waitFor(() => peers(host)?.length === 2, 5000, 'left');
+    await waitFor(() => peers(host)?.length === 3, 5000, 'left');
     expect(peers(host)).not.toContain(all[3]!.seatId);
   }, 20_000);
 });

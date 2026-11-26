@@ -80,46 +80,48 @@ describe("room create: murder mystery stories", () => {
     expect(await screen.findByText("스토리를 불러오지 못했어요")).toBeInTheDocument();
   });
 
-  // 카드 왼쪽 위 상자 = 인원 (사용자 2026-11-24 "테스트 박스 말고 4~5로 넣어")
-  it("the card box shows the player range, not 테스트", async () => {
+  // 카드 왼쪽 위 상자 = 인원 (사용자 2026-11-24 "테스트 박스 말고 4~5로 넣어", 2026-11-26 "무조건 5명이서 할 수 있게")
+  it("the card box shows the player count, not 테스트", async () => {
     vi.spyOn(scenarios, "fetchScenarios").mockResolvedValue([
-      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "폭풍우 치는 밤", players: { min: 4, max: 5 }, test: true },
+      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "폭풍우 치는 밤", players: { min: 5, max: 5 }, test: true },
     ]);
     seedProfile();
     renderApp("/create/mystery");
     const link = await screen.findByRole("link", { name: /저택 살인사건/ });
-    expect(within(link).getByText("4~5명")).toBeInTheDocument();
+    expect(within(link).getByText("5명")).toBeInTheDocument();
     expect(within(link).queryByText("테스트")).toBeNull();
     expect(within(link).getByText("폭풍우 치는 밤")).toBeInTheDocument();
   });
 
   it("[방 만들기] creates a mystery room with the story and capacity, then opens it", async () => {
     vi.spyOn(scenarios, "fetchScenarios").mockResolvedValue([
-      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "", players: { min: 4, max: 6 }, test: true },
+      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "", players: { min: 5, max: 5 }, test: true },
     ]);
     const room = new FakeRoom({ code: "MYST", kind: "mystery", story: "저택 살인사건", seats: [seat("h1", "민지")] });
     const create = vi.spyOn(net, "createRoom").mockResolvedValue(room as never);
     const user = userEvent.setup();
     seedProfile();
     renderApp("/create/mystery/test-mansion");
-    await user.click(within(await screen.findByRole("group", { name: "인원" })).getByLabelText("4명"));
+    await screen.findByRole("group", { name: "인원" });
     await user.click(screen.getByRole("button", { name: "방 만들기" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0]![0]).toEqual({
-      kind: "mystery", name: "저택 살인사건", visibility: "public", scenarioId: "test-mansion", capacity: 4, talkMode: "text",
+      kind: "mystery", name: "저택 살인사건", visibility: "public", scenarioId: "test-mansion", capacity: 5, talkMode: "text",
     });
     await waitFor(() => expect(loc()).toBe("/r/MYST"));
   });
 
   // 머피아(범인 쪽 살인)는 없앴다 (사용자 2026-11-17 "범인이 유저를 죽이지는 못하게 하자")
-  it("there is no 머피아 choice; every story capacity can be picked", async () => {
+  // 인원은 이야기가 정한 5명 고정 — 고르는 칸 없이 "5명"만 보인다 (사용자 2026-11-26 "무조건 5명이서 할 수 있게")
+  it("there is no 머피아 choice; the story's fixed count shows as 5명 with nothing to pick", async () => {
     vi.spyOn(scenarios, "fetchScenarios").mockResolvedValue([
-      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "", players: { min: 4, max: 6 }, test: true },
+      { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "", players: { min: 5, max: 5 }, test: true },
     ]);
     seedProfile();
     renderApp("/create/mystery/test-mansion");
     const cap = await screen.findByRole("group", { name: "인원" });
     expect(screen.queryByRole("group", { name: "머피아" })).toBeNull();
-    expect(within(cap).getByRole("radio", { name: "4명" })).toBeInTheDocument();
+    expect(within(cap).getByText("5명")).toBeInTheDocument();
+    expect(within(cap).queryAllByRole("radio")).toEqual([]);
   });
 });

@@ -116,4 +116,20 @@ describe('setupMystery with chosen roles', () => {
     expect(s.phase).toBe('reading');
     expect(Object.fromEntries(s.players.map((p) => [p.id, p.roleId]))).toEqual(chosen);
   });
+
+  // 회귀: 인원이 하나로 정해진 이야기(저택 = 5명, 사용자 2026-11-26 "무조건 5명이서 할 수 있게")는 그 수가 아니면 시작하지 않는다
+  it('a story with a fixed count (min = max) refuses any other number of players', () => {
+    const fixed = {
+      ...sampleScenario,
+      players: { min: 5, max: 5 },
+      roles: sampleScenario.roles.map((r) => ({ ...r, optional: undefined })),
+    };
+    for (const n of [4, 6]) {
+      expect(() => createCasting({ scenario: fixed, players: seats(n), seed: 1 })).toThrow(/players: 5~5/);
+      expect(() => setupMystery(fixed, seats(n).map((p) => p.id), 1)).toThrow(/players: 5~5/);
+    }
+    const s = createCasting({ scenario: fixed, players: seats(5), seed: 1 });
+    expect(getCastingView(s, 'p1').roles.every((r) => r.open)).toBe(true);
+  });
 });
+

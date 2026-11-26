@@ -15,7 +15,7 @@ import { renderApp, seedProfile } from "../test/utils";
 // 머더 미스터리 대화 방식 (사용자 2026-11-24): ① 음성 ② 음성 채팅 ③ 일반 채팅.
 // 방장이 방을 만들 때 고르고, 게임 시작 전까지 방 설정에서 바꾼다. 대기실 설정 줄에도 보인다. 어느 방식이든 타자로도 쓴다
 
-const STORY = { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "", players: { min: 4, max: 6 }, test: true };
+const STORY = { id: "test-mansion", title: "저택 살인사건", theme: { id: "mansion", label: "저택" }, summary: "", players: { min: 5, max: 5 }, test: true };
 
 beforeEach(() => {
   FakePC.all = [];
@@ -50,7 +50,7 @@ describe("MM_CREATE_01 대화 방식", () => {
 async function mysteryLobby(me: string, state: Record<string, unknown> = {}) {
   seedProfile();
   const room = new FakeRoom({
-    kind: "mystery", mode: "mystery", story: "저택 살인사건", capacity: 4, minPlayers: 4, maxPlayers: 6,
+    kind: "mystery", mode: "mystery", story: "저택 살인사건", capacity: 5, minPlayers: 5, maxPlayers: 5,
     seats: [seat("h1", "민지"), seat("h2", "하늘")], hostId: "h1", ...state,
   });
   const session = new RoomSession();
@@ -63,19 +63,23 @@ async function mysteryLobby(me: string, state: Record<string, unknown> = {}) {
 describe("ROOM_LOBBY_01 대화 방식", () => {
   it("the settings line shows the talk mode to everyone", async () => {
     await mysteryLobby("h2", { talkMode: "voiceChat" });
-    expect(await screen.findByText("스토리 · 저택 살인사건 · 인원 4 · 음성 채팅")).toBeInTheDocument();
+    expect(await screen.findByText("스토리 · 저택 살인사건 · 인원 5 · 음성 채팅")).toBeInTheDocument();
   });
 
   it("the host changes it in the room edit form; only the change is sent", async () => {
     const { room, user } = await mysteryLobby("h1", { talkMode: "text" });
     await user.click(await screen.findByRole("button", { name: "방 수정" }));
+    // 인원은 이야기가 정한 5명 고정: 고를 칸 없이 "5명"만 (사용자 2026-11-26 "무조건 5명이서 할 수 있게")
+    const cap = screen.getByRole("group", { name: "인원" });
+    expect(within(cap).getByText("5명")).toBeInTheDocument();
+    expect(within(cap).queryAllByRole("radio")).toEqual([]);
     const group = screen.getByRole("group", { name: "대화 방식" });
     expect(within(group).getByRole("radio", { name: "일반 채팅" })).toBeChecked();
     await user.click(within(group).getByRole("radio", { name: "음성" }));
     await user.click(screen.getByRole("button", { name: "저장" }));
     expect(room.sentOf("setRoom")[0]!.payload).toEqual({ talkMode: "voice" });
     act(() => room.setState({ talkMode: "voice" }));
-    expect(await screen.findByText("스토리 · 저택 살인사건 · 인원 4 · 음성")).toBeInTheDocument();
+    expect(await screen.findByText("스토리 · 저택 살인사건 · 인원 5 · 음성")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "대화 방식" })).toBeNull();
   });
 });

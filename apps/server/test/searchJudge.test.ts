@@ -61,7 +61,7 @@ describe('AI judge', () => {
 
 describe('MysterySession search flow', () => {
   const scenario = getScenario('test-mansion')!;
-  const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, isAI: false }));
+  const players = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id, isAI: false }));
 
   function session(judge: SearchJudge) {
     const notes: [string, string][] = [];
@@ -81,8 +81,8 @@ describe('MysterySession search flow', () => {
 
   // 버그: AI 가 금방 행동을 다 써서, 사람의 마지막 판정이 오자마자 라운드가 끝났다 (사용자 2026-10-23 "세번째 행동하면 결과 확인하기도 전에 꺼지는데")
   it('AI seats finish fast, but the round waits for the human to press [조사 마치기]', async () => {
-    const mixed = [{ id: 'a', name: 'a', isAI: false }, ...['b', 'c', 'd'].map((id) => ({ id, name: id, isAI: true }))];
-    const bots = new Map(['b', 'c', 'd'].map((id) => [id, createMysteryBot(() => 0)] as const));
+    const mixed = [{ id: 'a', name: 'a', isAI: false }, ...['b', 'c', 'd', 'e'].map((id) => ({ id, name: id, isAI: true }))];
+    const bots = new Map(['b', 'c', 'd', 'e'].map((id) => [id, createMysteryBot(() => 0)] as const));
     const s = new MysterySession(
       { scenario, players: mixed, seed: 7 },
       { publish: () => {}, progress: () => {}, notify: () => {} },
@@ -102,7 +102,7 @@ describe('MysterySession search flow', () => {
       await waitFor(() => me().searching === null, 1000, 'judged');
     }
     // AI 는 모두 [토론하기]를 눌렀고, 사람의 마지막 결과가 그대로 보인다
-    await waitFor(() => ['b', 'c', 'd'].every((id) => s.snapshot.ready.includes(id)), 3000, 'bots ready');
+    await waitFor(() => ['b', 'c', 'd', 'e'].every((id) => s.snapshot.ready.includes(id)), 3000, 'bots ready');
     await sleep(50);
     expect(s.snapshot.phase).toBe('investigate');
     expect(me().searches.at(-1)!.narration).toBe('아무것도 없다.');

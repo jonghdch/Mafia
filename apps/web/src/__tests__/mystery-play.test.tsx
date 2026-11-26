@@ -1058,19 +1058,19 @@ describe("MM_PLAY_01 spectator", () => {
 describe("머더 미스터리 방 (머피아 없앰)", () => {
   it("lobby settings line has no 머피아", async () => {
     seedProfile();
-    const room = new FakeRoom({ kind: "mystery", story: "저택 살인사건", minPlayers: 4, capacity: 4, seats: [seat("h1", "민지")] });
+    const room = new FakeRoom({ kind: "mystery", story: "저택 살인사건", minPlayers: 5, maxPlayers: 5, capacity: 5, seats: [seat("h1", "민지")] });
     const session = new RoomSession();
     await session.adopt(room);
     room.emit("you", { seatId: "h1" });
     renderApp("/r/ABCD", session);
-    expect(await screen.findByText(/스토리 · 저택 살인사건 · 인원 4/)).toBeInTheDocument();
+    expect(await screen.findByText(/스토리 · 저택 살인사건 · 인원 5/)).toBeInTheDocument();
     expect(screen.queryByText(/머피아/)).toBeNull();
   });
 
   // 머더 미스터리도 AI 를 넣을 수 있다 (사용자 2026-10-23 "머더 미스터리에 ai 넣을 수 있게 해봐")
   it("the host can add AI to a mystery room's empty seats", async () => {
     seedProfile();
-    const room = new FakeRoom({ kind: "mystery", story: "저택 살인사건", minPlayers: 4, capacity: 4, seats: [seat("h1", "민지")] });
+    const room = new FakeRoom({ kind: "mystery", story: "저택 살인사건", minPlayers: 5, maxPlayers: 5, capacity: 5, seats: [seat("h1", "민지")] });
     const session = new RoomSession();
     await session.adopt(room);
     room.emit("you", { seatId: "h1" });

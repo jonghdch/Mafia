@@ -7,6 +7,7 @@ import { FakeRoom, seat } from "../test/fakeRoom";
 import { renderApp, seedProfile } from "../test/utils";
 
 // MM_ROLE_01 배역 고르기 (2026-11-24 "배역은 스스로 정하도록", 피그마 468:7056)
+// 저택은 5명·배역 5개 (사용자 2026-11-26 "무조건 5명이서 할 수 있게")
 
 function cast(over: Partial<CastingView> = {}): CastingView {
   return {
@@ -17,15 +18,16 @@ function cast(over: Partial<CastingView> = {}): CastingView {
       { id: "butler", name: "집사", profile: "모든 열쇠를 가진다.", takenBy: "h2", open: false },
       { id: "niece", name: "조카", profile: "어제 도착했다.", takenBy: null, open: true },
       { id: "cook", name: "요리사", profile: "저녁을 차렸다.", takenBy: null, open: true },
-      { id: "painter", name: "화가", profile: "초상화를 그린다.", takenBy: null, open: false },
+      { id: "doctor", name: "주치의", profile: "회장의 주치의.", takenBy: null, open: true },
     ],
     players: [
       { id: "h1", name: "민지", isAI: false, roleId: null },
       { id: "h2", name: "수아", isAI: false, roleId: "butler" },
       { id: "ai1", name: "안개", isAI: true, roleId: null },
       { id: "ai2", name: "이끼", isAI: true, roleId: null },
+      { id: "ai3", name: "바람", isAI: true, roleId: null },
     ],
-    seats: 4,
+    seats: 5,
     ...over,
   };
 }
@@ -36,7 +38,7 @@ async function open(v: CastingView, opts: { spectator?: boolean } = {}) {
     kind: "mystery",
     mode: "mystery",
     story: "저택 살인사건",
-    seats: [seat("h1", "민지"), seat("h2", "수아"), seat("ai1", "안개", { isAI: true }), seat("ai2", "이끼", { isAI: true })],
+    seats: [seat("h1", "민지"), seat("h2", "수아"), seat("ai1", "안개", { isAI: true }), seat("ai2", "이끼", { isAI: true }), seat("ai3", "바람", { isAI: true })],
     phase: "casting",
   });
   const session = new RoomSession();
@@ -59,9 +61,8 @@ describe("MM_ROLE_01 casting: players pick their own role", () => {
     expect(card("정원사")).toHaveAttribute("title", "장미 정원을 가꾼다.");
     expect(card("집사")).toBeDisabled();
     expect(card("집사")).toHaveTextContent("수아 님이 골랐어요");
-    expect(card("화가")).toBeDisabled();
-    expect(card("화가")).toHaveTextContent("이번 인원에서는 고를 수 없어요");
-    expect(screen.getByText(/사람 2명 · AI 2명 · 배역 5개 중 4개를 맡아요/)).toBeInTheDocument();
+    expect(card("주치의")).toBeEnabled();
+    expect(screen.getByText(/사람 2명 · AI 3명 · 배역 5개 중 5개를 맡아요/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "다시 고르기" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "이 배역으로 준비 완료" })).toBeDisabled();
   });
@@ -84,6 +85,13 @@ describe("MM_ROLE_01 casting: players pick their own role", () => {
     expect(screen.getByRole("button", { name: "이 배역으로 준비 완료" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "다시 고르기" }));
     expect(room.sentOf("pickRole").at(-1)!.payload).toEqual({ roleId: null });
+  });
+
+  // 빠질 수 있는 배역(엔진 일반 기능, 다른 이야기용)이 닫히면 누를 수 없다고 보인다
+  it("a closed optional role cannot be pressed and says why", async () => {
+    await open(cast({ roles: cast().roles.map((r) => (r.id === "doctor" ? { ...r, open: false } : r)) }));
+    expect(card("주치의")).toBeDisabled();
+    expect(card("주치의")).toHaveTextContent("이번 인원에서는 고를 수 없어요");
   });
 
   it("shows why a pick was refused", async () => {

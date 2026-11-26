@@ -76,7 +76,7 @@ describe('lineup: mafia', () => {
 
 describe('lineup: murder mystery', () => {
   const scenario = getScenario('test-mansion')!;
-  const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, isAI: false }));
+  const players = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, name: id, isAI: false }));
   function make(over: Partial<typeof defaults> = {}) {
     const progress: Progress[] = [];
     const s = new MysterySession(
