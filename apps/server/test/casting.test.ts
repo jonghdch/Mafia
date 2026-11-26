@@ -5,7 +5,7 @@ import { getScenario } from '../src/mystery/scenarios.js';
 import { bootServer, FAST, join, profile, setTimers, sleep, waitFor, type TestClient } from './helpers.js';
 
 // 머더 미스터리 배역 고르기 (design.md "배정" 2026-11-24 "배역은 스스로 정하도록")
-// test-mansion: 꼭 필요한 배역 4개(정원사·집사·조카·요리사) + 빠질 수 있는 주치의·화가, 인원 4~6
+// test-mansion: 꼭 필요한 배역 4개(정원사·집사·조카·요리사) + 빠질 수 있는 주치의, 인원 4~5
 
 let ts: ColyseusTestServer;
 beforeAll(async () => {
@@ -45,7 +45,7 @@ describe('mystery casting', () => {
     await waitFor(() => all.every((c) => lastCast(c)), 5000, 'casting views');
     expect(room.state.phase).toBe('casting');
     const first = lastCast(host)!;
-    expect(first.roles.map((r) => r.name)).toEqual(['정원사', '집사', '조카', '요리사', '주치의', '화가']);
+    expect(first.roles.map((r) => r.name)).toEqual(['정원사', '집사', '조카', '요리사', '주치의']);
     // 고르는 동안 범인도, 남의 비밀도 없다. 엔진 판은 아직 만들지 않았다
     const story = getScenario('test-mansion')!;
     const text = JSON.stringify(first);
@@ -53,7 +53,7 @@ describe('mystery casting', () => {
     for (const c of story.culprits) expect(text).not.toContain(c.motive);
     expect((room as any).session.inCasting).toBe(true);
     // 4명 = 꼭 필요한 배역 수 → 빠질 수 있는 배역은 닫혀 있다
-    expect(first.roles.filter((r) => !r.open).map((r) => r.id)).toEqual(['doctor', 'painter']);
+    expect(first.roles.filter((r) => !r.open).map((r) => r.id)).toEqual(['doctor']);
 
     host.send('pickRole', { roleId: 'gardener' });
     await waitFor(() => lastCast(guests[0]!)?.roles.find((r) => r.id === 'gardener')?.takenBy === host.seatId(), 5000, 'taken');
@@ -99,13 +99,13 @@ describe('mystery casting', () => {
     const { host, guests, all } = await makeFull(5);
     host.send('start');
     await waitFor(() => lastCast(host), 5000, 'casting');
-    host.send('pickRole', { roleId: 'painter' });
+    host.send('pickRole', { roleId: 'doctor' });
     await waitFor(() => all.every((c) => lastView(c)?.phase === 'reading'), 5000, 'reading');
-    expect(lastView(host)!.you!.roleId).toBe('painter');
-    // 5명: 꼭 필요한 배역 4개 + 방장이 고른 화가. 주치의는 빠진다
-    expect(lastView(host)!.players.map((p) => p.role.id).sort()).toEqual(['butler', 'cook', 'gardener', 'niece', 'painter']);
+    expect(lastView(host)!.you!.roleId).toBe('doctor');
+    // 5명: 꼭 필요한 배역 4개 + 방장이 고른 주치의
+    expect(lastView(host)!.players.map((p) => p.role.id).sort()).toEqual(['butler', 'cook', 'doctor', 'gardener', 'niece']);
     // 끝난 뒤의 pickRole 은 받지 않는다
-    guests[0]!.send('pickRole', { roleId: 'doctor' });
+    guests[0]!.send('pickRole', { roleId: 'gardener' });
     await waitFor(() => guests[0]!.errors().includes('wrong_phase'), 5000, 'wrong_phase');
   }, 20_000);
 
