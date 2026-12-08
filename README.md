@@ -63,15 +63,71 @@ pnpm --filter @mafia/engine test
 pnpm --filter @mafia/web test
 ```
 
-### 개발 서버 실행
+### 내 컴퓨터에서 실행하기
+
+서버를 따로 빌리지 않고 내 컴퓨터에서 바로 열어 볼 수 있다. 게임 서버와 웹 화면을 터미널 두 개에서 하나씩 켠다.
+
+**1. 준비 (처음 한 번)**
+
+- Node.js 22.13 이상을 설치한다: https://nodejs.org (LTS 버전)
+- 터미널에서 pnpm 을 켜고 코드를 받는다.
 
 ```bash
-# 웹 프론트엔드 실행 (기본 포트: 5173)
-pnpm --filter @mafia/web dev
+corepack enable pnpm
+git clone https://github.com/jonghdch/Mafia.git
+cd Mafia
+pnpm install
+```
 
-# 게임 서버 실행 (기본 포트: 2567)
+**2. 게임 서버 켜기 (터미널 1)**
+
+```bash
 pnpm --filter @mafia/server dev
 ```
+
+`mafia server listening on http://localhost:2567` 이 보이면 된다. 이 터미널은 켜 둔다.
+
+**3. 웹 화면 켜기 (터미널 2)**
+
+```bash
+pnpm --filter @mafia/web dev
+```
+
+브라우저에서 http://localhost:5173 을 연다.
+
+**4. 같은 와이파이의 친구와 하기**
+
+웹 화면을 `--host` 로 켜면 같은 네트워크의 다른 기기에서 들어올 수 있다.
+
+```bash
+pnpm --filter @mafia/web dev --host
+```
+
+- 터미널에 나오는 `Network: http://192.168.x.x:5173` 주소를 친구에게 보낸다.
+- 친구 기기는 같은 주소의 2567 포트로 게임 서버에 붙는다. 방화벽이 2567·5173 포트를 막고 있으면 허용한다.
+- 음성 대화는 브라우저가 https 또는 localhost 에서만 마이크를 열어 줘서 친구 기기(http://192.168…)에서는 음성이 안 된다. 채팅은 된다.
+
+**5. 혼자 시험하기**
+
+- 마피아: 대기실의 [빈자리 채우기] → [AI 넣기] 로 AI 플레이어를 넣으면 혼자서도 한 판을 끝까지 할 수 있다.
+- 머더 미스터리: 사람끼리만 하는 게임이라 AI 자리가 막혀 있다. 혼자 흐름을 시험할 때만 서버를 이렇게 켠다.
+
+```bash
+MYSTERY_AI=1 pnpm --filter @mafia/server dev
+```
+
+**6. 자주 막히는 곳**
+
+| 증상 | 해결 |
+|---|---|
+| 서버가 켜지자마자 꺼짐 (`node:sqlite`) | Node.js 버전이 22.13보다 낮다. `node -v` 로 확인하고 새로 설치 |
+| 방 목록이 안 뜸·"서버에 연결하지 못했어요" | 터미널 1의 게임 서버가 켜져 있는지 확인 |
+| 2567 포트를 이미 쓰는 중 | 이전에 켠 서버를 끄거나 `PORT=2600 pnpm --filter @mafia/server dev` 로 다른 포트 (이때 웹은 `VITE_SERVER_URL=http://localhost:2600` 을 붙여 켠다) |
+| AI 플레이어가 단순하게 말함 | OpenAI 키가 없으면 임시 봇이 대신한다. 아래 "환경 변수 설정" 참고 |
+
+계정·사건 일지·저장한 판은 `apps/server/data/replays.sqlite` 에 쌓인다. 처음부터 다시 하려면 서버를 끄고 이 파일을 지운다.
+
+AWS 에 올리는 방법은 [deploy/README.md](deploy/README.md) 에 있다.
 
 ---
 
