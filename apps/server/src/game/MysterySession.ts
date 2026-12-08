@@ -194,7 +194,7 @@ export class MysterySession {
     this.apply({ type: 'searchResult', playerId: seatId, clueId: verdict.clueId, narration: verdict.narration });
     // 봇이면 결과를 보고 다음 행동을 이어 간다
     const bot = this.bots.get(seatId);
-    if (bot && this.stepKey === key) {
+    if (bot && this.stepKey === key && !this.paused) {
       const t = setTimeout(() => {
         this.botTimers.delete(t);
         if (!this.disposed && this.stepKey === key) this.runBot(bot, seatId, key);
@@ -286,6 +286,7 @@ export class MysterySession {
 
   /** 테스트 봇은 사람이 다 고른 뒤 남은 배역에서 무작위로 고른다 (봇이 사람보다 먼저 배역을 가져가지 않게) */
   private scheduleCastingBots(): void {
+    if (this.paused) return; // 다시 움직일 때 setPaused(false) 가 건다
     for (const [seatId, bot] of this.bots) {
       const t = setTimeout(() => {
         this.botTimers.delete(t);
@@ -380,7 +381,7 @@ export class MysterySession {
   }
 
   private scheduleBots(): void {
-    if (this.state.phase === 'ended') return;
+    if (this.state.phase === 'ended' || this.paused) return; // 다시 움직일 때 setPaused(false) 가 건다
     const key = this.stepKey;
     const talk = this.state.phase === 'opening' || this.state.phase === 'discuss';
     for (const [seatId, bot] of this.bots) {

@@ -399,6 +399,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.session = created.session;
     this.refresh();
     this.session.start();
+    // 대기실에서 재접속을 기다리던 사람이 있으면 시작하자마자 멈춘다
+    this.syncPause();
     return { ok: true };
   }
 
