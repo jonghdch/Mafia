@@ -16,7 +16,7 @@ const key = (code: string) => `mafia.rulesRead.${code.toUpperCase()}`;
 
 /** 이 방에서 룰지를 읽었는지. 새로고침해도 다시 띄우지 않게 탭 저장소에 둔다 */
 export function rulesRead(code: string | null): boolean {
-  if (!code) return true;
+  if (!code) return false;
   try {
     return window.sessionStorage.getItem(key(code)) === "1";
   } catch {

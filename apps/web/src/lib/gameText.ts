@@ -116,3 +116,7 @@ export function durationLabel(sec: number): string {
   if (m === 0) return `${r}초`;
   return r === 0 ? `${m}분` : `${m}분 ${r}초`;
 }
+
+/** 게임 중 나가기 확인 문구. [나가기] 버튼과 뒤로 가기 확인 창이 같이 쓴다 */
+export const LEAVE_HOST_TEXT = "방장이 나가면 방이 닫히고 모든 참가자가 퇴장 처리돼요.";
+export const LEAVE_GUEST_TEXT = "게임을 나가도 자리는 유지되며, 내 차례는 시간 초과로 넘어가요.";

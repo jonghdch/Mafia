@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { LEAVE_GUEST_TEXT, LEAVE_HOST_TEXT } from "../lib/gameText";
 import { useLocation } from "react-router-dom";
 import { useRoom } from "../lib/RoomContext";
 
@@ -25,24 +26,32 @@ export function RoomExitGuard() {
   const onRoomPage = !!state.code && pathname.toUpperCase() === `/r/${state.code}`.toUpperCase();
   const inGame = onRoomPage && !state.spectator && state.phase !== "" && state.phase !== "ended";
   const isHost = state.mySeatId !== null && state.mySeatId === state.hostId;
+  // 방장 여부는 재접속 직후 늦게 정해지므로 ref 로 읽어 기록을 다시 쌓지 않게 한다
+  const hostRef = useRef(isHost);
+  hostRef.current = isHost;
+  // 같은 주소의 기록은 방마다 한 번만 쌓는다 (재접속·단계 변화로 효과가 다시 돌아도 겹치지 않게)
+  const guarded = useRef<string | null>(null);
   useEffect(() => {
     if (!inGame) return;
-    const ask = isHost ? "방장이 나가면 방이 닫히고 모든 참가자가 퇴장 처리돼요. 나갈까요?" : "게임을 나가도 자리는 유지되며, 내 차례는 시간 초과로 넘어가요. 나갈까요?";
-    // 같은 주소의 기록을 하나 더 쌓아 두고, 뒤로 가기로 그 기록이 빠지면 묻는다
-    window.history.pushState(window.history.state, "", window.location.href);
+    if (guarded.current !== state.code) {
+      guarded.current = state.code;
+      window.history.pushState(window.history.state, "", window.location.href);
+    }
+    const onUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
     let leaving = false;
     const onPop = () => {
       if (leaving) return;
-      if (window.confirm(ask)) {
+      if (window.confirm(`${hostRef.current ? LEAVE_HOST_TEXT : LEAVE_GUEST_TEXT} 나갈까요?`)) {
         leaving = true;
+        // 사이트 밖으로 나가는 뒤로 가기에서 브라우저 확인 창이 한 번 더 뜨지 않게
+        window.removeEventListener("beforeunload", onUnload);
         window.history.back();
       } else {
         window.history.pushState(window.history.state, "", window.location.href);
       }
-    };
-    const onUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
     };
     window.addEventListener("popstate", onPop);
     window.addEventListener("beforeunload", onUnload);
@@ -50,7 +59,7 @@ export function RoomExitGuard() {
       window.removeEventListener("popstate", onPop);
       window.removeEventListener("beforeunload", onUnload);
     };
-  }, [inGame, isHost]);
+  }, [inGame, state.code]);
 
   return null;
 }

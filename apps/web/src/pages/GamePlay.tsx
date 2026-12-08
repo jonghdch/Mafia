@@ -237,10 +237,12 @@ function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { i
     flush(Infinity);
     return out;
   }, [view.messages, view.players, view.viewerId, myName, narration, dead]);
-  const seatOf = (id: string | undefined) => (id ? state.seats.find((s) => s.id === id) : undefined);
+  const seats = useMemo(() => new Map(state.seats.map((s) => [s.id, s])), [state.seats]);
+  const players = useMemo(() => new Map(view.players.map((p) => [p.id, p])), [view.players]);
+  const seatOf = (id: string | undefined) => (id ? seats.get(id) : undefined);
   const photoOf = (id: string | undefined) =>
     (id === view.viewerId ? persona?.photo : null) || seatOf(id)?.personaPhoto || seatOf(id)?.photo || null;
-  const isAI = (id: string | undefined) => view.players.find((p) => p.id === id)?.isAI ?? seatOf(id)?.isAI ?? false;
+  const isAI = (id: string | undefined) => (id ? players.get(id)?.isAI : undefined) ?? seatOf(id)?.isAI ?? false;
 
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -262,7 +264,7 @@ function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { i
         const prev = items[i - 1];
         const mine = !!it.id && it.id === view.viewerId;
         // 바로 앞 줄과 같은 사람(사망자 대화끼리 / 공개 대화끼리)이면 이어 붙인다
-        const cont = !!prev && !prev.narr && prev.who === it.who && !!prev.dead === !!it.dead;
+        const cont = !!prev && !prev.narr && (prev.id ?? prev.who) === (it.id ?? it.who) && !!prev.dead === !!it.dead;
         const cls = [styles.msg, mine ? styles.msgMine : "", it.dead ? styles.deadLine : "", cont ? styles.msgCont : ""].join(" ");
         return (
           <li key={it.key} className={cls} data-dead={it.dead || undefined} data-mine={mine || undefined}>

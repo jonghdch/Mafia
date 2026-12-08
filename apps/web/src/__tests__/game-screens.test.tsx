@@ -858,6 +858,15 @@ describe("narration", () => {
     expect(first).not.toHaveAttribute("data-mine");
   });
 
+  it("two speakers with the same name are not merged into one run (review 2026-12-08)", async () => {
+    const view = makeView({ phase: "discussion", day: 2, messages: [{ day: 2, playerId: "ai1", text: "하나" }, { day: 2, playerId: "ai2", text: "둘" }] });
+    await enter({ state: { ...play, phase: "discussion", day: 2 }, view: { ...view, players: view.players.map((p) => (p.id === "ai2" ? { ...p, name: "안개" } : p)) } });
+    const feed = await screen.findByRole("list", { name: "대화" });
+    const [a, b] = within(feed).getAllByRole("listitem").slice(-2);
+    expect(within(a!).getByText("AI")).toBeInTheDocument();
+    expect(within(b!).getByText("AI")).toBeInTheDocument();
+  });
+
   it("the feed shows 사회자 lines between public messages", async () => {
     const state = { phase: "night", day: 1, deadline: 0 };
     const { room } = await enter({ state, view: makeView({ phase: "night" }) });

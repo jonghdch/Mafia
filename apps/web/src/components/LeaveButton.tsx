@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import { LEAVE_GUEST_TEXT, LEAVE_HOST_TEXT } from "../lib/gameText";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRoom } from "../lib/RoomContext";
@@ -28,7 +29,7 @@ export function LeaveButton({ icon = false }: { icon?: boolean } = {}) {
       )}
       <Dialog open={open} onClose={() => setOpen(false)} title="게임에서 나갈까요?">
         <p className={styles.text}>
-          {isHost ? "방장이 나가면 방이 닫히고 모든 참가자가 퇴장 처리돼요." : "게임을 나가도 자리는 유지되며, 내 차례는 시간 초과로 넘어가요."}
+          {isHost ? LEAVE_HOST_TEXT : LEAVE_GUEST_TEXT}
         </p>
         <div className={styles.footer}>
           <button type="button" className={ui.button} onClick={() => setOpen(false)}>취소</button>

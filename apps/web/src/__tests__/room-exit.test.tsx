@@ -53,6 +53,10 @@ describe("leaving the room page", () => {
     });
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("방장이 나가면 방이 닫히고"));
     expect(room.leave).not.toHaveBeenCalled();
+    // 재접속처럼 상태가 다시 와도 같은 주소의 기록을 더 쌓지 않는다
+    const before = window.history.length;
+    act(() => room.emit("you", { seatId: "h1" }));
+    expect(window.history.length).toBe(before);
     confirm.mockRestore();
   });
 
