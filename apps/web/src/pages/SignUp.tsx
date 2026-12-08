@@ -23,8 +23,8 @@ export function SignUp() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [email, setEmail] = useState("");
-  // 약관 동의는 화면만 둔다. 필수가 아니고 서버로 보내지도 않는다 (사용자 "ui만 넣어두고 나중에") — 연결은 다음 작업
-  const [terms, setTerms] = useState({ service: false, privacy: false });
+  // 만 14세 이상 + 이용약관·개인정보처리방침 동의는 필수 (리뷰 2026-12-08, 처리방침 공개에 맞춰). 서버로 보내지는 않는다
+  const [agreed, setAgreed] = useState(false);
   const [idTaken, setIdTaken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function SignUp() {
     confirm: validateConfirm(password, confirm),
     email: validateEmail(email),
   };
-  const valid = !errors.loginId && !errors.password && !errors.confirm && !errors.email;
+  const valid = !errors.loginId && !errors.password && !errors.confirm && !errors.email && agreed;
   // 비어 있는 칸은 아직 오류로 보이지 않는다
   const shown = (v: string, e: string | null) => (v.length > 0 ? e : null);
 
@@ -112,22 +112,16 @@ export function SignUp() {
           />
         </AuthField>
         <div className={styles.terms} role="group" aria-label="약관 동의">
+          <label className={ui.check}>
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
+            만 14세 이상이며 이용약관과 개인정보처리방침에 동의합니다
+          </label>
           <div className={styles.termRow}>
-            <label className={ui.check}>
-              <input type="checkbox" checked={terms.service} onChange={(e) => setTerms({ ...terms, service: e.target.checked })} />
-              이용약관 동의
-            </label>
             <Link to="/terms" className={ui.link}>
-              보기
+              이용약관 보기
             </Link>
-          </div>
-          <div className={styles.termRow}>
-            <label className={ui.check}>
-              <input type="checkbox" checked={terms.privacy} onChange={(e) => setTerms({ ...terms, privacy: e.target.checked })} />
-              개인정보처리방침 동의
-            </label>
             <Link to="/privacy" className={ui.link}>
-              보기
+              개인정보처리방침 보기
             </Link>
           </div>
         </div>

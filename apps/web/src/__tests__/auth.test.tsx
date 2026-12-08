@@ -135,11 +135,13 @@ describe("LOGIN_01", () => {
 });
 
 describe("SIGNUP_01", () => {
-  const fill = async (user: ReturnType<typeof userEvent.setup>, v: { id?: string; pw?: string; pw2?: string; email?: string }) => {
+  const AGREE = "만 14세 이상이며 이용약관과 개인정보처리방침에 동의합니다";
+  const fill = async (user: ReturnType<typeof userEvent.setup>, v: { id?: string; pw?: string; pw2?: string; email?: string; agree?: boolean }) => {
     if (v.id) await user.type(screen.getByLabelText("아이디"), v.id);
     if (v.pw) await user.type(screen.getByLabelText("비밀번호"), v.pw);
     if (v.pw2) await user.type(screen.getByLabelText("비밀번호 확인"), v.pw2);
     if (v.email) await user.type(screen.getByLabelText("이메일"), v.email);
+    if (v.agree) await user.click(screen.getByRole("checkbox", { name: AGREE }));
   };
 
   it("fields go 아이디 → 이메일 → 비밀번호 → 비밀번호 확인, and email has no hint (v2.66)", () => {
@@ -164,7 +166,8 @@ describe("SIGNUP_01", () => {
     expect(submit).toBeDisabled();
   });
 
-  it("terms checkboxes are shown but not required, and are not sent; success logs in and goes to the profile", async () => {
+  // 만 14세 이상 + 약관·처리방침 동의는 필수 (리뷰 2026-12-08). 동의 여부는 서버로 보내지 않는다
+  it("the 14+/terms/privacy checkbox is required and not sent; success logs in and goes to the profile", async () => {
     const user = userEvent.setup();
     routes({
       "/api/auth/signup": () => reply(201, { token: "tok-2", loginId: "minji_01" }),
@@ -172,12 +175,22 @@ describe("SIGNUP_01", () => {
     });
     renderApp("/signup");
     const terms = screen.getByRole("group", { name: "약관 동의" });
-    expect(within(terms).getByRole("checkbox", { name: "이용약관 동의" })).not.toBeChecked();
-    expect(within(terms).getByRole("checkbox", { name: "개인정보처리방침 동의" })).not.toBeChecked();
-    expect(within(terms).getAllByRole("link", { name: "보기" }).map((a) => a.getAttribute("href"))).toEqual(["/terms", "/privacy"]);
+    expect(within(terms).getAllByRole("checkbox")).toHaveLength(1);
+    const agree = within(terms).getByRole("checkbox", { name: AGREE });
+    expect(agree).not.toBeChecked();
+    expect(within(terms).getByRole("link", { name: "이용약관 보기" })).toHaveAttribute("href", "/terms");
+    expect(within(terms).getByRole("link", { name: "개인정보처리방침 보기" })).toHaveAttribute("href", "/privacy");
     await fill(user, { id: "minji_01", pw: "correct-horse", pw2: "correct-horse", email: "minji@example.com" });
     const submit = screen.getByRole("button", { name: "가입하기" });
+    // 칸이 모두 맞아도 동의 전에는 누를 수 없다
+    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(calls("/api/auth/signup")).toHaveLength(0);
+    await user.click(agree);
     expect(submit).toBeEnabled();
+    await user.click(agree);
+    expect(submit).toBeDisabled();
+    await user.click(agree);
     await user.click(submit);
     await waitFor(() => expect(loc()).toBe("/profile"));
     const [, init] = calls("/api/auth/signup")[0]!;
@@ -189,7 +202,7 @@ describe("SIGNUP_01", () => {
     const user = userEvent.setup();
     routes({ "/api/auth/signup": () => reply(409, { error: "login_id_taken" }) });
     renderApp("/signup");
-    await fill(user, { id: "minji_01", pw: "correct-horse", pw2: "correct-horse", email: "minji@example.com" });
+    await fill(user, { id: "minji_01", pw: "correct-horse", pw2: "correct-horse", email: "minji@example.com", agree: true });
     await user.click(screen.getByRole("button", { name: "가입하기" }));
     expect(await screen.findByText("이미 쓰고 있는 아이디예요. 다른 아이디를 골라 주세요.")).toBeInTheDocument();
     expect(screen.getByLabelText("아이디")).toHaveAttribute("aria-invalid", "true");
