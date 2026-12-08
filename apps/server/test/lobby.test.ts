@@ -489,6 +489,19 @@ describe('lobby controls', () => {
     await waitFor(async () => ((await ts.http.get('/api/rooms')).data as any[]).length === 0 || undefined, 5000, 'room gone from the list');
   });
 
+  // 연결이 끊긴 방장은 재접속 시간이 지나도 사람이 남아 있으면 방을 닫지 않고 방장을 넘긴다 (사용자 2026-12-08)
+  it('a host who drops and never comes back hands the room to the next person', async () => {
+    const { room, host } = await makeRoom();
+    const b = await join(ts, room.roomId, profile('둘째'));
+    const hostSeat = host.seatId();
+    host.room.reconnection.maxRetries = 0;
+    host.room.connection.close(4010);
+    await waitFor(() => room.state.seats.length === 1, 5000, 'host seat removed after the window');
+    expect(room.state.hostId).toBe(b.seatId());
+    expect(room.state.hostId).not.toBe(hostSeat);
+    expect(b.of('closed')).toEqual([]);
+  });
+
   it('a guest leaving keeps the room and the host', async () => {
     const { room, host } = await makeRoom();
     const b = await join(ts, room.roomId, profile('둘째'));

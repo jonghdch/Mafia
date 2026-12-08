@@ -244,6 +244,25 @@ describe('disconnects during a game', () => {
     expect(room.state.seats.length).toBe(5);
   });
 
+  // 게임 중 방장 연결이 끊긴 채 재접속 시간이 지나도 사람이 남아 있으면 판은 계속된다 (사용자 2026-12-08)
+  it('the host dropping mid-game for good keeps the game for the other humans', async () => {
+    setTimers({ ...SLOW, reconnectSeconds: 1 });
+    const { room, clients } = await lobby(3, { capacity: 5 });
+    const [h, b] = clients as [TestClient, TestClient];
+    h.send('setAiSeats', 2);
+    await waitFor(() => room.state.seats.length === 5);
+    h.send('start');
+    await waitFor(() => room.state.phase === 'role_reveal');
+    const hostSeat = h.seatId();
+    h.room.reconnection.maxRetries = 0;
+    h.room.connection.close(4010);
+    await waitFor(() => room.state.hostId !== hostSeat, 5000, 'host handed over');
+    expect(room.state.hostId).toBe(b.seatId());
+    expect(b.of('closed')).toEqual([]);
+    expect(room.state.phase).toBe('role_reveal');
+    expect(room.state.seats.length).toBe(5);
+  });
+
   // 게임 중에도 방장이 나가면 방이 닫힌다 (사용자 2026-10-21)
   it('the host leaving mid-game closes the room for everyone', async () => {
     setTimers(SLOW);

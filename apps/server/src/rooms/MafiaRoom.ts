@@ -230,8 +230,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     }
     const seatId = this.m.sessionToSeat.get(client.sessionId);
     if (!seatId) return; // kicked earlier, already cleaned up
-    // 방장이 나가면(재접속 대기가 끝난 경우 포함) 방을 닫고 모두 내보낸다 (사용자 2026-10-21)
-    if (seatId === this.state.hostId) return this.closeByHost();
+    // 방장이 스스로 나가면 방을 닫고 모두 내보낸다 (사용자 2026-10-21).
+    // 연결이 끊겨 재접속 시간이 지난 경우는, 사람이 남아 있으면 방을 두고 방장을 넘긴다 (사용자 2026-12-08 "방장 연결 없어도 사람 유저가 있으면 방이 유지가 되야해")
+    const dropped = this.m.reconnecting.has(seatId);
+    if (seatId === this.state.hostId && !(dropped && this.otherHumanAround(seatId))) return this.closeByHost();
     this.m.sessionToSeat.delete(client.sessionId);
     this.m.reconnecting.delete(seatId);
     this.m.reconnectWaits.delete(seatId);
@@ -538,6 +540,11 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       c.leave(4004, 'host_left');
     }
     void this.disconnect();
+  }
+
+  /** 이 자리 말고 접속 중이거나 재접속을 기다리는 사람이 있는지 */
+  private otherHumanAround(seatId: string) {
+    return [...this.m.humans.keys()].some((id) => id !== seatId && (this.m.clientBySeat.has(id) || this.m.reconnecting.has(id)));
   }
 
   /** 방장이 더는 유효하지 않으면 가장 먼저 들어온 사람에게 넘긴다 (membership.nextHost) */
