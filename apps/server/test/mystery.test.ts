@@ -485,6 +485,31 @@ describe('saving a paused mystery and resuming it', () => {
     setAccountStore(undefined);
   }, 20_000);
 
+  // 정식 이야기는 사람만 (state.aiAllowed). AI 자리가 든 예전 판은 이어 열지 않는다 (리뷰 2026-12-08)
+  it('refuses to resume a saved game with AI seats when the story is humans-only', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const room: any = await ts.createRoom('mafia', base);
+    const hp = { ...base, ...profile('방장') };
+    const host = await join(ts, room.roomId, hp);
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    await host.room.leave();
+    await waitFor(() => getReplayStore().listSaved({ profileId: hp.profileId }).length === 1 || undefined, 5000, 'saved');
+    const saveId = getReplayStore().listSaved({ profileId: hp.profileId })[0]!.id;
+    const before = process.env.MYSTERY_AI;
+    delete process.env.MYSTERY_AI;
+    try {
+      await expect(ts.createRoom('mafia', { ...base, resumeId: saveId, ...hp })).rejects.toThrow('invalid_options');
+    } finally {
+      process.env.MYSTERY_AI = before;
+    }
+    // 시험용으로 AI 를 연 서버에서는 그대로 열린다
+    const room2: any = await ts.createRoom('mafia', { ...base, resumeId: saveId, ...hp });
+    expect(room2.state.resumeId).toBe(saveId);
+  }, 20_000);
+
   it('an unfinished game is saved automatically when the room closes', async () => {
     setTimers({ ...FAST, secondMs: 1_000 });
     const room: any = await ts.createRoom('mafia', base);

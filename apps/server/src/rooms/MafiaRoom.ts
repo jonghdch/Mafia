@@ -149,6 +149,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const scenario = saved ? getScenario(saved.scenarioId) : null;
     const talkMode = saved ? parseTalkMode(saved.talkMode) : null;
     if (!saved || !scenario || !talkMode || saved.seats.length === 0) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
+    // 사람만 하는 이야기인데 AI 자리가 든 예전 판은 열지 않는다 (리뷰 2026-12-08)
+    if (!mysteryAiAllowed(scenario) && saved.seats.some((s) => s.isAI)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
     // 이미 다른 멤버가 이 판을 열었으면 그 방으로 보낸다
     const open = MafiaRoom.openSaves.get(saved.id);
     if (open) throw new ServerError(INVALID_OPTIONS, `resume_open:${open}`);
