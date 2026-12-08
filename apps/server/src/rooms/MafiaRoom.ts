@@ -37,6 +37,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private static liveCodes = new Set<string>();
   /** 살아 있는 방 전부. 코드로 초대할 때 그 사람이 지금 게임 중인지 본다 (사용자 2026-10-28) */
   private static live = new Set<MafiaRoom>();
+  /** 저장 번호 → 그 판을 이어 하는 방의 코드. 같은 판을 두 방에서 따로 열지 못하게 (리뷰 2026-12-08) */
+  private static openSaves = new Map<number, string>();
   /** 방장 연결별 최근 1분 초대 시각 */
   private inviteTimes = new Map<string, number[]>();
 
@@ -55,6 +57,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private scenario: Scenario | null = null;
   /** 저장해 둔 판을 불러온 방: 원래 멤버가 모여 방장이 [재개]를 누를 때까지 들고 있다 (사용자 2026-12-08) */
   private resume: SavedGame | null = null;
+  /** 저장한 판에서 시작한 방: 이어 한 판이 끝나 대기실로 돌아와도 원래 멤버만 들어온다 */
+  private savedMembers: Set<string> | null = null;
+  private openSaveId = 0;
   /** [저장하고 나가기]로 이미 저장했다 (닫힐 때 두 번 저장하지 않게) */
   private savedOnClose = false;
   /** 이번 판의 사건 일지 번호. 저장에 실패했거나 아직 안 끝났으면 null */
@@ -142,8 +147,12 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const scenario = saved ? getScenario(saved.scenarioId) : null;
     const talkMode = saved ? parseTalkMode(saved.talkMode) : null;
     if (!saved || !scenario || !talkMode || saved.seats.length === 0) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
+    // 이미 다른 멤버가 이 판을 열었으면 그 방으로 보낸다
+    const open = MafiaRoom.openSaves.get(saved.id);
+    if (open) throw new ServerError(INVALID_OPTIONS, `resume_open:${open}`);
     this.scenario = scenario;
     this.resume = saved;
+    this.savedMembers = new Set(saved.seats.flatMap((s) => (s.profileId ? [s.profileId] : [])));
     const st = this.initState(name, 'private', saved.seats.length);
     st.kind = 'mystery';
     st.mode = 'mystery';
@@ -159,6 +168,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     }
     // 새로 생기는 자리 id 가 원래 id 와 겹치지 않게
     this.m.joinCounter = Math.max(0, ...saved.seats.map((s) => Number(/^h(\d+)$/.exec(s.id)?.[1] ?? 0)));
+    this.ai.counter = Math.max(0, ...saved.seats.map((s) => Number(/^ai(\d+)$/.exec(s.id)?.[1] ?? 0)));
+    this.openSaveId = saved.id;
+    MafiaRoom.openSaves.set(saved.id, st.code);
     this.setState(st);
     this.syncMeta();
     this.registerMessages();
@@ -173,6 +185,14 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (!seat) throw authError('not_member');
     if (this.m.humans.has(seat.id)) throw authError('invalid_profile');
     return { ...profile, spectate: false };
+  }
+
+  /** 저장한 판에서 시작한 방의 대기실: 비밀번호가 없으므로 원래 멤버만 (관전 포함). 아니면 null = 보통 입장 검사 */
+  private authAfterResume(options: unknown): null {
+    if (!this.savedMembers) return null;
+    const profile = parseProfile(options);
+    if (profile && !this.savedMembers.has(profile.profileId)) throw authError('not_member');
+    return null;
   }
 
   private setPassword(visibility: Visibility, password: unknown) {
@@ -190,6 +210,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   onDispose() {
+    if (this.openSaveId && MafiaRoom.openSaves.get(this.openSaveId) === this.state?.code) MafiaRoom.openSaves.delete(this.openSaveId);
     // 끝나지 않은 머더 미스터리 판이 닫히면(멈춘 채 모두 나감·방장이 나감) 저장해 둔다 (사용자 2026-12-08 "둘 다": 방장 버튼 + 자동)
     if (!this.savedOnClose && this.session instanceof MysterySession && !this.session.ended) this.saveMystery();
     this.session?.dispose();
@@ -200,7 +221,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   // ---- join / leave ----
 
   onAuth(_client: Client, options: unknown): Auth {
-    const auth = this.resume && !this.session ? this.authResume(options) : members.authenticate(
+    const auth = this.resume && !this.session ? this.authResume(options) : this.authAfterResume(options) ?? members.authenticate(
       this.m,
       this.state,
       { started: !!this.session, passwordHash: this.passwordHash, inviteToken: this.inviteToken },
@@ -765,7 +786,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       status: s.status as RoomStatus,
       spectators: s.spectators.length,
       spectatorMax: limits.spectatorMax,
-      resume: this.resume !== null,
+      // 저장한 판에서 시작한 방은 끝난 뒤에도 목록에 내지 않는다
+      resume: this.savedMembers !== null,
       host: s.seats.find((x) => x.id === s.hostId)?.nickname ?? '',
     };
     this.setMetadata(meta).catch(() => {});

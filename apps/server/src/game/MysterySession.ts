@@ -52,6 +52,9 @@ export interface MysteryHooks {
 
 type Progress = Parameters<MysteryHooks['progress']>[0];
 
+/** 이어 할 때 단계에 남겨 주는 최소 시간 */
+const RESUME_MIN_MS = 10_000;
+
 /**
  * 저장해 둔 판 (사용자 2026-12-08 "데이터로 남기고 불러오기로 멤버 다시 모이면 재개"). 엔진 상태는 순수 데이터라 그대로 JSON 으로.
  * 참가자 소개 중이었으면 소개 다음 상태를 넣는다(재개하면 소개는 건너뛴다)
@@ -111,7 +114,8 @@ export class MysterySession {
 
   start(): void {
     const restore = this.options.restore;
-    if (restore) return this.resume(restore.leftMs);
+    // 남은 시간이 거의 없던 판은 다시 모인 사람들이 숨 돌릴 시간을 준다
+    if (restore) return this.resume(Math.max(RESUME_MIN_MS, restore.leftMs));
     if (this.casting) this.enterCasting();
     else this.afterChange();
   }

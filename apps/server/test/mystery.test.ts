@@ -384,6 +384,32 @@ describe('saving a paused mystery and resuming it', () => {
     expect(getReplayStore().listSaved(hp.profileId)).toHaveLength(0);
   }, 20_000);
 
+  // 같은 판을 두 방에서 따로 열지 못한다 / 이어 한 방은 원래 멤버만 (리뷰 2026-12-08)
+  it('a save opens in one room only, and that room stays members-only and off the list', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const room: any = await ts.createRoom('mafia', base);
+    const hp = { ...base, ...profile('방장') };
+    const gp = { ...base, ...profile('손님') };
+    const host = await join(ts, room.roomId, hp);
+    await join(ts, room.roomId, gp);
+    host.send('setAiSeats', 3);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    await host.room.leave(); // 방장이 나가 방이 닫히며 자동 저장
+    await waitFor(() => getReplayStore().listSaved(hp.profileId).length === 1 || undefined, 5000, 'saved');
+    const saveId = getReplayStore().listSaved(hp.profileId)[0]!.id;
+
+    const room2: any = await ts.createRoom('mafia', { ...base, resumeId: saveId, ...hp });
+    const host2 = await join(ts, room2.roomId, hp);
+    await expect(ts.createRoom('mafia', { ...base, resumeId: saveId, ...gp })).rejects.toThrow(`resume_open:${room2.state.code}`);
+    // 되살린 AI 자리 번호와 겹치지 않는다 (잠금 때문에 AI 를 더 넣지는 못하지만 번호는 맞춰 둔다)
+    expect((room2.state.seats.toJSON() as any[]).filter((s: any) => s.isAI)).toHaveLength(3);
+    const listed = (await ts.http.get('/api/rooms')).data as any[];
+    expect(listed.some((r) => r.code === room2.state.code)).toBe(false);
+    expect(host2.errors()).toEqual([]);
+  }, 20_000);
+
   it('an unfinished game is saved automatically when the room closes', async () => {
     setTimers({ ...FAST, secondMs: 1_000 });
     const room: any = await ts.createRoom('mafia', base);

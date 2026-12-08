@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ui from "./ui.module.css";
 import { NET_ERROR_TEXT } from "../lib/gameText";
-import { createRoom, listSaved, toNetError, type NetErrorCode, type SavedGameSummary } from "../lib/net";
+import { createRoom, listSaved, ResumeOpenError, toNetError, type NetErrorCode, type SavedGameSummary } from "../lib/net";
 import { useProfile } from "../lib/ProfileContext";
 import { useRoom } from "../lib/RoomContext";
 import styles from "./SavedGames.module.css";
@@ -58,6 +58,8 @@ export function SavedGames() {
       await session.adopt(room);
       navigate(`/r/${session.getState().code}`);
     } catch (err) {
+      // 다른 멤버가 이미 이 판을 열었으면 그 방으로 간다
+      if (err instanceof ResumeOpenError) return navigate(`/r/${err.code}`);
       setFailure(toNetError(err).code);
       setBusy(null);
     }

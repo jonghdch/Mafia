@@ -169,6 +169,13 @@ export async function listRooms(signal?: AbortSignal): Promise<RoomListing[]> {
 }
 
 /** 없는 방이면 null. */
+/** 이어하려는 판이 이미 다른 방에서 열려 있다 (code = 그 방) */
+export class ResumeOpenError extends Error {
+  constructor(readonly code: string) {
+    super("resume_open");
+  }
+}
+
 /** 내가 참가했던 저장된 판 목록 (사용자 2026-12-08 "불러오기로 멤버 다시 모이면 재개") */
 export async function listSaved(profileId: string, signal?: AbortSignal): Promise<SavedGameSummary[]> {
   let res: Response;
@@ -224,6 +231,9 @@ export async function createRoom(settings: RoomSettings | MysterySettings, profi
     await waitForState(room);
     return room;
   } catch (e) {
+    // 이어하기: 다른 멤버가 이미 이 판을 열었다. 그 방 코드를 넘긴다
+    const open = /resume_open:([A-Z0-9]+)/.exec(String((e as { message?: unknown } | null)?.message ?? ""));
+    if (open) throw new ResumeOpenError(open[1]!);
     throw toNetError(e);
   }
 }
