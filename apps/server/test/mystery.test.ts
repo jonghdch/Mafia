@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ColyseusTestServer } from '@colyseus/testing/TestServer';
 import type { MysteryView } from '@mafia/engine';
 import { getScenario, scenarioCards } from '../src/mystery/scenarios.js';
-import { bootServer, FAST, join, profile, setTimers, sleep, waitFor, type TestClient } from './helpers.js';
+import { getReplayStore } from '../src/replay/ReplayStore.js';
+import { bootServer, FAST, join, joinError, profile, setTimers, sleep, waitFor, type TestClient } from './helpers.js';
 
 let ts: ColyseusTestServer;
 beforeAll(async () => {
@@ -332,3 +333,68 @@ describe('mystery room', () => {
     expect(room.state.seats.length).toBe(1);
   });
 });
+
+// 멈춘 판 저장 → 이어하기 (사용자 2026-12-08 "데이터로 남기고 불러오기로 멤버 다시 모이면 재개", 저장 = 방장 버튼·자동 둘 다, 재개 = 원래 멤버 전원 + 방장 [재개])
+describe('saving a paused mystery and resuming it', () => {
+  it('the host saves a paused game, then the members gather in a new room and the host resumes it', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const room: any = await ts.createRoom('mafia', base);
+    const hp = { ...base, ...profile('방장') };
+    const gp = { ...base, ...profile('손님') };
+    const host = await join(ts, room.roomId, hp);
+    const guest = await join(ts, room.roomId, gp);
+    host.send('setAiSeats', 3);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    const seatsBefore = (room.state.seats.toJSON() as any[]).map((s) => s.id);
+
+    // 손님이 끊긴다 → 멈춤 → 방장이 저장하고 닫기
+    guest.room.reconnection.maxRetries = 0;
+    guest.room.connection.close(4010);
+    await waitFor(() => room.state.paused === true, 5000, 'paused');
+    const left: number[] = [];
+    host.room.onLeave((code: number) => left.push(code));
+    host.send('saveGame');
+    await waitFor(() => left.length === 1, 5000, 'room closed');
+    expect(host.of('closed')).toEqual([{ reason: 'saved' }]);
+
+    const list = getReplayStore().listSaved(hp.profileId);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ story: '저택 살인사건', phase: 'reading' });
+    expect(getReplayStore().listSaved(gp.profileId)).toHaveLength(1);
+    expect(getReplayStore().listSaved('p-stranger')).toHaveLength(0);
+
+    // 이어하기: 새 방, 원래 자리 그대로. 참가자가 아니면 못 들어온다
+    const saveId = list[0]!.id;
+    const room2: any = await ts.createRoom('mafia', { ...base, resumeId: saveId, ...hp });
+    expect((room2.state.seats.toJSON() as any[]).map((s: any) => s.id)).toEqual(seatsBefore);
+    const host2 = await join(ts, room2.roomId, hp);
+    expect(await joinError(ts, room2.roomId, { ...base, ...profile('낯선이') })).toBe('not_member');
+    host2.send('start');
+    await waitFor(() => host2.errors().includes('not_all_back'), 5000, 'needs everyone');
+    host2.send('setAiSeats', 2);
+    await waitFor(() => host2.errors().includes('resume_locked'), 5000, 'settings locked');
+    const guest2 = await join(ts, room2.roomId, gp);
+    await waitFor(() => (room2.state.seats.toJSON() as any[]).every((s: any) => s.connected), 5000, 'everyone back');
+    host2.send('start');
+    await waitFor(() => last(host2)?.phase === 'reading', 5000, 'resumed at reading');
+    expect(last(guest2)?.phase).toBe('reading');
+    expect(room2.state.deadline).toBeGreaterThan(Date.now());
+    expect(getReplayStore().listSaved(hp.profileId)).toHaveLength(0);
+  }, 20_000);
+
+  it('an unfinished game is saved automatically when the room closes', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const room: any = await ts.createRoom('mafia', base);
+    const hp = { ...base, ...profile('방장') };
+    const host = await join(ts, room.roomId, hp);
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    await host.room.leave();
+    await waitFor(() => getReplayStore().listSaved(hp.profileId).length === 1 || undefined, 5000, 'saved on close');
+  }, 20_000);
+});
+

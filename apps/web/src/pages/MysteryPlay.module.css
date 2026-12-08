@@ -503,3 +503,13 @@
   text-align: center;
   font-weight: 600;
 }
+.pausedSave {
+  margin-left: var(--space-3);
+  padding: 2px var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

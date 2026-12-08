@@ -8,7 +8,7 @@ import { createSearchJudge } from '../ai/searchJudge.js';
 import { createStubBot, type Bot } from '../ai/stubBot.js';
 import { limits, timers } from '../config.js';
 import { GameSession, type SessionHooks } from '../game/GameSession.js';
-import { MysterySession, type MysteryHooks } from '../game/MysterySession.js';
+import { MysterySession, type MysteryHooks, type SavedMystery } from '../game/MysterySession.js';
 import type { AiPersona } from '../profile.js';
 import type { MafiaState } from '../state.js';
 import { currentRoles } from './lobby.js';
@@ -64,7 +64,8 @@ export function createMafiaSession(
 }
 
 /** 머더 미스터리 한 판을 만든다 (아직 start 전) */
-export function createMysterySession(st: MafiaState, scenario: Scenario, hooks: Omit<MysteryHooks, 'progress'>): Started<MysterySession> {
+/** restore = 저장해 둔 판을 이어 간다 (사용자 2026-12-08) */
+export function createMysterySession(st: MafiaState, scenario: Scenario, hooks: Omit<MysteryHooks, 'progress'>, restore?: SavedMystery): Started<MysterySession> {
   const bots = new Map<string, MysteryBot>();
   for (const s of st.seats) if (s.isAI) bots.set(s.id, createMysteryBot());
   try {
@@ -79,7 +80,7 @@ export function createMysterySession(st: MafiaState, scenario: Scenario, hooks: 
       bots,
       searchJudge(),
       answerJudge(),
-      { casting: true },
+      restore ? { restore } : { casting: true },
     );
     return { ok: true, session };
   } catch {

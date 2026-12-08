@@ -69,7 +69,8 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
   });
 
   app.get('/api/rooms', async (_req, res) => {
-    const out: RoomListing[] = (await listings()).map((r) => {
+    // 불러온 방은 원래 멤버만 들어오므로 목록에서 뺀다
+    const out: RoomListing[] = (await listings()).filter((r) => !(r.metadata as RoomListing).resume).map((r) => {
       const m = r.metadata as RoomListing;
       return {
         code: m.code,
@@ -107,7 +108,24 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
       capacity: m.capacity,
       spectators: m.spectators ?? 0,
       spectatorMax: m.spectatorMax ?? limits.spectatorMax,
+      // 이어 하는 방일 때만 (사용자 2026-12-08)
+      ...(m.resume ? { resume: true } : {}),
     });
+  });
+
+  // 내가 참가했던, 멈춘 채 저장된 머더 미스터리 판 (사용자 2026-12-08 "불러오기로 멤버 다시 모이면 재개")
+  app.get('/api/saved', (req, res) => {
+    const profile = profileParam(req.query.profile);
+    if (!profile) {
+      res.status(400).json({ error: 'bad_request' });
+      return;
+    }
+    try {
+      res.json(store().listSaved(profile));
+    } catch (e) {
+      console.error('saved: list failed', e);
+      res.status(500).json({ error: 'server_error' });
+    }
   });
 }
 

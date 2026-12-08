@@ -42,6 +42,7 @@ export const NET_ERROR_TEXT: Record<NetErrorCode, string> = {
   kicked: "방장이 이 방에서 내보냈어요. 이 방에는 다시 들어올 수 없어요.",
   invalid_profile: "프로필 정보를 확인해 주세요. 같은 프로필로 이미 접속 중일 수도 있어요.",
   spectators_full: "관전 자리가 가득 찼어요. 잠시 뒤에 다시 시도하거나 다른 방을 찾아 주세요.",
+  not_member: "저장한 판을 이어 하는 방이에요. 그 판에 참가했던 사람만 들어올 수 있어요.",
   invalid_options: "방 설정이 올바르지 않아요. 입력한 값을 확인해 주세요.",
   network: "서버에 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요.",
 };
@@ -76,6 +77,9 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   invalid_payload: "요청이 올바르지 않아요.",
   wrong_phase: "지금은 할 수 없는 행동이에요.",
   paused: "나간 사람이 돌아올 때까지 게임이 멈춰 있어요.",
+  not_all_back: "원래 멤버가 모두 들어와야 이어 할 수 있어요.",
+  resume_locked: "이어 하는 방은 자리와 설정을 바꿀 수 없어요.",
+  save_failed: "저장하지 못했어요. 잠시 뒤에 다시 해 주세요.",
   dead_actor: "쓰러진 사람은 할 수 없어요.",
   wrong_role: "당신의 직업으로는 할 수 없어요.",
   not_nominee: "지목된 사람만 말할 수 있어요.",

@@ -81,7 +81,7 @@ export interface Narration {
 export type Connection = "idle" | "connecting" | "connected" | "reconnecting" | "closed";
 /** 연결이 끝난 이유. 내보내졌는지만 따로 안다. */
 /** host_left = 방장이 나가 방이 닫힘 (사용자 2026-10-21) */
-export type CloseReason = "kicked" | "host_left" | "lost" | null;
+export type CloseReason = "kicked" | "host_left" | "saved" | "lost" | null;
 
 export interface RoomState {
   connection: Connection;
@@ -121,6 +121,8 @@ export interface RoomState {
   gameResult: string;
   /** 머더 미스터리: 사람이 나가 판이 멈춰 있다 (사용자 2026-12-08) */
   paused: boolean;
+  /** 저장한 판을 불러온 방이면 그 저장 번호 (사용자 2026-12-08). 재개하면 0 */
+  resumeId: number;
   mySeatId: string | null;
   /** 내가 관전자인가. 자리가 없고 공개 view 만 받는다 */
   spectator: boolean;
@@ -180,6 +182,7 @@ const EMPTY: RoomState = {
   clockOffset: 0,
   gameResult: "",
   paused: false,
+  resumeId: 0,
   mySeatId: null,
   spectator: false,
   view: null,
@@ -215,6 +218,8 @@ export interface RoomActions {
   takeSeat(): void;
   start(): void;
   backToLobby(): void;
+  /** 머더 미스터리: 멈춘 판을 저장하고 방을 닫는다 (방장, 사용자 2026-12-08) */
+  saveGame(): void;
   requestInviteToken(): void;
   /** 방장이 빈자리에 프로필 카드 코드로 사람을 부른다 (사용자 2026-10-28 "코드 추가") */
   invite(code: string): void;
@@ -349,6 +354,7 @@ export class RoomSession {
       takeSeat: () => send("takeSeat")(),
       invite: (code) => send("invite")({ code }),
       start: () => send("start")(),
+      saveGame: () => send("saveGame")(),
       backToLobby: () => send("backToLobby")(),
       requestInviteToken: () => send("getInviteToken")(),
       ready: () => send("ready")(),
@@ -468,7 +474,7 @@ export class RoomSession {
       case "kicked":
         return this.set({ closeReason: "kicked" });
       case "closed":
-        return this.set({ closeReason: "host_left" });
+        return this.set({ closeReason: (p as { reason?: string } | null)?.reason === "saved" ? "saved" : "host_left" });
       case "inviteToken":
         return this.set({ inviteToken: (p as { token: string }).token });
       case "inviteSent":
@@ -538,6 +544,7 @@ export class RoomSession {
       clockOffset,
       gameResult: s.gameResult ?? "",
       paused: !!s.paused,
+      resumeId: Number(s.resumeId ?? 0),
       talkMode: toTalkMode(s.talkMode),
       // 대기실로 돌아오면 지난 판의 개인 정보를 비운다
       ...(inLobby ? { view: null, mystery: null, casting: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),

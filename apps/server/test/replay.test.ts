@@ -141,6 +141,10 @@ describe('replay recording', () => {
       },
       list: () => [],
       get: () => null,
+      saveGame: () => 0,
+      listSaved: () => [],
+      getSaved: () => null,
+      deleteSaved: () => {},
     };
     ts = await bootServer(broken);
     const room: any = await ts.createRoom('mafia', base);

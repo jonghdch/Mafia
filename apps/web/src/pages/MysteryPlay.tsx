@@ -49,13 +49,20 @@ export function phaseTitle(phase: MysteryPhase, round: number): string {
  * 어느 화면에 있든 맨 위에 누구를 기다리는지 띄운다
  */
 export function MysteryPlay() {
-  const { state } = useRoom();
+  const { state, actions } = useRoom();
+  const isHost = state.mySeatId !== null && state.mySeatId === state.hostId;
   const away = state.seats.filter((s) => !s.isAI && !s.connected).map((s) => s.personaName || s.nickname);
   return (
     <>
       {state.paused && (
         <p role="status" className={styles.paused}>
           {away.length > 0 ? `${away.join(", ")} 님이 나갔어요. 돌아올 때까지 게임을 멈춰요.` : "게임을 멈췄어요."} 남은 시간은 그대로예요.
+          {/* 방장은 저장하고 닫을 수 있다. 나중에 방 만들기 > 스토리 > 이어하기 (사용자 2026-12-08) */}
+          {isHost && (
+            <button type="button" className={styles.pausedSave} onClick={() => actions.saveGame()}>
+              저장하고 나가기
+            </button>
+          )}
         </p>
       )}
       <MysteryPlayBody />

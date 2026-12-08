@@ -54,6 +54,7 @@ export function initialState(name: string, visibility: Visibility, capacity: num
   st.serverNow = Date.now();
   st.gameResult = '';
   st.paused = false;
+  st.resumeId = 0;
   st.talkMode = DEFAULT_TALK_MODE;
   return st;
 }

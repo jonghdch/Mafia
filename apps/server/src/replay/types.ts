@@ -78,8 +78,44 @@ export interface ListOptions {
   limit: number;
 }
 
+/** 멈춘 채 저장한 머더 미스터리 판의 자리 (사용자 2026-12-08). 원래 자리 id 그대로 되살린다 */
+export interface SavedSeat {
+  id: string;
+  nickname: string;
+  photo: string;
+  isAI: boolean;
+  personaName: string;
+  personaPhoto: string;
+  aiName: string;
+  aiPhoto: string;
+  /** 사람 자리면 그 사람 프로필. 같은 프로필로 들어와야 이 자리에 앉는다 */
+  profileId: string | null;
+}
+export interface NewSavedGame {
+  savedAt: number;
+  scenarioId: string;
+  story: string;
+  talkMode: string;
+  /** 저장한 때의 단계·라운드 (목록 표시용) */
+  phase: string;
+  round: number;
+  seats: SavedSeat[];
+  /** MysterySession.save() 그대로 */
+  game: unknown;
+}
+export interface SavedGame extends NewSavedGame {
+  id: number;
+}
+/** 목록 한 줄: 판 내용(game)은 빼고 */
+export type SavedGameSummary = Omit<SavedGame, 'game' | 'seats'> & { players: { nickname: string; isAI: boolean }[] };
+
 export interface ReplayStore {
   save(rec: NewReplay): number;
+  /** 멈춘 판 저장·목록·불러오기·지우기. 목록과 불러오기는 그 판의 사람 참가자만 */
+  saveGame(rec: NewSavedGame): number;
+  listSaved(profileId: string): SavedGameSummary[];
+  getSaved(id: number, profileId: string): SavedGame | null;
+  deleteSaved(id: number): void;
   list(profileId: string, opts: ListOptions): ReplaySummary[];
   /** 없는 사건과 참여하지 않은 사건은 구분하지 않고 null */
   get(id: number, profileId: string): Replay | null;

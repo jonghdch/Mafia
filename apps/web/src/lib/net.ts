@@ -37,6 +37,8 @@ export interface RoomInfo {
   /** 관전 중인 사람 수·관전 자리 수. 예전 서버는 안 줄 수 있다 */
   spectators?: number;
   spectatorMax?: number;
+  /** 저장한 판을 불러온 방: 원래 멤버만, 비밀번호 없음 */
+  resume?: boolean;
 }
 
 /** 서버가 관전 자리 수를 안 줄 때 쓰는 값. 서버 config.ts 의 limits.spectatorMax 와 같다 (사용자 2026-10-21 "2개 고정") */
@@ -57,6 +59,20 @@ export interface MysterySettings {
   capacity: number;
   /** 대화 방식 (사용자 2026-11-24). 빼면 서버 기본값(일반 채팅) */
   talkMode?: "voice" | "voiceChat" | "text";
+  /** 저장한 판 이어하기 (사용자 2026-12-08). 있으면 서버가 나머지 설정을 저장본에서 가져온다 */
+  resumeId?: number;
+}
+
+/** 멈춘 채 저장된 머더 미스터리 판 (내가 참가한 것만) */
+export interface SavedGameSummary {
+  id: number;
+  savedAt: number;
+  scenarioId: string;
+  story: string;
+  talkMode: string;
+  phase: string;
+  round: number;
+  players: { nickname: string; isAI: boolean }[];
 }
 
 export interface RoomSettings {
@@ -80,7 +96,7 @@ export interface NetProfile {
   photo: string | null;
 }
 
-export const AUTH_ERRORS = ["room_full", "game_started", "wrong_password", "kicked", "invalid_profile", "spectators_full"] as const;
+export const AUTH_ERRORS = ["room_full", "game_started", "wrong_password", "kicked", "invalid_profile", "spectators_full", "not_member"] as const;
 export type AuthErrorCode = (typeof AUTH_ERRORS)[number];
 /** 입장·생성·조회가 실패하는 이유. 화면은 이 코드로 문구를 고른다. */
 export type NetErrorCode = AuthErrorCode | "room_not_found" | "invalid_options" | "network";
@@ -153,6 +169,19 @@ export async function listRooms(signal?: AbortSignal): Promise<RoomListing[]> {
 }
 
 /** 없는 방이면 null. */
+/** 내가 참가했던 저장된 판 목록 (사용자 2026-12-08 "불러오기로 멤버 다시 모이면 재개") */
+export async function listSaved(profileId: string, signal?: AbortSignal): Promise<SavedGameSummary[]> {
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase()}/api/saved?profile=${encodeURIComponent(profileId)}`, { signal });
+  } catch (e) {
+    if ((e as { name?: string } | null)?.name === "AbortError") throw e;
+    throw new NetError("network");
+  }
+  if (!res.ok) throw new NetError("network");
+  return (await res.json()) as SavedGameSummary[];
+}
+
 export async function findRoom(code: string): Promise<RoomInfo | null> {
   let res: Response;
   try {

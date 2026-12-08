@@ -20,7 +20,7 @@ const GUIDE = [
 
 type Check =
   | { kind: "loading" }
-  | { kind: "ok"; private: boolean; full: boolean; spectatorsFull: boolean }
+  | { kind: "ok"; private: boolean; full: boolean; spectatorsFull: boolean; resume: boolean }
   | { kind: "blocked"; code: NetErrorCode };
 
 /** 정원이 찬 대기실 안내. 오류가 아니라 관전으로 들어갈 수 있다는 말 (사용자 2026-10-23) */
@@ -47,7 +47,9 @@ export function RoomJoin({ code }: { code: string }) {
       if (!info) setCheck({ kind: "blocked", code: "room_not_found" });
       else if (info.status === "playing") setCheck({ kind: "blocked", code: "game_started" });
       else {
-        setCheck({ kind: "ok", private: info.visibility === "private", full: info.status === "full", spectatorsFull: spectatorsFull(info) });
+        // 저장한 판을 이어 하는 방: 비밀번호 없이 원래 멤버만, 관전 없음 (사용자 2026-12-08)
+        const resume = !!info.resume;
+        setCheck({ kind: "ok", private: info.visibility === "private" && !resume, full: info.status === "full" && !resume, spectatorsFull: spectatorsFull(info), resume });
       }
     } catch (e) {
       setCheck({ kind: "blocked", code: toNetError(e).code });
@@ -164,6 +166,11 @@ export function RoomJoin({ code }: { code: string }) {
                 ? NET_ERROR_TEXT.spectators_full
                 : ""}
         </p>
+        {check.resume && (
+          <p className={styles.note} role="status">
+            저장한 판을 이어 하는 방이에요. 그 판에 참가했던 사람만 들어올 수 있어요.
+          </p>
+        )}
         {check.full && !check.spectatorsFull && (
           <p className={styles.note} role="status">
             {FULL_NOTE}
@@ -172,15 +179,17 @@ export function RoomJoin({ code }: { code: string }) {
 
         {/* 기본 버튼(Enter)은 하나: 정원이 차면 [관전하기], 아니면 [마을로 들어가기] */}
         <div className={styles.submit}>
-          <button
-            type={watchFirst ? "submit" : "button"}
-            className={watchFirst ? `${ui.button} ${ui.primary}` : ui.button}
-            disabled={!canEnter || check.spectatorsFull}
-            title={check.spectatorsFull ? "관전 자리가 가득 찼어요" : undefined}
-            onClick={watchFirst ? undefined : () => void enter(true)}
-          >
-            {busy && watchFirst ? "들어가는 중…" : "관전하기"}
-          </button>
+          {!check.resume && (
+            <button
+              type={watchFirst ? "submit" : "button"}
+              className={watchFirst ? `${ui.button} ${ui.primary}` : ui.button}
+              disabled={!canEnter || check.spectatorsFull}
+              title={check.spectatorsFull ? "관전 자리가 가득 찼어요" : undefined}
+              onClick={watchFirst ? undefined : () => void enter(true)}
+            >
+              {busy && watchFirst ? "들어가는 중…" : "관전하기"}
+            </button>
+          )}
           <button
             type={watchFirst ? "button" : "submit"}
             className={watchFirst ? ui.button : `${ui.button} ${ui.primary}`}

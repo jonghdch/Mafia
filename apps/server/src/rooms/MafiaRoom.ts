@@ -3,11 +3,12 @@ import { Room, ServerError, type Client } from '@colyseus/core';
 import { DEFAULT_TIMES, isValidTimes, normalizeUserCode, rolesFit, type GameMode, type Scenario } from '@mafia/engine';
 import { presence } from '../presence.js';
 import { accountForToken } from '../auth/routes.js';
-import { MysterySession } from '../game/MysterySession.js';
+import { MysterySession, type SavedMystery } from '../game/MysterySession.js';
 import { getScenario } from '../mystery/scenarios.js';
 import { DEFAULT_THEME, limits, timers } from '../config.js';
 import { GameSession, type Outcome } from '../game/GameSession.js';
-import { hashPassword, isValidPassword, parsePersona } from '../profile.js';
+import { hashPassword, isValidPassword, parsePersona, parseProfile } from '../profile.js';
+import { getReplayStore, type SavedGame, type SavedSeat } from '../replay/ReplayStore.js';
 import {
   GAME_MESSAGES,
   MYSTERY_MESSAGES,
@@ -16,7 +17,7 @@ import {
   type RoomStatus,
   type Visibility,
 } from '../protocol.js';
-import type { MafiaState } from '../state.js';
+import { SeatSchema, type MafiaState } from '../state.js';
 import { createMafiaSession, createMysterySession, resetToLobby } from './gameLifecycle.js';
 import * as lobby from './lobby.js';
 import * as members from './membership.js';
@@ -52,6 +53,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   private session: GameSession | MysterySession | undefined;
   /** 머더 미스터리 방의 이야기. 마피아 방이면 null */
   private scenario: Scenario | null = null;
+  /** 저장해 둔 판을 불러온 방: 원래 멤버가 모여 방장이 [재개]를 누를 때까지 들고 있다 (사용자 2026-12-08) */
+  private resume: SavedGame | null = null;
+  /** [저장하고 나가기]로 이미 저장했다 (닫힐 때 두 번 저장하지 않게) */
+  private savedOnClose = false;
   /** 이번 판의 사건 일지 번호. 저장에 실패했거나 아직 안 끝났으면 null */
   private replayId: number | null = null;
   /** 음성 방식: 자리별로 마지막에 알린 연결 상대 (voice.ts) */
@@ -92,6 +97,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   /** 머더 미스터리 방: 이야기. 정원은 이야기 인원 범위 안 */
   private createMystery(o: Record<string, unknown>, name: string, visibility: Visibility, capacity: number) {
+    if (o.resumeId !== undefined) return this.createResume(o, name);
     const scenario = getScenario(o.scenarioId);
     // 머피아(범인 쪽 살인)는 없앴다 (사용자 2026-11-17 "범인이 유저를 죽이지는 못하게 하자"). 옛 클라이언트가 보내는 murder 는 무시한다
     const min = scenario ? scenario.players.min : 0;
@@ -120,6 +126,55 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.registerMessages();
   }
 
+  /**
+   * 저장한 판 불러오기 (사용자 2026-12-08 "불러오기로 멤버 다시 모이면 재개"). 그 판의 참가자만 열 수 있고, 원래 자리 id 를 그대로 깐다.
+   * 원래 멤버만 들어오므로 비밀번호 없는 비공개 방. 방 목록에는 나오지 않는다
+   */
+  private createResume(o: Record<string, unknown>, name: string) {
+    const profile = parseProfile(o);
+    const id = typeof o.resumeId === 'number' && Number.isInteger(o.resumeId) && o.resumeId > 0 ? o.resumeId : 0;
+    let saved: SavedGame | null = null;
+    try {
+      saved = profile && id ? getReplayStore().getSaved(id, profile.profileId) : null;
+    } catch (e) {
+      console.error('resume: load failed', e);
+    }
+    const scenario = saved ? getScenario(saved.scenarioId) : null;
+    const talkMode = saved ? parseTalkMode(saved.talkMode) : null;
+    if (!saved || !scenario || !talkMode || saved.seats.length === 0) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
+    this.scenario = scenario;
+    this.resume = saved;
+    const st = this.initState(name, 'private', saved.seats.length);
+    st.kind = 'mystery';
+    st.mode = 'mystery';
+    st.theme = scenario.theme.id;
+    st.scenarioId = scenario.id;
+    st.story = scenario.title;
+    st.minPlayers = saved.seats.length;
+    st.maxPlayers = saved.seats.length;
+    st.talkMode = talkMode;
+    st.resumeId = saved.id;
+    for (const s of saved.seats) {
+      st.seats.push(new SeatSchema({ id: s.id, nickname: s.nickname, photo: s.photo, isAI: s.isAI, connected: s.isAI, personaName: s.personaName, personaPhoto: s.personaPhoto, aiName: s.aiName, aiPhoto: s.aiPhoto }));
+    }
+    // 새로 생기는 자리 id 가 원래 id 와 겹치지 않게
+    this.m.joinCounter = Math.max(0, ...saved.seats.map((s) => Number(/^h(\d+)$/.exec(s.id)?.[1] ?? 0)));
+    this.setState(st);
+    this.syncMeta();
+    this.registerMessages();
+  }
+
+  /** 불러온 방에 들어오는 사람: 그 판의 참가자이고 아직 자리에 앉지 않았어야 한다. 관전은 없다 */
+  private authResume(options: unknown): Auth {
+    const profile = parseProfile(options);
+    if (!profile) throw authError('invalid_profile');
+    if ((options as { spectate?: unknown } | null)?.spectate === true) throw authError('not_member');
+    const seat = this.resume!.seats.find((s) => s.profileId === profile.profileId);
+    if (!seat) throw authError('not_member');
+    if (this.m.humans.has(seat.id)) throw authError('invalid_profile');
+    return { ...profile, spectate: false };
+  }
+
   private setPassword(visibility: Visibility, password: unknown) {
     if (visibility !== 'private') return;
     if (!isValidPassword(password)) throw new ServerError(INVALID_OPTIONS, 'invalid_options');
@@ -135,6 +190,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   }
 
   onDispose() {
+    // 끝나지 않은 머더 미스터리 판이 닫히면(멈춘 채 모두 나감·방장이 나감) 저장해 둔다 (사용자 2026-12-08 "둘 다": 방장 버튼 + 자동)
+    if (!this.savedOnClose && this.session instanceof MysterySession && !this.session.ended) this.saveMystery();
     this.session?.dispose();
     MafiaRoom.live.delete(this);
     if (this.state) MafiaRoom.liveCodes.delete(this.state.code);
@@ -143,7 +200,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   // ---- join / leave ----
 
   onAuth(_client: Client, options: unknown): Auth {
-    const auth = members.authenticate(
+    const auth = this.resume && !this.session ? this.authResume(options) : members.authenticate(
       this.m,
       this.state,
       { started: !!this.session, passwordHash: this.passwordHash, inviteToken: this.inviteToken },
@@ -160,11 +217,27 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (profile.spectate) return this.joinSpectator(client, profile);
     // 인증과 입장 사이에 게임이 시작될 수 있다. 엔진에 없는 자리가 생기지 않게 한 번 더 막는다
     if (this.session) throw authError('game_started');
+    if (this.resume) return this.joinResume(client, profile);
     if (this.state.seats.length >= this.state.capacity) throw authError('room_full');
     const seatId = members.addHuman(this.m, this.state, client, { profileId: profile.profileId, accountCode: profile.accountCode, nickname: profile.nickname, photo: profile.photo ?? '' });
     if (!this.state.hostId) this.state.hostId = seatId;
     this.state.serverNow = Date.now();
     client.send('you', { seatId });
+    this.refresh();
+  }
+
+  /** 불러온 방: 원래 자리에 앉힌다. 먼저 들어온 사람이 방장 */
+  private joinResume(client: Client, profile: Auth) {
+    const seat = this.resume!.seats.find((s) => s.profileId === profile.profileId);
+    const st = seat ? this.state.seats.find((s) => s.id === seat.id) : undefined;
+    if (!seat || !st || this.m.humans.has(seat.id)) throw authError('invalid_profile');
+    this.m.humans.set(seat.id, { seatId: seat.id, profileId: profile.profileId, accountCode: profile.accountCode, joinSeq: ++this.m.joinCounter });
+    this.m.sessionToSeat.set(client.sessionId, seat.id);
+    this.m.clientBySeat.set(seat.id, client);
+    st.connected = true;
+    if (!this.state.hostId || !this.m.humans.has(this.state.hostId)) this.state.hostId = seat.id;
+    this.state.serverNow = Date.now();
+    client.send('you', { seatId: seat.id });
     this.refresh();
   }
 
@@ -243,6 +316,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (this.session) {
       members.setConnected(this.state, seatId, false); // seat stays; its turns follow the timeouts
       this.syncPause();
+    } else if (this.resume) {
+      // 불러온 방: 자리는 그 사람 몫으로 남긴다. 다시 들어오면 같은 자리에
+      members.setConnected(this.state, seatId, false);
+      this.m.humans.delete(seatId);
     } else {
       members.removeSeat(this.state, seatId);
       this.m.humans.delete(seatId);
@@ -275,7 +352,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.onMember('setRoom', (client, msg) => this.reply(client, this.inLobbyAsHost(client, () => this.setRoom(msg), true)));
     this.onMember('kick', (client, msg) => this.reply(client, this.inLobbyAsHost(client, () => this.kick(client, msg), true)));
     this.onMember('spectate', (client) =>
-      this.reply(client, this.refreshIfOk(members.moveToSpectators(this.m, this.state, client, !!this.session))));
+      this.reply(client, this.resume ? { ok: false, code: 'resume_locked' } : this.refreshIfOk(members.moveToSpectators(this.m, this.state, client, !!this.session))));
+    // 멈춘 판을 저장하고 방을 닫는다 (방장만, 사용자 2026-12-08)
+    this.onMember('saveGame', (client) => this.reply(client, this.saveAndClose(client)));
     // 관전자가 보낼 수 있는 유일한 요청: 빈자리로 들어가기
     this.onMessage('takeSeat', (client) =>
       this.reply(client, this.refreshIfOk(members.takeSeat(this.m, this.state, client, !!this.session))));
@@ -318,6 +397,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const denied = members.requireHost(this.m, this.state, client);
     if (denied) return denied;
     if (this.session) return { ok: false, code: 'game_started' };
+    // 불러온 방은 자리·설정을 저장한 그대로 둔다
+    if (this.resume) return { ok: false, code: 'resume_locked' };
     const outcome = fn();
     return refresh ? this.refreshIfOk(outcome) : outcome;
   }
@@ -377,6 +458,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const denied = members.requireHost(this.m, this.state, client);
     if (denied) return denied;
     if (this.session) return { ok: false, code: 'game_started' };
+    if (this.resume) return this.resumeGame();
     const total = this.state.seats.length;
     const min = this.state.minPlayers;
     if (total < min || total > this.state.capacity) return { ok: false, code: 'not_enough_players' };
@@ -401,6 +483,83 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.session.start();
     // 대기실에서 재접속을 기다리던 사람이 있으면 시작하자마자 멈춘다
     this.syncPause();
+    return { ok: true };
+  }
+
+  /** 불러온 판 재개: 원래 사람 멤버가 모두 와 있어야 한다. 저장본은 재개하면 지운다(다시 멈추면 새로 저장) */
+  private resumeGame(): Outcome {
+    const saved = this.resume!;
+    if (this.state.seats.some((s) => !s.isAI && !s.connected)) return { ok: false, code: 'not_all_back' };
+    const created = createMysterySession(
+      this.state,
+      this.scenario!,
+      {
+        publish: () => this.publishViews(),
+        notify: (seatId, code) => {
+          const c = this.m.clientBySeat.get(seatId);
+          if (c) this.sendError(c, code);
+        },
+      },
+      saved.game as SavedMystery,
+    );
+    if (!created.ok) return created;
+    this.resume = null;
+    this.state.resumeId = 0;
+    this.session = created.session;
+    this.refresh();
+    this.session.start();
+    try {
+      getReplayStore().deleteSaved(saved.id);
+    } catch (e) {
+      console.error('resume: delete failed', e);
+    }
+    return { ok: true };
+  }
+
+  /** 지금 판을 저장한다. 끝났거나 저장할 판이 없으면 null. 게임 중 나간 사람도 명부(humans)에 남아 있어 자리 주인을 적을 수 있다 */
+  private saveMystery(): number | null {
+    const session = this.session;
+    if (!(session instanceof MysterySession) || !this.scenario) return null;
+    const game = session.save();
+    if (!game) return null;
+    const seats: SavedSeat[] = this.state.seats.map((s) => ({
+      id: s.id,
+      nickname: s.nickname,
+      photo: s.photo,
+      isAI: s.isAI,
+      personaName: s.personaName,
+      personaPhoto: s.personaPhoto,
+      aiName: s.aiName,
+      aiPhoto: s.aiPhoto,
+      profileId: s.isAI ? null : (this.m.humans.get(s.id)?.profileId ?? null),
+    }));
+    try {
+      return getReplayStore().saveGame({
+        savedAt: Date.now(),
+        scenarioId: this.scenario.id,
+        story: this.scenario.title,
+        talkMode: this.state.talkMode,
+        phase: game.casting ? 'casting' : (game.state?.phase ?? ''),
+        round: game.state?.round ?? 0,
+        seats,
+        game,
+      });
+    } catch (e) {
+      console.error('mystery: save failed', e);
+      return null;
+    }
+  }
+
+  /** [저장하고 나가기]: 멈춘 판만, 방장만. 저장하면 모두에게 알리고 방을 닫는다 */
+  private saveAndClose(client: Client): Outcome {
+    const denied = members.requireHost(this.m, this.state, client);
+    if (denied) return denied;
+    if (!(this.session instanceof MysterySession)) return { ok: false, code: 'not_in_game' };
+    if (!this.session.isPaused) return { ok: false, code: 'wrong_phase' };
+    const id = this.saveMystery();
+    if (id === null) return { ok: false, code: 'save_failed' };
+    this.savedOnClose = true;
+    this.closeAll('saved');
     return { ok: true };
   }
 
@@ -538,11 +697,15 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   /** 남은 사람·관전자에게 닫힌 이유를 알리고 내보낸 뒤 방을 없앤다. 목록에서도 바로 빠진다 */
   private closeByHost() {
+    this.closeAll('host_left');
+  }
+
+  private closeAll(reason: 'host_left' | 'saved') {
     this.closing = true;
     void this.lock();
     for (const c of this.clients) {
-      c.send('closed', { reason: 'host_left' });
-      c.leave(4004, 'host_left');
+      c.send('closed', { reason });
+      c.leave(4004, reason);
     }
     void this.disconnect();
   }
@@ -580,7 +743,8 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   private refresh() {
     const total = this.state.seats.length;
-    const status: RoomStatus = this.session ? 'playing' : total >= this.state.capacity ? 'full' : 'waiting';
+    // 불러온 방은 자리가 다 깔려 있어도 원래 멤버를 기다리는 중
+    const status: RoomStatus = this.session ? 'playing' : this.resume ? 'waiting' : total >= this.state.capacity ? 'full' : 'waiting';
     this.state.status = status;
     this.syncMeta();
     this.syncVoice();
@@ -601,6 +765,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       status: s.status as RoomStatus,
       spectators: s.spectators.length,
       spectatorMax: limits.spectatorMax,
+      resume: this.resume !== null,
       host: s.seats.find((x) => x.id === s.hostId)?.nickname ?? '',
     };
     this.setMetadata(meta).catch(() => {});

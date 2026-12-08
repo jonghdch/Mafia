@@ -44,6 +44,9 @@ export function RoomLobby() {
   const mystery = state.kind === "mystery";
   // 시작 최소 인원은 서버가 알려 준다 (마피아 5, 머더 미스터리 = 이야기 최소 인원)
   const canStart = isHost && total >= state.minPlayers && total <= state.capacity;
+  // 저장한 판을 불러온 방: 원래 멤버가 모두 들어와야 방장이 [재개] (사용자 2026-12-08)
+  const resuming = state.resumeId > 0;
+  const waitingFor = state.seats.filter((s) => !s.isAI && !s.connected).map((s) => s.personaName || s.nickname);
   const empty = Math.max(0, state.capacity - total);
 
   const [cardOf, setCardOf] = useState<Seat | null>(null);
@@ -140,7 +143,7 @@ export function RoomLobby() {
             )}
           </p>
         </div>
-        {isHost && (
+        {isHost && !resuming && (
           // 글자 대신 연필 아이콘 (사용자 2026-10-21 "수정 버튼 말고 수정 아이콘을 넣자")
           // 누르면 아래에 방 수정 양식, 다시 누르면 닫힌다 (사용자 2026-10-21)
           <button type="button" className={styles.iconBtn} aria-label="방 수정" aria-pressed={editing} title="방 수정" onClick={() => setEditing((e) => !e)}>
@@ -215,7 +218,7 @@ export function RoomLobby() {
                       방장
                     </span>
                   )}
-                  {!s.connected && <span className={styles.tag}>연결 끊김</span>}
+                  {!s.connected && <span className={styles.tag}>{resuming ? "기다리는 중" : "연결 끊김"}</span>}
                 </li>
               );
             })}
@@ -256,31 +259,33 @@ export function RoomLobby() {
             })}
           </ul>
 
-          {/* 참가자 아래 관전자 목록 (사용자 2026-10-20) */}
-          <div className={styles.spectators}>
-            <h3 id="spectators-title" className={styles.h2}>관전자 {state.spectators.length} / {SPECTATOR_MAX}</h3>
-            {/* 참가자 칸과 같은 카드, 관전 자리는 2개 고정. 빈 관전 칸을 참가자가 누르면 관전으로 옮긴다. 방장은 관전할 수 없다 (사용자 2026-10-21) */}
-            <ul className={styles.seats} aria-labelledby="spectators-title">
-              {state.spectators.map((x) => (
-                <li key={x.id} className={styles.seat}>
-                  <Avatar photo={null} name={x.nickname} size={36} />
-                  <span className={styles.seatName}>{x.nickname}</span>
-                </li>
-              ))}
-              {Array.from({ length: Math.max(0, SPECTATOR_MAX - state.spectators.length) }, (_, i) =>
-                state.mySeatId !== null && !isHost ? (
-                  <li key={`spectate-slot-${state.spectators.length + i}`}>
-                    <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="관전으로 옮기기" onClick={() => actions.spectate()}>
-                      <span className={styles.emptyText}>빈자리</span>
-                      <span className={styles.emptyAdd} aria-hidden="true">관전하기</span>
-                    </button>
+          {/* 참가자 아래 관전자 목록 (사용자 2026-10-20). 이어 하는 방은 관전이 없다 (사용자 2026-12-08) */}
+          {!resuming && (
+            <div className={styles.spectators}>
+              <h3 id="spectators-title" className={styles.h2}>관전자 {state.spectators.length} / {SPECTATOR_MAX}</h3>
+              {/* 참가자 칸과 같은 카드, 관전 자리는 2개 고정. 빈 관전 칸을 참가자가 누르면 관전으로 옮긴다. 방장은 관전할 수 없다 (사용자 2026-10-21) */}
+              <ul className={styles.seats} aria-labelledby="spectators-title">
+                {state.spectators.map((x) => (
+                  <li key={x.id} className={styles.seat}>
+                    <Avatar photo={null} name={x.nickname} size={36} />
+                    <span className={styles.seatName}>{x.nickname}</span>
                   </li>
-                ) : (
-                  <li key={`spectate-slot-${state.spectators.length + i}`} className={`${styles.seat} ${styles.emptySeat}`}>빈자리</li>
-                ),
-              )}
-            </ul>
-          </div>
+                ))}
+                {Array.from({ length: Math.max(0, SPECTATOR_MAX - state.spectators.length) }, (_, i) =>
+                  state.mySeatId !== null && !isHost ? (
+                    <li key={`spectate-slot-${state.spectators.length + i}`}>
+                      <button type="button" className={`${styles.seat} ${styles.emptySeat} ${styles.emptyBtn}`} aria-label="관전으로 옮기기" onClick={() => actions.spectate()}>
+                        <span className={styles.emptyText}>빈자리</span>
+                        <span className={styles.emptyAdd} aria-hidden="true">관전하기</span>
+                      </button>
+                    </li>
+                  ) : (
+                    <li key={`spectate-slot-${state.spectators.length + i}`} className={`${styles.seat} ${styles.emptySeat}`}>빈자리</li>
+                  ),
+                )}
+              </ul>
+            </div>
+          )}
 
           {/* 시간 설정 칸이 방 설정 창으로 옮겨 간 자리 (사용자 2026-10-21 "없어진 자리에 구분선 넣어줘") */}
           <hr className={styles.divider} />
@@ -301,7 +306,20 @@ export function RoomLobby() {
         />
 
         <div className={styles.startRow}>
-          {isHost ? (
+          {resuming ? (
+            <>
+              <span className={ui.hint} role="status">
+                {waitingFor.length > 0
+                  ? `저장한 판을 이어 해요. ${waitingFor.join(", ")} 님이 들어오면 ${isHost ? "재개할 수 있어요" : "방장이 재개해요"}.`
+                  : isHost ? "모두 모였어요. [재개]를 누르면 멈췄던 곳부터 이어 가요." : "모두 모였어요. 방장이 재개하길 기다리는 중이에요…"}
+              </span>
+              {isHost && (
+                <button type="button" className={`${ui.button} ${ui.primary}`} disabled={waitingFor.length > 0} onClick={actions.start}>
+                  재개
+                </button>
+              )}
+            </>
+          ) : isHost ? (
             <>
               {!canStart && <span className={ui.hint}>{`${state.minPlayers}명 이상 모여야 시작할 수 있어요 (지금 ${total}명)`}</span>}
               <button type="button" className={`${ui.button} ${ui.primary}`} disabled={!canStart} onClick={actions.start}>

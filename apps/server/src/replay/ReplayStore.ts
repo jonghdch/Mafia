@@ -12,6 +12,10 @@ import type {
   ReplayPlayer,
   ReplayStore,
   ReplaySummary,
+  NewSavedGame,
+  SavedGame,
+  SavedGameSummary,
+  SavedSeat,
 } from './types.js';
 
 export * from './types.js';
@@ -39,7 +43,35 @@ CREATE TABLE IF NOT EXISTS participants (
   outcome TEXT
 );
 CREATE INDEX IF NOT EXISTS participants_profile ON participants (profile_id, game_id);
+CREATE TABLE IF NOT EXISTS saved_games (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  saved_at INTEGER,
+  scenario_id TEXT,
+  story TEXT,
+  talk_mode TEXT,
+  phase TEXT,
+  round INTEGER,
+  seats_json TEXT,
+  game_json TEXT
+);
+CREATE TABLE IF NOT EXISTS saved_members (
+  save_id INTEGER,
+  profile_id TEXT
+);
+CREATE INDEX IF NOT EXISTS saved_members_profile ON saved_members (profile_id, save_id);
 `;
+
+interface SavedRow {
+  id: number;
+  saved_at: number;
+  scenario_id: string;
+  story: string;
+  talk_mode: string;
+  phase: string;
+  round: number;
+  seats_json: string;
+  game_json?: string;
+}
 
 interface SummaryRow {
   id: number;
@@ -84,6 +116,68 @@ export class SqliteReplayStore implements ReplayStore {
       this.db.exec('ROLLBACK');
       throw e;
     }
+  }
+
+  saveGame(rec: NewSavedGame): number {
+    this.db.exec('BEGIN');
+    try {
+      const r = this.db
+        .prepare('INSERT INTO saved_games (saved_at, scenario_id, story, talk_mode, phase, round, seats_json, game_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(rec.savedAt, rec.scenarioId, rec.story, rec.talkMode, rec.phase, rec.round, JSON.stringify(rec.seats), JSON.stringify(rec.game));
+      const id = Number(r.lastInsertRowid);
+      const ins = this.db.prepare('INSERT INTO saved_members (save_id, profile_id) VALUES (?, ?)');
+      for (const s of rec.seats) if (s.profileId) ins.run(id, s.profileId);
+      this.db.exec('COMMIT');
+      return id;
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+
+  listSaved(profileId: string): SavedGameSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT g.id, g.saved_at, g.scenario_id, g.story, g.talk_mode, g.phase, g.round, g.seats_json
+         FROM saved_members m JOIN saved_games g ON g.id = m.save_id
+         WHERE m.profile_id = ? ORDER BY g.id DESC LIMIT 20`,
+      )
+      .all(profileId) as unknown as SavedRow[];
+    return rows.map((r) => ({
+      id: r.id,
+      savedAt: r.saved_at,
+      scenarioId: r.scenario_id,
+      story: r.story,
+      talkMode: r.talk_mode,
+      phase: r.phase,
+      round: r.round,
+      players: (JSON.parse(r.seats_json) as SavedSeat[]).map((s) => ({ nickname: s.personaName || s.nickname, isAI: s.isAI })),
+    }));
+  }
+
+  getSaved(id: number, profileId: string): SavedGame | null {
+    const r = this.db
+      .prepare(
+        `SELECT g.* FROM saved_members m JOIN saved_games g ON g.id = m.save_id WHERE g.id = ? AND m.profile_id = ?`,
+      )
+      .get(id, profileId) as unknown as SavedRow | undefined;
+    if (!r) return null;
+    return {
+      id: r.id,
+      savedAt: r.saved_at,
+      scenarioId: r.scenario_id,
+      story: r.story,
+      talkMode: r.talk_mode,
+      phase: r.phase,
+      round: r.round,
+      seats: JSON.parse(r.seats_json) as SavedSeat[],
+      game: JSON.parse(r.game_json ?? 'null'),
+    };
+  }
+
+  deleteSaved(id: number): void {
+    this.db.prepare('DELETE FROM saved_members WHERE save_id = ?').run(id);
+    this.db.prepare('DELETE FROM saved_games WHERE id = ?').run(id);
   }
 
   list(profileId: string, opts: ListOptions): ReplaySummary[] {

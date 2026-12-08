@@ -53,6 +53,17 @@ export interface MysteryHooks {
 type Progress = Parameters<MysteryHooks['progress']>[0];
 
 /**
+ * 저장해 둔 판 (사용자 2026-12-08 "데이터로 남기고 불러오기로 멤버 다시 모이면 재개"). 엔진 상태는 순수 데이터라 그대로 JSON 으로.
+ * 참가자 소개 중이었으면 소개 다음 상태를 넣는다(재개하면 소개는 건너뛴다)
+ */
+export interface SavedMystery {
+  casting: CastingState | null;
+  state: MysteryState | null;
+  /** 멈춘 때 그 단계에 남은 시간 */
+  leftMs: number;
+}
+
+/**
  * 머더 미스터리 한 판. 엔진 상태와 시간·봇을 맡는다. 방은 검증한 요청만 넘긴다.
  * `timeout` 은 이 클래스만 보낸다.
  */
@@ -89,15 +100,48 @@ export class MysterySession {
     /** 지목 답 채점. 없으면 정답 낱말 비교 */
     private readonly answerJudge: AnswerJudge = async (i) => keywordAnswerJudge(i),
     /** casting = 대본 읽기 전에 사람이 배역을 고른다 (방은 늘 켠다, 2026-11-24). 끄면 예전처럼 시스템이 무작위로 나눈다 */
-    private readonly options: { casting?: boolean } = {},
+    private readonly options: { casting?: boolean; restore?: SavedMystery } = {},
   ) {
-    if (options.casting) this.casting = createCasting(config);
+    if (options.restore) {
+      this.casting = options.restore.casting;
+      if (options.restore.state) this.state = options.restore.state;
+    } else if (options.casting) this.casting = createCasting(config);
     else this.state = createMystery(config);
   }
 
   start(): void {
+    const restore = this.options.restore;
+    if (restore) return this.resume(restore.leftMs);
     if (this.casting) this.enterCasting();
     else this.afterChange();
+  }
+
+  /** 저장해 둔 판을 남은 시간부터 이어 간다 */
+  private resume(leftMs: number): void {
+    if (this.casting) {
+      this.setDeadline(leftMs, () => {
+        if (this.casting && !this.disposed) this.finishCasting(fillCasting(this.casting));
+      });
+      this.report({ phase: CASTING_PHASE, day: 0, deadline: this.deadlineAt, serverNow: Date.now(), result: '' });
+      this.hooks.publish();
+      this.scheduleCastingBots();
+      return;
+    }
+    const s = this.state;
+    this.stepKey = `${s.phase}|${s.round}`;
+    this.armTimer(leftMs);
+    this.hooks.publish();
+    this.scheduleBots();
+  }
+
+  /** 지금 판을 저장할 수 있는 모양으로. 끝난 판은 저장하지 않는다 */
+  save(): SavedMystery | null {
+    if (this.disposed || this.ended) return null;
+    const left = this.paused ? this.pausedLeft : this.onDeadline ? Math.max(0, this.deadlineAt - Date.now()) : 0;
+    if (this.casting) return { casting: this.casting, state: null, leftMs: left };
+    // 참가자 소개 중이면 소개 다음 상태를 그 단계 시간 전부로
+    if (this.lineup) return { casting: null, state: this.lineup, leftMs: (this.lineup.phase === 'ended' ? 0 : MYSTERY_SECONDS[this.lineup.phase]) * this.timers.secondMs };
+    return { casting: null, state: this.state, leftMs: left };
   }
 
   /** 엔진 상태. 배역 고르기 중에는 아직 없다 (inCasting 으로 확인) */
@@ -311,13 +355,14 @@ export class MysterySession {
     if (entering) this.scheduleBots();
   }
 
-  private armTimer(): void {
+  /** leftMs = 저장한 판을 이어 갈 때 남은 시간. 없으면 그 단계 시간 전부 */
+  private armTimer(leftMs?: number): void {
     clearTimeout(this.phaseTimer);
     for (const t of this.botTimers) clearTimeout(t);
     this.botTimers.clear();
     const s = this.state;
     const sec = s.phase === 'ended' ? 0 : MYSTERY_SECONDS[s.phase];
-    const ms = sec * this.timers.secondMs;
+    const ms = sec > 0 && leftMs !== undefined ? Math.max(1, leftMs) : sec * this.timers.secondMs;
     if (ms > 0) {
       const key = this.stepKey;
       this.setDeadline(ms, () => {

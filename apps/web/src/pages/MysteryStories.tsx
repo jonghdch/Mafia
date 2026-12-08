@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PageShell } from "../components/PageShell";
+import { SavedGames } from "../components/SavedGames";
 import { groupByTheme } from "../lib/scenarios";
 import { useScenarios } from "../lib/useScenarios";
 import styles from "./MysteryStories.module.css";
@@ -11,6 +12,7 @@ export function MysteryStories() {
   // 제목·오류 문구 = 스토리 (사용자 2026-10-23 "이야기 고르기 … 말고 스토리 고르기로")
   return (
     <PageShell title="스토리 고르기" back={{ to: "/create", label: "모드 고르기" }}>
+      <SavedGames />
       {scenarios.status === "loading" ? (
         <p className={styles.empty} role="status">불러오는 중…</p>
       ) : scenarios.status === "error" ? (
