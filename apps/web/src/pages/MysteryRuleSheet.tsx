@@ -27,7 +27,7 @@ export function rulesRead(code: string | null): boolean {
 /**
  * MM_ROLE_01 룰지 (v2.81, 사용자 2026-12-03 "머더미스터리 배역 선택 전에 룰지 화면 한 번 떠야해. ROOM_JOIN_01 / 기본 디자인 가져와서 하자").
  * 배역 고르기 앞에 한 번 뜬다. [규칙을 읽었어요]에 체크하고 [배역 고르러 가기]를 누르면 배역 고르기로.
- * Claude 판단(확인 대기): 배역 고르기 시간은 이 화면에서도 흐르므로 머리줄에 남은 시간을 보인다. 관전자는 건너뛴다.
+ * 배역 고르기 시간은 이 화면에서도 흐르므로 머리줄에 남은 시간을 보인다. 관전자는 건너뛴다 (사용자 2026-12-08 추천안 승인 "추천대로 ㄱㄱ").
  */
 export function MysteryRuleSheet({ title, onDone }: { title: string; onDone: () => void }) {
   const { state } = useRoom();
