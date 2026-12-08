@@ -4,6 +4,7 @@ import { RoomExitGuard } from "./components/RoomExitGuard";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { lazyPage } from "./lib/lazyPage";
 import { Home } from "./pages/Home";
+import { LegalPage } from "./pages/LegalPage";
 import { Placeholder } from "./pages/Placeholder";
 
 const loading = <LoadingScreen />;
@@ -67,8 +68,8 @@ export function AppRoutes() {
           {GamePreview && (
             <Route path="/dev/game" element={<GamePreview />} />
           )}
-          <Route path="/terms" element={<Placeholder title="이용약관" />} />
-          <Route path="/privacy" element={<Placeholder title="개인정보처리방침" />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
           <Route path="*" element={<Placeholder title="페이지를 찾을 수 없어요" missing />} />
         </Routes>
       </Suspense>

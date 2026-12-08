@@ -496,3 +496,20 @@ describe("placeholders", () => {
     expect(screen.getByRole("link", { name: "홈으로" })).toBeInTheDocument();
   });
 });
+
+// 이용약관·개인정보처리방침 (사용자 2026-12-08 "이용약관과 개인정보처리방침 문서 너가 써야해"). 예전엔 "준비 중이에요"
+describe("legal pages", () => {
+  it("/terms shows the articles, not a placeholder", () => {
+    renderApp("/terms");
+    expect(screen.getByRole("heading", { level: 1, name: "이용약관" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /제1조/ })).toBeInTheDocument();
+    expect(screen.queryByText("준비 중이에요.")).not.toBeInTheDocument();
+  });
+
+  it("/privacy shows the overseas transfer table to OpenAI", () => {
+    renderApp("/privacy");
+    expect(screen.getByRole("heading", { level: 1, name: "개인정보처리방침" })).toBeInTheDocument();
+    const tables = screen.getAllByRole("table");
+    expect(tables.some((t) => t.textContent?.includes("OpenAI"))).toBe(true);
+  });
+});
