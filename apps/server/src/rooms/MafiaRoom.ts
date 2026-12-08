@@ -191,7 +191,9 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   /** 불러온 판에서 이 사람의 자리: 프로필이 같거나 로그인한 같은 계정. 아직 아무도 앉지 않은 자리를 먼저 */
   private resumeSeat(who: SaveOwner): SavedSeat | undefined {
     const mine = this.resume!.seats.filter((s) => ownsSeat(s, who));
-    return mine.find((s) => !this.m.humans.has(s.id)) ?? mine[0];
+    const free = (s: SavedSeat) => !this.m.humans.has(s.id);
+    // 프로필이 맞는 자리가 먼저 (리뷰 2026-12-08). 지금은 한 계정이 두 자리에 앉을 수 없지만 그 규칙이 바뀌어도 자리가 뒤바뀌지 않게
+    return mine.find((s) => s.profileId === who.profileId && free(s)) ?? mine.find(free) ?? mine[0];
   }
 
   /** 저장한 판에서 시작한 방의 대기실: 비밀번호가 없으므로 원래 멤버만 (관전 포함). 아니면 null = 보통 입장 검사 */
