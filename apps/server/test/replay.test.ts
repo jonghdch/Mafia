@@ -8,7 +8,7 @@ import { GameSession } from '../src/game/GameSession.js';
 import type { ReplayLogEntry } from '../src/replay/types.js';
 import { timers as defaults } from '../src/config.js';
 import { registerRoutes } from '../src/server.js';
-import { createMemoryReplayStore, type NewReplay, type ReplayStore } from '../src/replay/ReplayStore.js';
+import { createMemoryReplayStore, SAVED_TTL_MS, type NewReplay, type ReplayStore } from '../src/replay/ReplayStore.js';
 import { autoPlay, bootServer, FAST, join, profile, setTimers, waitFor, type TestClient } from './helpers.js';
 
 const base = { name: '게임방', visibility: 'public', mode: 'basic', theme: 'fog-village', capacity: 5 };
@@ -375,5 +375,20 @@ describe('GameSession log (new day flow)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// 저장한 판은 30일 보관 (사용자 2026-12-08)
+describe('saved mystery games expire after 30 days', () => {
+  it('drops a save older than 30 days from the list and from loading', () => {
+    const store = createMemoryReplayStore();
+    const seat = { id: 'h1', nickname: '민지', photo: '', isAI: false, personaName: '', personaPhoto: '', aiName: '', aiPhoto: '', profileId: 'p1' };
+    const base = { scenarioId: 'test-mansion', story: '저택', talkMode: 'text', phase: 'reading', round: 0, seats: [seat], game: {} };
+    const now = Date.now();
+    const old = store.saveGame({ ...base, savedAt: now - SAVED_TTL_MS - 1 });
+    const fresh = store.saveGame({ ...base, savedAt: now - SAVED_TTL_MS + 60_000 });
+    expect(store.listSaved({ profileId: 'p1' }, now).map((g) => g.id)).toEqual([fresh]);
+    expect(store.getSaved(old, { profileId: 'p1' }, now)).toBeNull();
+    expect(store.getSaved(fresh, { profileId: 'p1' }, now)).not.toBeNull();
   });
 });

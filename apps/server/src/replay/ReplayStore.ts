@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS saved_members (
 CREATE INDEX IF NOT EXISTS saved_members_profile ON saved_members (profile_id, save_id);
 `;
 
+/** 저장한 판은 30일 지나면 지운다 (사용자 2026-12-08 추천대로 "ㄱㄱ") */
+export const SAVED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 interface SavedRow {
   id: number;
   saved_at: number;
@@ -141,7 +144,15 @@ export class SqliteReplayStore implements ReplayStore {
     }
   }
 
-  listSaved(who: SaveOwner): SavedGameSummary[] {
+  /** 보관 기간이 지난 저장본을 지운다. 목록·불러오기 전에 부른다 */
+  private pruneSaved(now: number): void {
+    const cut = now - SAVED_TTL_MS;
+    this.db.prepare('DELETE FROM saved_members WHERE save_id IN (SELECT id FROM saved_games WHERE saved_at < ?)').run(cut);
+    this.db.prepare('DELETE FROM saved_games WHERE saved_at < ?').run(cut);
+  }
+
+  listSaved(who: SaveOwner, now = Date.now()): SavedGameSummary[] {
+    this.pruneSaved(now);
     const rows = this.db
       .prepare(
         `SELECT DISTINCT g.id, g.saved_at, g.scenario_id, g.story, g.talk_mode, g.phase, g.round, g.seats_json
@@ -161,7 +172,8 @@ export class SqliteReplayStore implements ReplayStore {
     }));
   }
 
-  getSaved(id: number, who: SaveOwner): SavedGame | null {
+  getSaved(id: number, who: SaveOwner, now = Date.now()): SavedGame | null {
+    this.pruneSaved(now);
     const r = this.db
       .prepare(
         `SELECT g.* FROM saved_members m JOIN saved_games g ON g.id = m.save_id

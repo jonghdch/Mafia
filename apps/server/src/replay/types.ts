@@ -127,8 +127,9 @@ export interface ReplayStore {
   save(rec: NewReplay): number;
   /** 멈춘 판 저장·목록·불러오기·지우기. 목록과 불러오기는 그 판의 사람 참가자만 */
   saveGame(rec: NewSavedGame): number;
-  listSaved(who: SaveOwner): SavedGameSummary[];
-  getSaved(id: number, who: SaveOwner): SavedGame | null;
+  /** now = 보관 기간(30일) 계산 기준. 지난 저장본은 먼저 지운다 */
+  listSaved(who: SaveOwner, now?: number): SavedGameSummary[];
+  getSaved(id: number, who: SaveOwner, now?: number): SavedGame | null;
   deleteSaved(id: number): void;
   list(profileId: string, opts: ListOptions): ReplaySummary[];
   /** 없는 사건과 참여하지 않은 사건은 구분하지 않고 null */
