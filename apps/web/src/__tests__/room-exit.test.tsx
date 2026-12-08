@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RoomExitGuard } from "../components/RoomExitGuard";
 import { RoomProvider } from "../lib/RoomContext";
 import { RoomSession } from "../lib/roomSession";
@@ -33,6 +33,27 @@ describe("leaving the room page", () => {
     await user.click(screen.getByRole("link", { name: "홈" }));
     expect(room.leave).toHaveBeenCalledWith(true);
     expect(session.getState().code).toBeNull();
+  });
+
+  it("during a game, the browser back button asks first; cancelling keeps the room (점검 2026-12-08)", async () => {
+    const room = new FakeRoom({ seats: [seat("h1", "민지")], hostId: "h1", phase: "discussion", day: 1 });
+    const session = new RoomSession();
+    await session.adopt(room);
+    room.emit("you", { seatId: "h1" });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(
+      <RoomProvider session={session}>
+        <MemoryRouter initialEntries={["/r/ABCD"]}>
+          <RoomExitGuard />
+        </MemoryRouter>
+      </RoomProvider>,
+    );
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("방장이 나가면 방이 닫히고"));
+    expect(room.leave).not.toHaveBeenCalled();
+    confirm.mockRestore();
   });
 
   it("arriving at the room page from elsewhere (방 만들기 → /r/:code) keeps the room", async () => {
