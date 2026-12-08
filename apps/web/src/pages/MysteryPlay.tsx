@@ -15,6 +15,7 @@ import ui from "../components/ui.module.css";
 import { formatTime } from "../lib/gameText";
 import { useRoom } from "../lib/RoomContext";
 import { MysteryCasting } from "./MysteryCasting";
+import { MysteryRuleSheet, rulesRead } from "./MysteryRuleSheet";
 import { MysteryRole } from "./MysteryRole";
 import { useCountdown } from "../lib/useCountdown";
 import styles from "./MysteryPlay.module.css";
@@ -56,6 +57,10 @@ export function MysteryPlay() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [raw?.phase, raw?.round]);
+  // 배역 고르기 앞의 룰지 (v2.81, 사용자 2026-12-03). 관전자는 건너뛴다
+  const [ruled, setRuled] = useState(() => rulesRead(state.code));
+  const castingSpectator = !!state.casting && (state.spectator || state.casting.viewerId === null);
+  if (state.casting && !raw && !ruled && !castingSpectator) return <MysteryRuleSheet title={state.casting.story.title} onDone={() => setRuled(true)} />;
   // 대본 읽기 전 배역 고르기 (2026-11-24). 판 보기(mview)가 오면 casting 은 비워진다
   if (state.casting && !raw) return <MysteryCasting v={state.casting} spectator={state.spectator || state.casting.viewerId === null} />;
   if (!raw) {

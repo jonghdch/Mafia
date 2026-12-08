@@ -32,8 +32,11 @@ function cast(over: Partial<CastingView> = {}): CastingView {
   };
 }
 
-async function open(v: CastingView, opts: { spectator?: boolean } = {}) {
+async function open(v: CastingView, opts: { spectator?: boolean; rules?: boolean } = {}) {
   seedProfile();
+  // 룰지는 따로 시험한다 (v2.81). 기본은 이미 읽은 상태
+  if (opts.rules) window.sessionStorage.removeItem("mafia.rulesRead.ABCD");
+  else window.sessionStorage.setItem("mafia.rulesRead.ABCD", "1");
   const room = new FakeRoom({
     kind: "mystery",
     mode: "mystery",
@@ -50,6 +53,25 @@ async function open(v: CastingView, opts: { spectator?: boolean } = {}) {
 }
 
 const card = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+
+describe("MM_ROLE_01 rule sheet before casting (v2.81)", () => {
+  it("shows the rules first; the button unlocks after checking and leads to casting, and does not come back", async () => {
+    const { user } = await open(cast(), { rules: true });
+    expect(screen.getByRole("heading", { level: 2, name: "머더 미스터리는 이렇게 해요" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "배역 목록" })).not.toBeInTheDocument();
+    const go = screen.getByRole("button", { name: "배역 고르러 가기" });
+    expect(go).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "규칙을 읽었어요" }));
+    await user.click(go);
+    expect(screen.getByRole("heading", { level: 2, name: "배역 고르기" })).toBeInTheDocument();
+    expect(window.sessionStorage.getItem("mafia.rulesRead.ABCD")).toBe("1");
+  });
+
+  it("spectators skip the rule sheet", async () => {
+    await open(cast({ viewerId: null }), { spectator: true, rules: true });
+    expect(screen.getByRole("heading", { level: 2, name: "배역 고르기" })).toBeInTheDocument();
+  });
+});
 
 describe("MM_ROLE_01 casting: players pick their own role", () => {
   it("lists every role with its public profile; taken and closed roles cannot be pressed", async () => {
