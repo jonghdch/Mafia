@@ -136,10 +136,81 @@
   color: var(--color-text);
   font-style: italic;
 }
-/* 사망자 대화: 이름·내용 모두 배경에 가까운 어두운 푸른 회색 (사용자 2026-10-20 "배경색과 비슷한 색") */
+/* 대화 말풍선 (v2.82). 다른 사람 = 왼쪽 아바타 + 이름 + 말풍선, 내 말 = 오른쪽 붉은 말풍선 */
+.msg {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.msgCont {
+  margin-top: calc(-1 * var(--space-2) + 2px);
+}
+.msgAvatar {
+  flex: none;
+  width: 28px;
+}
+.msgBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(560px, 75%);
+}
+.msgName {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.msgName strong {
+  font-weight: 600;
+}
+.bubble {
+  display: inline-block;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+.msgCont .bubble {
+  border-top-left-radius: 14px;
+}
+.msgMine {
+  justify-content: flex-end;
+}
+.msgMine .msgBody {
+  align-items: flex-end;
+}
+.msgMine .bubble,
+.msgMine.msgCont .bubble {
+  border-radius: 14px;
+  border-top-right-radius: 4px;
+  background: color-mix(in oklch, var(--color-accent) 22%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-accent) 50%, transparent);
+}
+.msgMine.msgCont .bubble {
+  border-top-right-radius: 14px;
+}
+/* 사망자 대화: 이름·내용 모두 배경에 가까운 어두운 푸른 회색 (사용자 2026-10-20 "배경색과 비슷한 색"). 말풍선은 점선 테두리만 */
 .deadLine,
 .deadLine strong {
   color: var(--color-text-dead);
+}
+.deadLine .bubble,
+.deadLine.msgMine .bubble,
+.deadLine.msgMine.msgCont .bubble {
+  background: transparent;
+  border: 1px dashed color-mix(in oklch, var(--color-text-dead) 60%, transparent);
+  color: var(--color-text-dead);
+}
+.deadLine .msgAvatar {
+  opacity: 0.5;
 }
 .narrTag {
   display: inline-block;
@@ -225,6 +296,9 @@
 }
 
 @media (max-width: 639px) {
+  .msgBody {
+    max-width: 85%;
+  }
   .header {
     flex-wrap: wrap;
   }

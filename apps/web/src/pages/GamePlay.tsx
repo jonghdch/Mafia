@@ -199,10 +199,17 @@ function PlayerList({ view }: { view: PlayerView }) {
   );
 }
 
+/**
+ * 대화: 말풍선 (v2.82, 사용자 2026-12-03 "마피아 플레이 화면에 채팅 ui만 넣어놔").
+ * 다른 사람 = 아바타 · 이름(AI 배지) · 말풍선, 내 말 = 오른쪽 붉은 말풍선, 사회자 = 폭 전체 줄.
+ * 같은 사람이 이어서 한 말은 아바타·이름을 한 번만 보인다(대화가 몰릴 때 한 화면에 더 보이게).
+ */
 function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { id: number; at: number; text: string }[]; dead?: PrivateLine[] }) {
-  const myName = useMyPersona()?.name ?? null;
+  const { state } = useRoom();
+  const persona = useMyPersona();
+  const myName = persona?.name ?? null;
   const items = useMemo(() => {
-    type Item = { key: string; narr: boolean; dead?: boolean; who?: string; text: string };
+    type Item = { key: string; narr: boolean; dead?: boolean; who?: string; id?: string; text: string };
     const out: Item[] = [];
     // 사회자 문장과 사망자 대화(따로 상자 없이, 사용자 2026-10-20 — 서버는 사망자에게만 보낸다)를
     // 생긴 순서대로 공개 대화 사이에 넣는다: (at, seq) 순
@@ -211,7 +218,7 @@ function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { i
       ...dead.map((l, i) => ({
         at: l.at ?? 0,
         seq: l.seq ?? 0,
-        item: { key: `d${i}`, narr: false, dead: true, who: l.nickname, text: l.text } as Item,
+        item: { key: `d${i}`, narr: false, dead: true, who: l.nickname, id: l.seatId, text: l.text } as Item,
       })),
     ].sort((a, b) => a.at - b.at || a.seq - b.seq);
     const flush = (upTo: number) => {
@@ -223,12 +230,17 @@ function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { i
         key: `m${i}`,
         narr: false,
         who: (m.playerId === view.viewerId && myName) || (view.players.find((p) => p.id === m.playerId)?.name ?? ""),
+        id: m.playerId,
         text: m.text,
       });
     });
     flush(Infinity);
     return out;
   }, [view.messages, view.players, view.viewerId, myName, narration, dead]);
+  const seatOf = (id: string | undefined) => (id ? state.seats.find((s) => s.id === id) : undefined);
+  const photoOf = (id: string | undefined) =>
+    (id === view.viewerId ? persona?.photo : null) || seatOf(id)?.personaPhoto || seatOf(id)?.photo || null;
+  const isAI = (id: string | undefined) => view.players.find((p) => p.id === id)?.isAI ?? seatOf(id)?.isAI ?? false;
 
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -239,17 +251,41 @@ function Feed({ view, narration, dead = [] }: { view: PlayerView; narration: { i
   return (
     <ul ref={ref} className={styles.feed} aria-label="대화" aria-live="polite">
       {items.length === 0 && <li className={ui.hint}>아직 아무 일도 없어요.</li>}
-      {items.map((it) =>
-        it.narr ? (
-          <li key={it.key} className={styles.narr}>
-            <span className={styles.narrTag}>사회자</span> {it.text}
+      {items.map((it, i) => {
+        if (it.narr) {
+          return (
+            <li key={it.key} className={styles.narr}>
+              <span className={styles.narrTag}>사회자</span> {it.text}
+            </li>
+          );
+        }
+        const prev = items[i - 1];
+        const mine = !!it.id && it.id === view.viewerId;
+        // 바로 앞 줄과 같은 사람(사망자 대화끼리 / 공개 대화끼리)이면 이어 붙인다
+        const cont = !!prev && !prev.narr && prev.who === it.who && !!prev.dead === !!it.dead;
+        const cls = [styles.msg, mine ? styles.msgMine : "", it.dead ? styles.deadLine : "", cont ? styles.msgCont : ""].join(" ");
+        return (
+          <li key={it.key} className={cls} data-dead={it.dead || undefined} data-mine={mine || undefined}>
+            {!mine && (
+              <span className={styles.msgAvatar} aria-hidden="true">
+                {!cont && <Avatar photo={photoOf(it.id)} name={it.who ?? ""} size={28} />}
+              </span>
+            )}
+            <span className={styles.msgBody}>
+              {!mine && !cont ? (
+                <span className={styles.msgName}>
+                  {isAI(it.id) && <AiBadge />}
+                  <strong>{it.who}</strong>
+                </span>
+              ) : (
+                <span className="sr-only">{it.who}</span>
+              )}
+              <span className="sr-only">: </span>
+              <span className={styles.bubble}>{it.text}</span>
+            </span>
           </li>
-        ) : (
-          <li key={it.key} className={it.dead ? styles.deadLine : undefined} data-dead={it.dead || undefined}>
-            <strong>{it.who}</strong>: {it.text}
-          </li>
-        ),
-      )}
+        );
+      })}
     </ul>
   );
 }

@@ -738,7 +738,7 @@ describe("GAME_PLAY_01 panels", () => {
     expect(screen.queryByRole("list", { name: "사망자 채널" })).not.toBeInTheDocument();
     act(() => room.emit("deadChat", { seatId: "ai2", nickname: "이끼", text: "억울해", day: 1 }));
     const feed = screen.getByRole("list", { name: "대화" });
-    const line = await waitFor(() => within(feed).getAllByRole("listitem").find((li) => li.textContent === "이끼: 억울해")!);
+    const line = await waitFor(() => within(feed).getAllByRole("listitem").find((li) => li.textContent?.endsWith("이끼: 억울해"))!);
     expect(line).toHaveAttribute("data-dead", "true");
     // 공개 대화 다음 자리에 들어간다
     const texts = within(feed).getAllByRole("listitem").map((li) => li.textContent ?? "");
@@ -837,6 +837,25 @@ describe("narration", () => {
       makeView({ phase: "night", mode: "basic", players, lastVoteResult: { executed: "ai2", nominee: "ai2", tally: { ai2: 3 } } }),
     );
     expect(out).toEqual(["투표 결과: 이끼 3표", "이끼님이 처형되었습니다. 이끼님은 시민이었습니다", "밤이 찾아왔습니다"]);
+  });
+
+  it("chat lines are bubbles: mine on the right, a run by the same speaker shows the name once (v2.82)", async () => {
+    const messages = [
+      { day: 2, playerId: "ai1", text: "첫 마디" },
+      { day: 2, playerId: "ai1", text: "둘째 마디" },
+      { day: 2, playerId: "h1", text: "내 말" },
+    ];
+    await enter({ state: { ...play, phase: "discussion", day: 2 }, view: makeView({ phase: "discussion", day: 2, messages }) });
+    const feed = await screen.findByRole("list", { name: "대화" });
+    const items = within(feed).getAllByRole("listitem");
+    const [first, second, mine] = items.slice(-3);
+    expect(first).toHaveTextContent("안개: 첫 마디");
+    expect(second).toHaveTextContent("안개: 둘째 마디");
+    // 이어지는 말은 이름·AI 배지를 다시 보이지 않는다 (화면에는 숨긴 이름만)
+    expect(within(first!).getByText("AI")).toBeInTheDocument();
+    expect(within(second!).queryByText("AI")).not.toBeInTheDocument();
+    expect(mine).toHaveAttribute("data-mine", "true");
+    expect(first).not.toHaveAttribute("data-mine");
   });
 
   it("the feed shows 사회자 lines between public messages", async () => {
