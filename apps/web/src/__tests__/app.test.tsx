@@ -280,7 +280,7 @@ describe("room list", () => {
     const input = screen.getByLabelText("비밀번호");
     await user.type(input, "9999");
     await user.click(enter);
-    expect(await screen.findByText("비밀번호가 맞지 않아요")).toBeInTheDocument();
+    expect(await screen.findByText("비밀번호가 맞지 않아요.")).toBeInTheDocument();
     expect(loc()).toBe("/rooms");
     await user.clear(input);
     await user.type(input, "1234{Enter}");
@@ -360,7 +360,7 @@ describe("room create", () => {
     await user.click(within(box).getByRole("button", { name: "의사 줄이기" }));
     expect(compText()).toBe("마피아 3 · 의사 0 · 경찰 1 · 시민 4");
     expect(within(box).getByRole("button", { name: "의사 줄이기" })).toBeDisabled();
-    expect(within(box).getByText("시작할 때 모인 사람이 인원보다 적으면 시민이 줄어요.")).toBeInTheDocument();
+    expect(within(box).getByText("설정한 정원보다 적은 인원으로 시작하면 시민 배역 수가 줄어들어요.")).toBeInTheDocument();
     await user.click(within(box).getByRole("button", { name: "기본값으로" }));
     expect(compText()).toBe("마피아 2 · 의사 1 · 경찰 1 · 시민 4");
     // 인원을 바꾸면 그 인원의 기본값

@@ -118,7 +118,7 @@ function MysteryEditForm({ capacities, error, onSave, onCancel }: { capacities: 
   const nameLen = [...name.trim()].length;
   const nameError = nameLen < 1 || nameLen > NAME_MAX ? `방 이름은 1~${NAME_MAX}자로 입력해 주세요.` : null;
   const keepPw = state.visibility === "private" && password === "";
-  const pwError = visibility === "private" && !keepPw && !/^\d{4}$/.test(password) ? "비밀번호는 숫자 4자리예요." : null;
+  const pwError = visibility === "private" && !keepPw && !/^\d{4}$/.test(password) ? "비밀번호는 숫자 4자리로 입력해 주세요." : null;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

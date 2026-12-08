@@ -103,7 +103,7 @@ function RoleMix({ mode, capacity, roles, onChange }: { mode: GameMode; capacity
           <span className={styles.mixCount}>{citizen}</span>
         </span>
       </div>
-      <p className={ui.hint}>시작할 때 모인 사람이 인원보다 적으면 시민이 줄어요.</p>
+      <p className={ui.hint}>설정한 정원보다 적은 인원으로 시작하면 시민 배역 수가 줄어들어요.</p>
     </div>
   );
 }
@@ -139,7 +139,7 @@ export function MafiaRoomForm({ initial, capacities, keepPassword = false, submi
   const nameLen = [...name.trim()].length;
   const nameError = nameLen < 1 || nameLen > NAME_MAX ? `방 이름은 1~${NAME_MAX}자로 입력해 주세요.` : null;
   const pwBlankOk = keepPassword && password === "";
-  const pwError = visibility === "private" && !pwBlankOk && !/^\d{4}$/.test(password) ? "비밀번호는 숫자 4자리예요." : null;
+  const pwError = visibility === "private" && !pwBlankOk && !/^\d{4}$/.test(password) ? "비밀번호는 숫자 4자리로 입력해 주세요." : null;
 
   const onTabKey = (e: KeyboardEvent) => {
     const i = TABS.findIndex((t) => t.id === tab);

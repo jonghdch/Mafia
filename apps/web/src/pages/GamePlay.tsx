@@ -409,7 +409,7 @@ function ActionPanel({ view, picks, update, track, mafiaLines, nameOf }: PanelPr
     if (view.nominee === me?.id) {
       return <SpeakForm placeholder="최후의 발언을 남겨 주세요" onSend={(t) => { actions.speak(t); track("speak"); }} />;
     }
-    return <p className={styles.note}>{nameOf(view.nominee)}님의 최후의 발언 중이에요</p>;
+    return <p className={styles.note}>{nameOf(view.nominee)}님의 최후 변론 시간이에요</p>;
   }
 
   if (view.phase === "final_vote") {

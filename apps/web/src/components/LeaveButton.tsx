@@ -28,7 +28,7 @@ export function LeaveButton({ icon = false }: { icon?: boolean } = {}) {
       )}
       <Dialog open={open} onClose={() => setOpen(false)} title="게임에서 나갈까요?">
         <p className={styles.text}>
-          {isHost ? "방장이 나가면 방이 닫히고 모두 게임에서 나가게 돼요." : "나가도 자리는 유지되고, 차례는 시간 초과로 처리됩니다."}
+          {isHost ? "방장이 나가면 방이 닫히고 모든 참가자가 퇴장 처리돼요." : "게임을 나가도 자리는 유지되며, 내 차례는 시간 초과로 넘어가요."}
         </p>
         <div className={styles.footer}>
           <button type="button" className={ui.button} onClick={() => setOpen(false)}>취소</button>

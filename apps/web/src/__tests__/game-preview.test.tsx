@@ -63,7 +63,7 @@ describe("game screen preview (dev only)", () => {
       expect(await screen.findByLabelText("남은 시간")).toHaveTextContent(`남은 시간 ${text}`);
     }
     await user.selectOptions(phase, "last_words");
-    expect(await screen.findByText("솔님의 최후의 발언 중이에요")).toBeInTheDocument();
+    expect(await screen.findByText("솔님의 최후 변론 시간이에요")).toBeInTheDocument();
     await user.selectOptions(phase, "final_vote");
     expect(await screen.findByRole("group", { name: "찬반 투표" })).toBeInTheDocument();
     await user.selectOptions(phase, "discussion");

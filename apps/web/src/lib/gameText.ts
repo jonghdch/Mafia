@@ -38,7 +38,7 @@ export const NET_ERROR_TEXT: Record<NetErrorCode, string> = {
   room_not_found: "없는 방이에요. 코드를 다시 확인하거나 다른 방을 찾아 주세요.",
   room_full: "정원이 찼어요. 자리가 나는 다른 방을 찾아 주세요.",
   game_started: "이미 게임이 시작됐어요. 끝난 뒤에 다시 들어오거나 다른 방을 찾아 주세요.",
-  wrong_password: "비밀번호가 맞지 않아요",
+  wrong_password: "비밀번호가 맞지 않아요.",
   kicked: "방장이 이 방에서 내보냈어요. 이 방에는 다시 들어올 수 없어요.",
   invalid_profile: "프로필 정보를 확인해 주세요. 같은 프로필로 이미 접속 중일 수도 있어요.",
   spectators_full: "관전 자리가 가득 찼어요. 잠시 뒤에 다시 시도하거나 다른 방을 찾아 주세요.",

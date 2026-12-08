@@ -222,7 +222,7 @@ describe("MM_PLAY_01 progress lines in the chat (사용자 2026-10-20)", () => {
     expect(screen.queryByText(/이동했어요/)).toBeNull();
     room.emit("mview", mview({ phase: "investigate", round: 1, moved: ["ai1", "h1"] }, { move: "garden" }));
     const chat = await screen.findByRole("region", { name: "대화" });
-    const line = within(chat).getByText("정원으로 이동했어요. 같은 장소에 있는 사람과만 이야기할 수 있습니다.");
+    const line = within(chat).getByText("정원으로 이동했어요. 같은 장소에 있는 사람과만 이야기할 수 있어요.");
     expect(line.closest("li")).toHaveTextContent("사회자");
     room.emit("mview", mview({ phase: "investigate", round: 1, moved: ["ai1", "h1", "ai2"], messages: [{ round: 1, playerId: "ai3", text: "꽃이 밟혔네요.", locationId: "garden" }] }, { move: "garden", here: ["ai3"] }));
     await within(chat).findByText("꽃이 밟혔네요.");
@@ -234,7 +234,7 @@ describe("MM_PLAY_01 progress lines in the chat (사용자 2026-10-20)", () => {
 
   it("toPlace particle and the move line", () => {
     expect(["서재", "응접실", "정원", "창고"].map(toPlace)).toEqual(["서재로", "응접실로", "정원으로", "창고로"]);
-    expect(mysteryNarrate(null, mview({ phase: "investigate", round: 1 }, { move: "parlor" }))).toEqual(["응접실로 이동했어요. 같은 장소에 있는 사람과만 이야기할 수 있습니다."]);
+    expect(mysteryNarrate(null, mview({ phase: "investigate", round: 1 }, { move: "parlor" }))).toEqual(["응접실로 이동했어요. 같은 장소에 있는 사람과만 이야기할 수 있어요."]);
     expect(mysteryNarrate(null, mview({ phase: "investigate", round: 1 }))).toEqual([]);
   });
 });

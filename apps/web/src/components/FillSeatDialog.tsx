@@ -88,7 +88,7 @@ export function FillSeatDialog({
               }}
             >
               <span className={styles.label}>AI 넣기</span>
-              <span className={styles.sub}>빈자리에 AI 플레이어를 넣어요</span>
+              <span className={styles.sub}>빈자리에 AI 플레이어를 추가해요</span>
             </button>
           </li>
         </ul>
@@ -97,7 +97,7 @@ export function FillSeatDialog({
           <label className={ui.label} htmlFor="invite-code">
             초대할 사람의 코드
           </label>
-          <p className={ui.hint}>상대 프로필 카드의 [ ] 안에 있는 영문·숫자 14자예요. 로그인해서 사이트를 켜 둔 사람만 받을 수 있어요.</p>
+          <p className={ui.hint}>상대 프로필 카드의 [ ] 안에 표시된 14자리 코드예요. 로그인해서 지금 사이트에 접속 중인 플레이어만 초대를 받을 수 있어요.</p>
           <div className={styles.row}>
             <input
               ref={inputRef}

@@ -186,7 +186,7 @@ describe("lobby: room edit (사용자 2026-10-21 \"방 설정 전체\", \"방장
     await user.click(await screen.findByRole("button", { name: "방 수정" }));
     await user.click(screen.getByRole("radio", { name: "비공개" }));
     await user.click(screen.getByRole("button", { name: "저장" }));
-    expect(screen.getByText("비밀번호는 숫자 4자리예요.")).toBeInTheDocument();
+    expect(screen.getByText("비밀번호는 숫자 4자리로 입력해 주세요.")).toBeInTheDocument();
     expect(room.sentOf("setRoom")).toHaveLength(0);
     await user.type(screen.getByLabelText("비밀번호"), "1234");
     await user.click(screen.getByRole("button", { name: "저장" }));

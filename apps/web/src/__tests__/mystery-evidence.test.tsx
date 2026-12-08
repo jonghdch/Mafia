@@ -213,7 +213,7 @@ describe("토론 탁자", () => {
 
   it("an empty table says how to put things on it", async () => {
     await open(mview());
-    expect(screen.getByRole("region", { name: "탁자" })).toHaveTextContent("아직 탁자에 놓인 자료가 없어요. 봉투를 열어 자료를 끌어다 놓으세요.");
+    expect(screen.getByRole("region", { name: "탁자" })).toHaveTextContent("아직 탁자에 놓인 자료가 없어요. 봉투를 열어 자료를 끌어다 놓아 보세요.");
   });
 
   it("anyone at the table can move a piece by dragging or with arrow keys; the spot goes to the server", async () => {

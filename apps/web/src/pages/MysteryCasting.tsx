@@ -45,7 +45,7 @@ export function MysteryCasting({ v, spectator }: { v: CastingView; spectator: bo
         <div className={styles.head}>
           <h2 className={styles.h2}>배역 고르기</h2>
           <p className={styles.lead}>
-            {spectator ? "참가자들이 배역을 고르는 중이에요." : "이번 사건에서 맡을 사람을 골라요. 먼저 고른 사람이 가져가요."}
+            {spectator ? "참가자들이 배역을 고르는 중이에요." : "이번 사건에서 맡을 배역을 골라 보세요. 먼저 선택한 사람에게 배정돼요."}
           </p>
         </div>
 

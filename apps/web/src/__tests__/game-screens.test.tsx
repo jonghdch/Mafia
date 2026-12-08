@@ -103,7 +103,7 @@ describe("/r/:code entry", () => {
     await user.type(await screen.findByLabelText("비밀번호"), "1111");
     await user.click(screen.getByLabelText("위 내용을 확인했습니다"));
     await user.click(screen.getByRole("button", { name: "마을로 들어가기" }));
-    expect(await screen.findByText("비밀번호가 맞지 않아요")).toBeInTheDocument();
+    expect(await screen.findByText("비밀번호가 맞지 않아요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "마을로 들어가기" })).toBeInTheDocument();
   });
 
@@ -797,14 +797,14 @@ describe("GAME_PLAY_01 panels", () => {
   it("the host's leave confirmation says the room will close", async () => {
     const { user } = await enter({ state: play, view: makeView(), me: "h1" });
     await user.click(await screen.findByRole("button", { name: "나가기" }));
-    expect(screen.getByText("방장이 나가면 방이 닫히고 모두 게임에서 나가게 돼요.")).toBeInTheDocument();
+    expect(screen.getByText("방장이 나가면 방이 닫히고 모든 참가자가 퇴장 처리돼요.")).toBeInTheDocument();
     expect(screen.queryByText(/자리는 유지/)).not.toBeInTheDocument();
   });
 
   it("leaving asks for confirmation first", async () => {
     const { user, room } = await enter({ state: play, view: makeView(), me: "h2" });
     await user.click(await screen.findByRole("button", { name: "나가기" }));
-    expect(screen.getByText("나가도 자리는 유지되고, 차례는 시간 초과로 처리됩니다.")).toBeInTheDocument();
+    expect(screen.getByText("게임을 나가도 자리는 유지되며, 내 차례는 시간 초과로 넘어가요.")).toBeInTheDocument();
     expect(room.leave).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "나가기" }));
     expect(room.leave).toHaveBeenCalled();

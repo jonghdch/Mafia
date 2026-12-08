@@ -134,7 +134,7 @@ describe("last_words", () => {
 
   it("everybody else sees whose last words these are and cannot type", async () => {
     await enter({ state: st("last_words", 60), view: lw("ai1") });
-    expect(await screen.findByText("안개님의 최후의 발언 중이에요")).toBeInTheDocument();
+    expect(await screen.findByText("안개님의 최후 변론 시간이에요")).toBeInTheDocument();
     expect(screen.queryByLabelText("발언")).not.toBeInTheDocument();
     const list = screen.getByRole("list", { name: "플레이어" });
     expect(within(list).getByText("최후의 발언 중")).toBeInTheDocument();

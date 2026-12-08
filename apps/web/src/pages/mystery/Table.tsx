@@ -68,7 +68,7 @@ export function Table({ v, canMove, className }: { v: MysteryView; canMove: bool
       <div ref={box} className={styles.tableTop} {...{ [TABLE_ATTR]: "" }}>
         {v.table.length === 0 && (
           <p className={styles.tableEmpty}>
-            {v.you ? "아직 탁자에 놓인 자료가 없어요. 봉투를 열어 자료를 끌어다 놓으세요." : "아직 탁자에 놓인 자료가 없어요."}
+            {v.you ? "아직 탁자에 놓인 자료가 없어요. 봉투를 열어 자료를 끌어다 놓아 보세요." : "아직 탁자에 놓인 자료가 없어요."}
           </p>
         )}
         <ul className={styles.tableList} aria-label="탁자에 놓인 자료">
