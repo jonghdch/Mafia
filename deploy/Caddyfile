@@ -1,0 +1,27 @@
+# /etc/caddy/Caddyfile — biwha.kr 에서 웹 화면과 게임 서버를 함께 연다 (deploy/README.md)
+# Caddy 가 Let's Encrypt 인증서를 자동으로 받는다. 80·443 포트가 열려 있어야 한다.
+biwha.kr {
+	encode gzip
+
+	# 게임 서버(Node, 2567): 방 목록·계정 API, 방 입장(matchmake), 게임 웹소켓
+	@game path /api/* /matchmake/*
+	@ws header Connection *Upgrade*
+	handle @game {
+		reverse_proxy localhost:2567
+	}
+	handle @ws {
+		reverse_proxy localhost:2567
+	}
+
+	# 웹 화면: 없는 경로(/r/코드 같은 초대 링크)는 index.html 로
+	handle {
+		root * /home/ubuntu/Mafia/apps/web/dist
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# www 로 들어오면 앞을 떼고 보낸다
+www.biwha.kr {
+	redir https://biwha.kr{uri} permanent
+}
