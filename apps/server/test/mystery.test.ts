@@ -42,6 +42,9 @@ async function makeFull(n: number, over: Record<string, unknown> = {}) {
   return { room, host, guests, all: [host, ...guests] };
 }
 
+/** 지목 답: 저택 범인(집사, 사용자 2026-12-08 고정)의 동기·수단·수법을 맞힌 답 */
+const ANSWER = { motive: '은식기 횡령이 들킬까 봐', means: '수면제', method: '약 봉지에 수면제를 빻아 넣었다' };
+
 /** 사람 자리 하나를 매 단계 간단히 움직인다: 준비 · 서재로 이동 · (방장이면) 마지막 토론에서 결론 · 첫 후보 지목 */
 async function drive(c: TestClient, { host = false } = {}) {
   let key = '';
@@ -60,7 +63,7 @@ async function drive(c: TestClient, { host = false } = {}) {
           const pool = v.players.map((p) => p.id).filter((id) => id !== me.id);
           // 범인 쪽이 아니면 동기·수단·수법을 적는다 (사용자 2026-11-17)
           const writes = !v.you!.culprit && !v.you!.accomplice;
-          c.send('accuse', { targetId: pool[0], ...(writes ? { answer: { motive: '해고', means: '가위', method: '밀쳤다' } } : {}) });
+          c.send('accuse', { targetId: pool[0], ...(writes ? { answer: ANSWER } : {}) });
         }
       }
     }
@@ -88,7 +91,7 @@ describe('setRoom on a mystery room', () => {
 });
 
 describe('scenario files', () => {
-  it('loads the test mansion and lists only public card info', () => {
+  it('loads the mansion and lists only public card info', () => {
     expect(getScenario('test-mansion')?.title).toBe('저택 살인사건');
     const card = scenarioCards().find((c) => c.id === 'test-mansion')!;
     expect(card).toEqual({
@@ -97,8 +100,25 @@ describe('scenario files', () => {
       theme: { id: 'mansion', label: '저택' },
       summary: expect.any(String),
       players: { min: 5, max: 5 },
-      test: true,
+      test: false,
     });
+    // 테스트용 표시를 뺐다 (사용자 2026-12-08 "테스트용 표시 빼")
+    expect(card.summary).not.toMatch(/테스트/);
+  });
+
+  // 작가 기획서대로 다시 쓴 저택 (사용자 2026-12-08): 범인은 집사 고정, 단서 21장은 장소마다 숨은 자리 하나
+  it('the mansion has one fixed culprit (the butler) and 21 clues, one spot each', () => {
+    const story = getScenario('test-mansion')!;
+    expect(story.culprits.map((c) => c.roleId)).toEqual(['butler']);
+    expect(story.roles.filter((r) => r.side === 'candidate').map((r) => r.id)).toEqual(['butler']);
+    expect(story.roles.map((r) => r.name)).toEqual(['정원사', '집사', '손자', '요리사', '주치의']);
+    expect(story.clues).toHaveLength(21);
+    for (const c of story.clues) {
+      expect(c.locations).toHaveLength(1);
+      expect(c.cases).toBeUndefined();
+    }
+    const perPlace = Object.fromEntries(story.map.locations.map((l) => [l.id, story.clues.filter((c) => c.locations[0] === l.id).length]));
+    expect(perPlace).toEqual({ study: 5, parlor: 3, bedroom: 4, kitchen: 3, cellar: 3, garden: 3 });
   });
 });
 
@@ -154,7 +174,7 @@ describe('mystery room', () => {
     for (const c of all) {
       const y = last(c)!.you!;
       if (y.culprit || y.accomplice) expect(y.answer).toBeNull();
-      else expect(y.answer).toMatchObject({ motive: '해고', means: '가위', method: '밀쳤다', marks: expect.any(Object) });
+      else expect(y.answer).toEqual({ ...ANSWER, marks: { motive: true, means: true, method: true } });
     }
     for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);

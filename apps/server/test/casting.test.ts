@@ -5,7 +5,7 @@ import { getScenario } from '../src/mystery/scenarios.js';
 import { bootServer, FAST, join, profile, setTimers, sleep, waitFor, type TestClient } from './helpers.js';
 
 // 머더 미스터리 배역 고르기 (design.md "배정" 2026-11-24 "배역은 스스로 정하도록")
-// test-mansion: 배역 5개(정원사·집사·조카·요리사·주치의) 모두 필요, 인원은 늘 5명
+// test-mansion: 배역 5개(정원사·집사·손자·요리사·주치의) 모두 필요, 인원은 늘 5명. 범인은 집사 고정 (사용자 2026-12-08)
 // (사용자 2026-11-26 "무조건 5명이서 할 수 있게")
 
 let ts: ColyseusTestServer;
@@ -46,7 +46,7 @@ describe('mystery casting', () => {
     await waitFor(() => all.every((c) => lastCast(c)), 5000, 'casting views');
     expect(room.state.phase).toBe('casting');
     const first = lastCast(host)!;
-    expect(first.roles.map((r) => r.name)).toEqual(['정원사', '집사', '조카', '요리사', '주치의']);
+    expect(first.roles.map((r) => r.name)).toEqual(['정원사', '집사', '손자', '요리사', '주치의']);
     // 고르는 동안 범인도, 남의 비밀도 없다. 엔진 판은 아직 만들지 않았다
     const story = getScenario('test-mansion')!;
     const text = JSON.stringify(first);
@@ -64,7 +64,7 @@ describe('mystery casting', () => {
     host.send('pickRole', { roleId: 'butler' });
     await waitFor(() => lastCast(guests[0]!)?.roles.find((r) => r.id === 'gardener')?.takenBy === null, 5000, 'freed');
     guests[0]!.send('pickRole', { roleId: 'gardener' });
-    guests[1]!.send('pickRole', { roleId: 'niece' });
+    guests[1]!.send('pickRole', { roleId: 'grandson' });
     await waitFor(() => lastCast(host)?.players.filter((p) => p.roleId).length === 3, 5000, 'three picks');
     expect(lastView(host)).toBeUndefined();
     guests[2]!.send('pickRole', { roleId: 'cook' });
@@ -76,7 +76,7 @@ describe('mystery casting', () => {
     expect(lastView(host)!.you!.roleId).toBe('butler');
     expect(lastView(guests[0]!)!.you!.roleId).toBe('gardener');
     expect(lastView(guests[2]!)!.you!.roleId).toBe('cook');
-    expect(['gardener', 'butler', 'niece']).toContain((room as any).session.snapshot.setup.culprit);
+    expect((room as any).session.snapshot.setup.culprit).toBe('butler');
     for (const c of all) expect(c.errors().filter((e) => e !== 'role_taken')).toEqual([]);
   }, 20_000);
 
@@ -85,8 +85,8 @@ describe('mystery casting', () => {
     const { host, guests } = await makeFull(5);
     host.send('start');
     await waitFor(() => lastCast(host), 5000, 'casting');
-    host.send('pickRole', { roleId: 'niece' });
-    await waitFor(() => myRole(host) === 'niece', 5000, 'picked');
+    host.send('pickRole', { roleId: 'grandson' });
+    await waitFor(() => myRole(host) === 'grandson', 5000, 'picked');
     host.send('pickRole', { roleId: null });
     await waitFor(() => myRole(host) === null, 5000, 'unpicked');
     guests[0]!.send('ready');
@@ -109,7 +109,7 @@ describe('mystery casting', () => {
     await waitFor(() => all.every((c) => lastView(c)?.phase === 'reading'), 5000, 'reading');
     expect(lastView(host)!.you!.roleId).toBe('doctor');
     // 5명: 배역 5개가 모두 나간다
-    expect(lastView(host)!.players.map((p) => p.role.id).sort()).toEqual(['butler', 'cook', 'doctor', 'gardener', 'niece']);
+    expect(lastView(host)!.players.map((p) => p.role.id).sort()).toEqual(['butler', 'cook', 'doctor', 'gardener', 'grandson']);
     // 끝난 뒤의 pickRole 은 받지 않는다
     guests[0]!.send('pickRole', { roleId: 'gardener' });
     await waitFor(() => guests[0]!.errors().includes('wrong_phase'), 5000, 'wrong_phase');
@@ -126,7 +126,7 @@ describe('mystery casting', () => {
     host.send('pickRole', { roleId: 'cook' });
     await waitFor(() => lastView(host)?.phase === 'reading', 5000, 'reading');
     expect(lastView(host)!.you!.roleId).toBe('cook');
-    expect(lastView(host)!.players.map((p) => p.role.id).sort()).toEqual(['butler', 'cook', 'doctor', 'gardener', 'niece']);
+    expect(lastView(host)!.players.map((p) => p.role.id).sort()).toEqual(['butler', 'cook', 'doctor', 'gardener', 'grandson']);
     expect(host.errors()).toEqual([]);
   }, 20_000);
 
