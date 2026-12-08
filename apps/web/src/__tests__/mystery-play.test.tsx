@@ -1068,9 +1068,10 @@ describe("머더 미스터리 방 (머피아 없앰)", () => {
   });
 
   // 머더 미스터리도 AI 를 넣을 수 있다 (사용자 2026-10-23 "머더 미스터리에 ai 넣을 수 있게 해봐")
-  it("the host can add AI to a mystery room's empty seats", async () => {
+  // 사람만 하는 정식 이야기에서는 서버가 aiAllowed=false 를 준다 (사용자 2026-12-08). 테스트 이야기만 AI 를 연다
+  it("the host can add AI to a mystery room's empty seats when the server allows it (test story)", async () => {
     seedProfile();
-    const room = new FakeRoom({ kind: "mystery", story: "저택 살인사건", minPlayers: 5, maxPlayers: 5, capacity: 5, seats: [seat("h1", "민지")] });
+    const room = new FakeRoom({ kind: "mystery", story: "저택 살인사건", minPlayers: 5, maxPlayers: 5, capacity: 5, aiAllowed: true, seats: [seat("h1", "민지")] });
     const session = new RoomSession();
     await session.adopt(room);
     room.emit("you", { seatId: "h1" });

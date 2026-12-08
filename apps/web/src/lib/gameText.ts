@@ -79,6 +79,7 @@ const GAME_ERROR_TEXT: Record<string, string> = {
   paused: "나간 사람이 돌아올 때까지 게임이 멈춰 있어요.",
   not_all_back: "원래 멤버가 모두 들어와야 이어 할 수 있어요.",
   resume_locked: "이어 하는 방은 자리와 설정을 바꿀 수 없어요.",
+  humans_only: "머더 미스터리는 사람끼리만 해요. 코드로 사람을 초대해 주세요.",
   save_failed: "저장하지 못했어요. 잠시 뒤에 다시 해 주세요.",
   dead_actor: "쓰러진 사람은 할 수 없어요.",
   wrong_role: "당신의 직업으로는 할 수 없어요.",

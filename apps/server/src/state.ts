@@ -85,6 +85,8 @@ export const MafiaState = schema(
     resumeId: t.number(),
     /** 머더 미스터리 대화 방식: 'voice' 음성 | 'voiceChat' 음성 채팅 | 'text' 일반 채팅 (사용자 2026-11-24). 마피아 방은 'text' */
     talkMode: t.string(),
+    /** 이 방에 AI 자리를 넣을 수 있나. 마피아는 늘, 머더 미스터리는 테스트 이야기에서만 (사용자 2026-12-08 "ai 플레이어로 안 넣기로 했잖아") */
+    aiAllowed: t.boolean(),
   },
   'MafiaState',
 );

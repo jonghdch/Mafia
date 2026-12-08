@@ -119,3 +119,19 @@ describe("saving a paused game", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("방 만들기 > 스토리 > 이어하기");
   });
 });
+
+// 머더 미스터리는 사람만: 빈자리 창에 [AI 넣기] 가 없다 (사용자 2026-12-08)
+describe("humans-only mystery lobby", () => {
+  it("the fill-seat dialog offers only [코드 추가] when the room does not allow AI", async () => {
+    seedProfile();
+    const room = new FakeRoom({ kind: "mystery", mode: "mystery", story: "저택 살인사건", hostId: "h1", capacity: 5, minPlayers: 5, aiAllowed: false, seats: [seat("h1", "민지")] });
+    const session = new RoomSession();
+    await session.adopt(room);
+    room.emit("you", { seatId: "h1" });
+    renderApp("/r/ABCD", session);
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByRole("button", { name: "빈자리 채우기" }))[0]!);
+    expect(screen.getByRole("button", { name: /코드 추가/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /AI 넣기/ })).not.toBeInTheDocument();
+  });
+});

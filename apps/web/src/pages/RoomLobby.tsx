@@ -300,6 +300,7 @@ export function RoomLobby() {
           open={filling}
           onClose={() => setFilling(false)}
           onAddAi={() => setAi(aiCount + 1)}
+          allowAi={state.aiAllowed}
           onInvite={actions.invite}
           invitesSent={state.invitesSent}
           lastError={state.lastError}

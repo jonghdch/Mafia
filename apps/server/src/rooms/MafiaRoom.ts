@@ -91,6 +91,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const st = this.initState(name, visibility, capacity);
     lobby.setRoles(st, roles);
     st.kind = 'mafia';
+    st.aiAllowed = true;
     st.mode = mode;
     st.theme = theme;
     st.nightSec = nightSec as number;
@@ -126,6 +127,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.minPlayers = min;
     st.maxPlayers = scenario.players.max;
     st.talkMode = talkMode;
+    st.aiAllowed = mysteryAiAllowed(scenario);
     this.setState(st);
     this.syncMeta();
     this.registerMessages();
@@ -162,6 +164,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     st.minPlayers = saved.seats.length;
     st.maxPlayers = saved.seats.length;
     st.talkMode = talkMode;
+    st.aiAllowed = mysteryAiAllowed(scenario);
     st.resumeId = saved.id;
     for (const s of saved.seats) {
       st.seats.push(new SeatSchema({ id: s.id, nickname: s.nickname, photo: s.photo, isAI: s.isAI, connected: s.isAI, personaName: s.personaName, personaPhoto: s.personaPhoto, aiName: s.aiName, aiPhoto: s.aiPhoto }));
@@ -373,7 +376,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     // 대기실 채팅은 관전자도 친다 (사용자 2026-10-21 "관전자도 대기실에서 채팅 칠 수 있게 해줘")
     this.onMessage('chat', (client, msg) => this.onChat(client, msg));
     this.onMember('setAiSeats', (client, msg) =>
-      this.reply(client, this.inLobbyAsHost(client, () => lobby.setAiSeats(this.state, this.ai, this.m.humans.size, msg), true)));
+      this.reply(client, this.inLobbyAsHost(client, () => (this.state.aiAllowed ? lobby.setAiSeats(this.state, this.ai, this.m.humans.size, msg) : { ok: false, code: 'humans_only' }), true)));
     this.onMember('removeAi', (client, msg) =>
       this.reply(client, this.inLobbyAsHost(client, () => lobby.removeAi(this.state, this.ai, msg), true)));
     this.onMember('aiPersona', (client, msg) =>
@@ -809,4 +812,12 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 function accountOf(options: unknown): string | null {
   const token = (options as { token?: unknown } | null)?.token;
   return typeof token === 'string' && token.length <= 200 ? (accountForToken(token)?.code ?? null) : null;
+}
+
+/**
+ * 머더 미스터리는 사람만 한다 (사용자 2026-10-20 "사람만", 2026-12-08 "ai 플레이어로 안 넣기로 했잖아").
+ * 테스트 이야기(test: true)와, 혼자 시험해 보려고 서버를 MYSTERY_AI=1 로 띄운 경우만 AI 자리를 연다
+ */
+function mysteryAiAllowed(scenario: Scenario): boolean {
+  return scenario.test === true || process.env.MYSTERY_AI === '1';
 }

@@ -143,6 +143,8 @@ export interface RoomState {
   lastError: { code: string; n: number } | null;
   /** 머더 미스터리 대화 방식: 음성 / 음성 채팅 / 일반 채팅 (사용자 2026-11-24) */
   talkMode: TalkMode;
+  /** 이 방에 AI 자리를 넣을 수 있나 (머더 미스터리는 사람만, 사용자 2026-12-08) */
+  aiAllowed: boolean;
   /** 음성 방식: 서버가 정한 지금 연결할 상대 자리 id (조사 중엔 같은 장소 사람만) */
   voicePeers: string[];
 }
@@ -196,6 +198,7 @@ const EMPTY: RoomState = {
   invitesSent: 0,
   lastError: null,
   talkMode: "text",
+  aiAllowed: true,
   voicePeers: [],
 };
 
@@ -546,6 +549,8 @@ export class RoomSession {
       paused: !!s.paused,
       resumeId: Number(s.resumeId ?? 0),
       talkMode: toTalkMode(s.talkMode),
+      // 예전 서버는 값을 안 준다: 마피아면 허용
+      aiAllowed: s.aiAllowed ?? s.kind !== "mystery",
       // 대기실로 돌아오면 지난 판의 개인 정보를 비운다
       ...(inLobby ? { view: null, mystery: null, casting: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),
     });

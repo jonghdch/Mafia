@@ -16,6 +16,7 @@ export function FillSeatDialog({
   open,
   onClose,
   onAddAi,
+  allowAi = true,
   onInvite,
   invitesSent,
   lastError,
@@ -23,6 +24,8 @@ export function FillSeatDialog({
   open: boolean;
   onClose(): void;
   onAddAi(): void;
+  /** false 면 [AI 넣기] 를 숨긴다 (머더 미스터리는 사람만) */
+  allowAi?: boolean;
   onInvite(code: string): void;
   /** 서버가 초대를 보냈다고 알려 온 횟수 */
   invitesSent: number;
@@ -77,20 +80,22 @@ export function FillSeatDialog({
               <span className={styles.sub}>프로필 카드의 코드로 사람을 초대해요</span>
             </button>
           </li>
-          <li>
-            <button
-              type="button"
-              className={styles.card}
-              data-tone="ai"
-              onClick={() => {
-                onAddAi();
-                onClose();
-              }}
-            >
-              <span className={styles.label}>AI 넣기</span>
-              <span className={styles.sub}>빈자리에 AI 플레이어를 추가해요</span>
-            </button>
-          </li>
+          {allowAi && (
+            <li>
+              <button
+                type="button"
+                className={styles.card}
+                data-tone="ai"
+                onClick={() => {
+                  onAddAi();
+                  onClose();
+                }}
+              >
+                <span className={styles.label}>AI 넣기</span>
+                <span className={styles.sub}>빈자리에 AI 플레이어를 추가해요</span>
+              </button>
+            </li>
+          )}
         </ul>
       ) : (
         <form className={styles.form} onSubmit={submit}>

@@ -122,6 +122,23 @@ describe('scenario files', () => {
   });
 });
 
+// 머더 미스터리는 사람만 (사용자 2026-12-08 "ai 플레이어로 안 넣기로 했잖아"). 서버 테스트는 MYSTERY_AI=1 로 AI 를 쓰므로 여기서만 끈다
+describe('mystery rooms are humans-only on a real server', () => {
+  it('refuses AI seats and tells the web to hide [AI 넣기]', async () => {
+    const before = process.env.MYSTERY_AI;
+    delete process.env.MYSTERY_AI;
+    try {
+      const { room, host } = await makeRoom();
+      expect(room.state.aiAllowed).toBe(false);
+      host.send('setAiSeats', 2);
+      await waitFor(() => host.errors().includes('humans_only'), 5000, 'refused');
+      expect(room.state.seats.length).toBe(1);
+    } finally {
+      process.env.MYSTERY_AI = before;
+    }
+  });
+});
+
 describe('mystery room', () => {
   it('refuses an unknown story or a capacity outside the story range', async () => {
     await expect(ts.createRoom('mafia', { ...base, scenarioId: 'nope' })).rejects.toThrow();

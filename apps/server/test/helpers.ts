@@ -7,6 +7,9 @@ import { createServer } from '../src/server.js';
 import { createMemoryReplayStore, type ReplayStore } from '../src/replay/ReplayStore.js';
 import { createStubBot } from '../src/ai/stubBot.js';
 
+// 서버 테스트는 사람 한 둘 + AI 로 머더 미스터리를 돌린다. 실제 서버는 이 값이 없어 사람만 (사용자 2026-12-08)
+process.env.MYSTERY_AI ??= '1';
+
 export const FAST = {
   roleRevealMs: 3_000,
   // 참가자 소개(직업 확인·대본 읽기 뒤)는 짧게. 소개 자체를 보는 테스트는 따로 늘린다
