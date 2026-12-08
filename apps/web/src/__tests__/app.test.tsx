@@ -7,6 +7,7 @@ import { FakeRoom, seat } from "../test/fakeRoom";
 import { ROOMS } from "../test/fixtures";
 import { idNumber } from "../lib/profile";
 import { renderApp, seedProfile } from "../test/utils";
+import { parseLegal } from "../pages/LegalPage";
 
 vi.mock("../lib/net", async (orig) => ({
   ...(await orig<typeof import("../lib/net")>()),
@@ -511,5 +512,20 @@ describe("legal pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "개인정보처리방침" })).toBeInTheDocument();
     const tables = screen.getAllByRole("table");
     expect(tables.some((t) => t.textContent?.includes("OpenAI"))).toBe(true);
+  });
+
+  // 표 감싸개는 키보드로 스크롤할 수 있고 앞 제목을 이름으로 쓴다 (리뷰 2026-12-08)
+  it("table wrappers are focusable regions named after the section", () => {
+    renderApp("/privacy");
+    const region = screen.getByRole("region", { name: "4. 개인정보의 국외 이전" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toHaveTextContent("방장이 입력한 AI 플레이어 소개·성격");
+  });
+
+  it("parser skips only a real separator line and names a table without a heading 표", () => {
+    const withSep = parseLegal("| a | b |\n|:--|---:|\n| 1 | 2 |\n");
+    expect(withSep.blocks).toEqual([{ kind: "table", head: ["a", "b"], rows: [["1", "2"]], label: "표" }]);
+    const noSep = parseLegal("## 표 제목\n| a | b |\n| 1 | 2 |\n| 3 | 4 |\n");
+    expect(noSep.blocks[1]).toEqual({ kind: "table", head: ["a", "b"], rows: [["1", "2"], ["3", "4"]], label: "표 제목" });
   });
 });

@@ -13,7 +13,10 @@ type Block =
   | { kind: "h2"; text: string }
   | { kind: "p"; text: string }
   | { kind: "ol" | "ul"; items: string[] }
-  | { kind: "table"; head: string[]; rows: string[][] };
+  | { kind: "table"; head: string[]; rows: string[][]; label: string };
+
+/** 표 머리 아래 구분 줄 |---|:--:| */
+const SEPARATOR = /^\|?\s*:?-+/;
 
 const cells = (line: string) =>
   line
@@ -27,19 +30,22 @@ export function parseLegal(md: string): { title: string; blocks: Block[] } {
   const lines = md.split("\n");
   let title = "";
   const blocks: Block[] = [];
+  let heading = "";
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     if (!line.trim()) continue;
     if (line.startsWith("# ")) {
       title = line.slice(2).trim();
     } else if (line.startsWith("## ")) {
-      blocks.push({ kind: "h2", text: line.slice(3).trim() });
+      heading = line.slice(3).trim();
+      blocks.push({ kind: "h2", text: heading });
     } else if (line.startsWith("|")) {
       const head = cells(line);
       const rows: string[][] = [];
-      i++; // 구분 줄 |---|
+      // 구분 줄이 정말 구분 줄일 때만 건너뛴다. 없으면 다음 줄도 표의 한 줄
+      if (i + 1 < lines.length && SEPARATOR.test(lines[i + 1]!.trim())) i++;
       while (i + 1 < lines.length && lines[i + 1]!.startsWith("|")) rows.push(cells(lines[++i]!));
-      blocks.push({ kind: "table", head, rows });
+      blocks.push({ kind: "table", head, rows, label: heading || "표" });
     } else if (/^\d+\. /.test(line) || line.startsWith("- ")) {
       const ordered = /^\d+\. /.test(line);
       const items = [line.replace(/^(\d+\.|-) /, "")];
@@ -66,7 +72,8 @@ function render(b: Block, i: number): ReactNode {
       return <ul key={i} className={styles.ul}>{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>;
     case "table":
       return (
-        <div key={i} className={styles.tableWrap}>
+        // 좁은 화면에서 가로로 넘치면 키보드로도 스크롤할 수 있게
+        <div key={i} className={styles.tableWrap} tabIndex={0} role="region" aria-label={b.label}>
           <table className={styles.table}>
             <thead>
               <tr>{b.head.map((h, j) => <th key={j} scope="col">{h}</th>)}</tr>
