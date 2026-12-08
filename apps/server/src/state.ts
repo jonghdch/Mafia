@@ -79,6 +79,8 @@ export const MafiaState = schema(
     /** server clock when `deadline` was set (and refreshed on join/reconnect); clients derive their offset from it */
     serverNow: t.number(),
     gameResult: t.string(),
+    /** 머더 미스터리: 사람이 나가 판이 멈춰 있다 (사용자 2026-12-08). 돌아오면 남은 시간부터 이어 간다 */
+    paused: t.boolean(),
     /** 머더 미스터리 대화 방식: 'voice' 음성 | 'voiceChat' 음성 채팅 | 'text' 일반 채팅 (사용자 2026-11-24). 마피아 방은 'text' */
     talkMode: t.string(),
   },

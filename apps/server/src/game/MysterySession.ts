@@ -46,7 +46,11 @@ export interface MysteryHooks {
   /** 그 자리 사람에게만 오류 코드를 보낸다 (예: 판정 실패) */
   notify(seatId: string, code: string): void;
   progress(p: { phase: string; day: number; deadline: number; serverNow: number; result: string }): void;
+  /** 판이 멈췄거나 다시 움직인다 (사람이 나가 기다리는 중) */
+  paused?(on: boolean): void;
 }
+
+type Progress = Parameters<MysteryHooks['progress']>[0];
 
 /**
  * 머더 미스터리 한 판. 엔진 상태와 시간·봇을 맡는다. 방은 검증한 요청만 넘긴다.
@@ -68,6 +72,12 @@ export class MysterySession {
   private disposed = false;
   /** 참가자 소개 중이면 대본 읽기가 끝난 뒤의 상태를 들고 기다린다 (엔진은 아직 넘기지 않는다) */
   private lineup: MysteryState | null = null;
+  // 단계 시계. 멈추면 남은 시간을 들고 있다가 다시 걸어 준다 (사용자 2026-12-08 "머더 미스터리는 한 명이 나가면 게임 진행이 멈춰야함")
+  private paused = false;
+  private deadlineAt = 0;
+  private onDeadline: (() => void) | null = null;
+  private pausedLeft = 0;
+  private lastProgress: Progress | null = null;
 
   constructor(
     config: MysteryConfig,
@@ -130,6 +140,7 @@ export class MysterySession {
   }
 
   act(seatId: string, a: ClientMysteryAction): Outcome {
+    if (this.paused && a.type !== 'speak') return { ok: false, code: 'paused' };
     if (this.casting || a.type === 'pickRole') return this.cast(seatId, a);
     if (a.type !== 'speak') return this.dispatch(seatId, a);
     const now = Date.now();
@@ -222,15 +233,14 @@ export class MysterySession {
     for (const t of this.botTimers) clearTimeout(t);
     this.botTimers.clear();
     const ms = this.timers.lineupMs;
-    const now = Date.now();
-    this.phaseTimer = setTimeout(() => {
+    this.setDeadline(ms, () => {
       const held = this.lineup;
       this.lineup = null;
       if (!held || this.disposed) return;
       this.state = held;
       this.afterChange();
-    }, ms);
-    this.hooks.progress({ phase: LINEUP_PHASE, day: this.state.round, deadline: now + ms, serverNow: now, result: '' });
+    });
+    this.report({ phase: LINEUP_PHASE, day: this.state.round, deadline: this.deadlineAt, serverNow: Date.now(), result: '' });
     this.hooks.publish();
   }
 
@@ -254,14 +264,11 @@ export class MysterySession {
   }
 
   private enterCasting(): void {
-    clearTimeout(this.phaseTimer);
-    const ms = this.timers.castingMs;
-    const now = Date.now();
-    this.phaseTimer = setTimeout(() => {
+    this.setDeadline(this.timers.castingMs, () => {
       // 시간이 다 되면 안 고른 사람은 남은 배역에 무작위로
       if (this.casting && !this.disposed) this.finishCasting(fillCasting(this.casting));
-    }, ms);
-    this.hooks.progress({ phase: CASTING_PHASE, day: 0, deadline: now + ms, serverNow: now, result: '' });
+    });
+    this.report({ phase: CASTING_PHASE, day: 0, deadline: this.deadlineAt, serverNow: Date.now(), result: '' });
     this.hooks.publish();
     this.scheduleCastingBots();
   }
@@ -310,14 +317,66 @@ export class MysterySession {
     const s = this.state;
     const sec = s.phase === 'ended' ? 0 : MYSTERY_SECONDS[s.phase];
     const ms = sec * this.timers.secondMs;
-    const now = Date.now();
     if (ms > 0) {
       const key = this.stepKey;
-      this.phaseTimer = setTimeout(() => {
+      this.setDeadline(ms, () => {
         if (this.stepKey === key) this.apply({ type: 'timeout' });
-      }, ms);
+      });
+    } else {
+      this.onDeadline = null;
+      this.deadlineAt = 0;
     }
-    this.hooks.progress({ phase: s.phase, day: s.round, deadline: ms > 0 ? now + ms : 0, serverNow: now, result: s.result ? 'done' : '' });
+    this.report({ phase: s.phase, day: s.round, deadline: ms > 0 ? this.deadlineAt : 0, serverNow: Date.now(), result: s.result ? 'done' : '' });
+  }
+
+  /** 단계 마감을 건다. 멈춰 있으면 시계를 걸지 않고 남은 시간만 들고 있는다 */
+  private setDeadline(ms: number, fn: () => void): void {
+    clearTimeout(this.phaseTimer);
+    this.onDeadline = fn;
+    if (this.paused) {
+      this.pausedLeft = ms;
+      this.deadlineAt = 0;
+      return;
+    }
+    this.deadlineAt = Date.now() + ms;
+    this.phaseTimer = setTimeout(() => {
+      this.onDeadline = null;
+      fn();
+    }, ms);
+  }
+
+  /** 진행 칸을 알린다. 멈춘 동안에는 마감을 비워 화면의 시계가 서게 한다 */
+  private report(p: Progress): void {
+    this.lastProgress = p;
+    this.hooks.progress(this.paused ? { ...p, deadline: 0 } : p);
+  }
+
+  /**
+   * 사람이 나가면 판을 멈추고, 모두 돌아오면 남은 시간부터 이어 간다 (사용자 2026-12-08).
+   * 멈춘 동안 시계·봇이 서고, 말하기 말고는 아무 행동도 받지 않는다
+   */
+  setPaused(on: boolean): void {
+    if (this.disposed || this.ended || on === this.paused) return;
+    if (on) {
+      clearTimeout(this.phaseTimer);
+      for (const t of this.botTimers) clearTimeout(t);
+      this.botTimers.clear();
+      this.pausedLeft = this.onDeadline ? Math.max(0, this.deadlineAt - Date.now()) : 0;
+      this.paused = true;
+    } else {
+      this.paused = false;
+      const fn = this.onDeadline;
+      if (fn) this.setDeadline(this.pausedLeft, fn);
+      if (this.casting) this.scheduleCastingBots();
+      else if (!this.lineup) this.scheduleBots();
+    }
+    this.hooks.paused?.(on);
+    if (this.lastProgress) this.report({ ...this.lastProgress, deadline: this.onDeadline ? this.deadlineAt : 0, serverNow: Date.now() });
+    this.hooks.publish();
+  }
+
+  get isPaused(): boolean {
+    return this.paused;
   }
 
   private scheduleBots(): void {
@@ -337,6 +396,7 @@ export class MysterySession {
   /** 한 단계에서 여러 번 묻는다 (예: 이동한 뒤에야 숨길 단서가 보인다). 할 일이 없으면 멈춘다 */
   private runBot(bot: MysteryBot, seatId: string, key: string): void {
     for (let i = 0; i < 3; i++) {
+      if (this.paused) return;
       let d: ReturnType<MysteryBot['decide']>;
       try {
         d = bot.decide(getMysteryView(this.state, seatId));

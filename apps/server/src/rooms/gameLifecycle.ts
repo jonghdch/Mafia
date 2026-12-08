@@ -74,7 +74,7 @@ export function createMysterySession(st: MafiaState, scenario: Scenario, hooks: 
         players: st.seats.map((s) => ({ id: s.id, name: s.nickname, isAI: s.isAI })),
         seed: randomInt(0, 2 ** 32),
       },
-      { ...hooks, progress: (p) => applyProgress(st, p) },
+      { ...hooks, progress: (p) => applyProgress(st, p), paused: (on) => { st.paused = on; } },
       timers,
       bots,
       searchJudge(),
@@ -93,6 +93,7 @@ export function resetToLobby(st: MafiaState) {
   st.day = 0;
   st.deadline = 0;
   st.gameResult = '';
+  st.paused = false;
   // 페르소나는 판마다 다시 고른다
   for (const seat of st.seats) {
     seat.personaName = '';

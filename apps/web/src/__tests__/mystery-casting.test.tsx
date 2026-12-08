@@ -73,6 +73,21 @@ describe("MM_ROLE_01 rule sheet before casting (v2.81)", () => {
   });
 });
 
+describe("mystery pause when someone leaves (사용자 2026-12-08)", () => {
+  it("shows who left and that the game is paused, on any mystery screen", async () => {
+    const { room } = await open(cast());
+    act(() =>
+      room.setState({
+        paused: true,
+        seats: [seat("h1", "민지"), seat("h2", "수아", { connected: false }), seat("ai1", "안개", { isAI: true }), seat("ai2", "이끼", { isAI: true }), seat("ai3", "바람", { isAI: true })],
+      }),
+    );
+    expect(await screen.findByText(/수아 님이 나갔어요. 돌아올 때까지 게임을 멈춰요./)).toBeInTheDocument();
+    act(() => room.setState({ paused: false }));
+    expect(screen.queryByText(/게임을 멈춰요/)).not.toBeInTheDocument();
+  });
+});
+
 describe("MM_ROLE_01 casting: players pick their own role", () => {
   it("lists every role with its public profile; taken and closed roles cannot be pressed", async () => {
     await open(cast());

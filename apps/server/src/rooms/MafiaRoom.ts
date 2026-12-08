@@ -184,6 +184,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.m.reconnecting.add(seatId);
     if (!specId) members.setConnected(this.state, seatId, false);
     if (!specId) this.syncVoice();
+    if (!specId) this.syncPause();
     // lobby: a shorter window; when it runs out onLeave removes the seat as for any leave
     const wait = this.allowReconnection(client, this.session ? timers.reconnectSeconds : timers.lobbyReconnectSeconds);
     this.m.reconnectWaits.set(seatId, wait);
@@ -209,6 +210,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     members.setConnected(this.state, seatId, true);
     this.state.serverNow = Date.now();
     this.fixHost();
+    this.syncPause();
     client.send('you', { seatId });
     this.syncVoice(seatId);
     if (this.session) {
@@ -240,6 +242,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     this.m.clientBySeat.delete(seatId);
     if (this.session) {
       members.setConnected(this.state, seatId, false); // seat stays; its turns follow the timeouts
+      this.syncPause();
     } else {
       members.removeSeat(this.state, seatId);
       this.m.humans.delete(seatId);
@@ -540,6 +543,12 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       c.leave(4004, 'host_left');
     }
     void this.disconnect();
+  }
+
+  /** 머더 미스터리는 사람 자리 하나라도 연결이 끊겨 있으면 판을 멈춘다 (사용자 2026-12-08 "한 명이 나가면 게임 진행이 멈춰야함") */
+  private syncPause() {
+    if (!(this.session instanceof MysterySession)) return;
+    this.session.setPaused(this.state.seats.some((s) => !s.isAI && !s.connected));
   }
 
   /** 이 자리 말고 접속 중이거나 재접속을 기다리는 사람이 있는지 */

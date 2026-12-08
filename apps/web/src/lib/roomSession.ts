@@ -119,6 +119,8 @@ export interface RoomState {
   /** 서버 시계 - 이 브라우저 시계(ms). 서버가 준 마감을 내 시계로 바꿀 때 더한다. */
   clockOffset: number;
   gameResult: string;
+  /** 머더 미스터리: 사람이 나가 판이 멈춰 있다 (사용자 2026-12-08) */
+  paused: boolean;
   mySeatId: string | null;
   /** 내가 관전자인가. 자리가 없고 공개 view 만 받는다 */
   spectator: boolean;
@@ -177,6 +179,7 @@ const EMPTY: RoomState = {
   deadline: 0,
   clockOffset: 0,
   gameResult: "",
+  paused: false,
   mySeatId: null,
   spectator: false,
   view: null,
@@ -534,6 +537,7 @@ export class RoomSession {
       deadline: s.deadline ?? 0,
       clockOffset,
       gameResult: s.gameResult ?? "",
+      paused: !!s.paused,
       talkMode: toTalkMode(s.talkMode),
       // 대기실로 돌아오면 지난 판의 개인 정보를 비운다
       ...(inLobby ? { view: null, mystery: null, casting: null, mafiaChat: [], deadChat: [], narration: [], replayId: null } : {}),

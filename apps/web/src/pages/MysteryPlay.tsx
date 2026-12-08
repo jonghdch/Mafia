@@ -44,7 +44,26 @@ export function phaseTitle(phase: MysteryPhase, round: number): string {
 }
 
 /** MM_PLAY_01 머더 미스터리 게임. 서버가 내게 준 보기(mview)만 그린다 */
+/**
+ * 사람이 나가면 판이 멈춘다 (사용자 2026-12-08 "머더 미스터리는 한 명이 나가면 게임 진행이 멈춰야함").
+ * 어느 화면에 있든 맨 위에 누구를 기다리는지 띄운다
+ */
 export function MysteryPlay() {
+  const { state } = useRoom();
+  const away = state.seats.filter((s) => !s.isAI && !s.connected).map((s) => s.personaName || s.nickname);
+  return (
+    <>
+      {state.paused && (
+        <p role="status" className={styles.paused}>
+          {away.length > 0 ? `${away.join(", ")} 님이 나갔어요. 돌아올 때까지 게임을 멈춰요.` : "게임을 멈췄어요."} 남은 시간은 그대로예요.
+        </p>
+      )}
+      <MysteryPlayBody />
+    </>
+  );
+}
+
+function MysteryPlayBody() {
   const { state } = useRoom();
   const raw = state.mystery;
   const remaining = useCountdown(state.deadline, state.clockOffset);

@@ -247,6 +247,35 @@ describe('mystery room', () => {
     for (const c of all) expect(c.errors()).toEqual([]);
   }, 20_000);
 
+  // 한 명이 나가면 판이 멈추고, 돌아오면 남은 시간부터 이어 간다 (사용자 2026-12-08 "머더 미스터리는 한 명이 나가면 게임 진행이 멈춰야함")
+  it('a player dropping pauses the game; the clock and actions stop until they come back', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const { room, host, guests, all } = await makeFull(5);
+    host.send('start');
+    await waitFor(() => all.every((c) => last(c)?.phase === 'reading'), 5000, 'reading');
+    const before = room.state.deadline - Date.now();
+    const g = guests[0]!;
+    g.room.reconnection.maxRetries = 0;
+    g.room.connection.close(4010);
+    await waitFor(() => room.state.paused === true, 5000, 'paused');
+    expect(room.state.deadline).toBe(0);
+    host.send('ready');
+    await waitFor(() => host.errors().includes('paused'), 5000, 'ready refused');
+    // 말하기는 멈춤으로 막지 않는다 (대본 읽기에서는 원래 말을 못 해 wrong_phase)
+    host.send('speak', { text: '기다려요' });
+    await sleep(300);
+    expect(host.errors().filter((e) => e === 'paused')).toHaveLength(1);
+    expect(room.state.phase).toBe('reading');
+
+    const again: any = await ts.sdk.reconnect(g.room.reconnectionToken);
+    for (const t of ['you', 'mview', 'mcast', 'error']) again.onMessage(t, () => {});
+    await waitFor(() => room.state.paused === false, 5000, 'resumed');
+    const after = room.state.deadline - Date.now();
+    expect(after).toBeGreaterThan(0);
+    expect(after).toBeLessThanOrEqual(before);
+    expect(after).toBeGreaterThan(before - 5_000);
+  }, 20_000);
+
   it('mafia-only messages are refused in a mystery game', async () => {
     const { host, guests } = await makeFull(5);
     host.send('start');
