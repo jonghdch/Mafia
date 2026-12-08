@@ -5,6 +5,15 @@ import { sampleScenario } from './fixtures/sampleScenario.js';
 const clone = (): Scenario => JSON.parse(JSON.stringify(sampleScenario));
 const players = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 
+/** 집사 사건 하나만 남긴 예시 이야기: 정원사는 일반 배역, 단서는 모두 공통 */
+function onlyButler(): Scenario {
+  const s = clone();
+  s.culprits = s.culprits.filter((c) => c.roleId === 'butler');
+  s.roles.find((r) => r.id === 'gardener')!.side = 'innocent';
+  for (const c of s.clues) delete c.cases;
+  return s;
+}
+
 describe('validateScenario', () => {
   it('accepts the sample', () => {
     expect(validateScenario(sampleScenario)).toEqual([]);
@@ -57,13 +66,27 @@ describe('validateScenario', () => {
     expect(validateScenario(s)).toContain(`culprits.${s.culprits[0]!.roleId}.weapon: 비어 있어요`);
   });
 
-  it('needs 2~3 culprit cases and at least two clues pointing to each culprit', () => {
+  it('needs 1~3 culprit cases and at least two clues pointing to each culprit', () => {
     const s = clone();
     s.clues = s.clues.filter((c) => c.id !== 'cup');
     expect(validateScenario(s)).toContain('culprits.butler: 범인을 가리키는 단서가 2개 이상 필요해요 (지금 1개)');
-    const one = clone();
-    one.culprits = one.culprits.slice(0, 1);
-    expect(validateScenario(one)).toContain('culprits: 범인 후보는 2~3명');
+    const none = clone();
+    none.culprits = [];
+    expect(validateScenario(none)).toContain('culprits: 범인 후보는 1~3명');
+    const four = clone();
+    four.culprits = [...four.culprits, ...four.culprits];
+    expect(validateScenario(four)).toContain('culprits: 범인 후보는 1~3명');
+  });
+
+  // 범인 한 명 고정 (사용자 2026-12-08 "범인은 집사가 맞아"): 사건이 하나면 판마다 그 범인
+  it('accepts a single fixed culprit and always picks it', () => {
+    const one = onlyButler();
+    expect(validateScenario(one)).toEqual([]);
+    for (let seed = 0; seed < 20; seed++) {
+      const g = setupMystery(one, players(5), seed);
+      expect(g.culprit).toBe('butler');
+      expect(Object.keys(g.placements).sort()).toEqual(one.clues.map((c) => c.id).sort());
+    }
   });
 
   it('player range must fit the roles: required roles ≤ min, all roles ≥ max', () => {

@@ -134,7 +134,8 @@ export function validateScenario(s: Scenario): string[] {
     }
   }
 
-  if (s.culprits.length < 2 || s.culprits.length > 3) errs.push('culprits: 범인 후보는 2~3명');
+  // 범인 한 명 고정도 된다 (사용자 2026-12-08 "범인은 집사가 맞아")
+  if (s.culprits.length < 1 || s.culprits.length > 3) errs.push('culprits: 범인 후보는 1~3명');
   for (const c of s.culprits) {
     const role = s.roles.find((r) => r.id === c.roleId);
     if (!role) errs.push(`culprits.${c.roleId}: 없는 배역`);
