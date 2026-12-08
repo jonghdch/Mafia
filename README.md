@@ -38,7 +38,7 @@ pnpm 워크스페이스 기반 모노레포 구조로 설계되어 있습니다.
 
 ### 요구 사항
 
-- **Node.js**: v18 이상 권장
+- **Node.js**: v22.13 이상 (서버가 내장 `node:sqlite` 를 쓴다)
 - **패키지 매니저**: pnpm (`corepack enable pnpm` 또는 v10 이상)
 
 ### 설치
