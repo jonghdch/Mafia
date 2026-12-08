@@ -180,7 +180,12 @@ export class ResumeOpenError extends Error {
 export async function listSaved(profileId: string, signal?: AbortSignal): Promise<SavedGameSummary[]> {
   let res: Response;
   try {
-    res = await fetch(`${apiBase()}/api/saved?profile=${encodeURIComponent(profileId)}`, { signal });
+    // 로그인했으면 토큰도: 다른 기기에서 저장한 판도 계정으로 찾는다 (사용자 2026-12-08)
+    const token = loadAuth()?.token;
+    res = await fetch(`${apiBase()}/api/saved?profile=${encodeURIComponent(profileId)}`, {
+      signal,
+      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+    });
   } catch (e) {
     if ((e as { name?: string } | null)?.name === "AbortError") throw e;
     throw new NetError("network");

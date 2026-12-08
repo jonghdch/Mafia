@@ -90,6 +90,20 @@ export interface SavedSeat {
   aiPhoto: string;
   /** 사람 자리면 그 사람 프로필. 같은 프로필로 들어와야 이 자리에 앉는다 */
   profileId: string | null;
+  /** 로그인한 사람이면 계정 코드. 다른 기기·브라우저에서도 같은 계정이면 이 자리에 앉는다 (사용자 2026-12-08 "로그인 해도 되게 해야지") */
+  accountCode?: string | null;
+}
+
+/** 저장한 판의 주인 확인: 프로필이 같거나 로그인한 같은 계정 */
+export interface SaveOwner {
+  profileId: string;
+  accountCode?: string | null;
+}
+
+export function ownsSeat(seat: SavedSeat, who: SaveOwner): boolean {
+  if (seat.isAI) return false;
+  if (seat.profileId && seat.profileId === who.profileId) return true;
+  return !!who.accountCode && !!seat.accountCode && seat.accountCode === who.accountCode;
 }
 export interface NewSavedGame {
   savedAt: number;
@@ -113,8 +127,8 @@ export interface ReplayStore {
   save(rec: NewReplay): number;
   /** 멈춘 판 저장·목록·불러오기·지우기. 목록과 불러오기는 그 판의 사람 참가자만 */
   saveGame(rec: NewSavedGame): number;
-  listSaved(profileId: string): SavedGameSummary[];
-  getSaved(id: number, profileId: string): SavedGame | null;
+  listSaved(who: SaveOwner): SavedGameSummary[];
+  getSaved(id: number, who: SaveOwner): SavedGame | null;
   deleteSaved(id: number): void;
   list(profileId: string, opts: ListOptions): ReplaySummary[];
   /** 없는 사건과 참여하지 않은 사건은 구분하지 않고 null */

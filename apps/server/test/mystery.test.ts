@@ -3,6 +3,8 @@ import type { ColyseusTestServer } from '@colyseus/testing/TestServer';
 import type { MysteryView } from '@mafia/engine';
 import { getScenario, scenarioCards } from '../src/mystery/scenarios.js';
 import { getReplayStore } from '../src/replay/ReplayStore.js';
+import { createHash } from 'node:crypto';
+import { createMemoryAccountStore, setAccountStore } from '../src/auth/AccountStore.js';
 import { bootServer, FAST, join, joinError, profile, setTimers, sleep, waitFor, type TestClient } from './helpers.js';
 
 let ts: ColyseusTestServer;
@@ -359,11 +361,11 @@ describe('saving a paused mystery and resuming it', () => {
     await waitFor(() => left.length === 1, 5000, 'room closed');
     expect(host.of('closed')).toEqual([{ reason: 'saved' }]);
 
-    const list = getReplayStore().listSaved(hp.profileId);
+    const list = getReplayStore().listSaved({ profileId: hp.profileId });
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ story: '저택 살인사건', phase: 'reading' });
-    expect(getReplayStore().listSaved(gp.profileId)).toHaveLength(1);
-    expect(getReplayStore().listSaved('p-stranger')).toHaveLength(0);
+    expect(getReplayStore().listSaved({ profileId: gp.profileId })).toHaveLength(1);
+    expect(getReplayStore().listSaved({ profileId: 'p-stranger' })).toHaveLength(0);
 
     // 이어하기: 새 방, 원래 자리 그대로. 참가자가 아니면 못 들어온다
     const saveId = list[0]!.id;
@@ -381,7 +383,7 @@ describe('saving a paused mystery and resuming it', () => {
     await waitFor(() => last(host2)?.phase === 'reading', 5000, 'resumed at reading');
     expect(last(guest2)?.phase).toBe('reading');
     expect(room2.state.deadline).toBeGreaterThan(Date.now());
-    expect(getReplayStore().listSaved(hp.profileId)).toHaveLength(0);
+    expect(getReplayStore().listSaved({ profileId: hp.profileId })).toHaveLength(0);
   }, 20_000);
 
   // 같은 판을 두 방에서 따로 열지 못한다 / 이어 한 방은 원래 멤버만 (리뷰 2026-12-08)
@@ -397,8 +399,8 @@ describe('saving a paused mystery and resuming it', () => {
     host.send('start');
     await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
     await host.room.leave(); // 방장이 나가 방이 닫히며 자동 저장
-    await waitFor(() => getReplayStore().listSaved(hp.profileId).length === 1 || undefined, 5000, 'saved');
-    const saveId = getReplayStore().listSaved(hp.profileId)[0]!.id;
+    await waitFor(() => getReplayStore().listSaved({ profileId: hp.profileId }).length === 1 || undefined, 5000, 'saved');
+    const saveId = getReplayStore().listSaved({ profileId: hp.profileId })[0]!.id;
 
     const room2: any = await ts.createRoom('mafia', { ...base, resumeId: saveId, ...hp });
     const host2 = await join(ts, room2.roomId, hp);
@@ -408,6 +410,42 @@ describe('saving a paused mystery and resuming it', () => {
     const listed = (await ts.http.get('/api/rooms')).data as any[];
     expect(listed.some((r) => r.code === room2.state.code)).toBe(false);
     expect(host2.errors()).toEqual([]);
+  }, 20_000);
+
+  // 로그인한 사람은 다른 기기·브라우저(다른 프로필 id)에서도 계정으로 자기 판을 찾아 원래 자리에 앉는다 (사용자 2026-12-08 "로그인 해도 되게 해야지")
+  it('a signed-in member finds and resumes the game from another browser by account', async () => {
+    setTimers({ ...FAST, secondMs: 1_000 });
+    const accounts = createMemoryAccountStore();
+    setAccountStore(accounts);
+    const id = accounts.create({ loginId: 'saver', email: 'saver@x.io', passwordHash: 'x', createdAt: 0 })!;
+    const token = 'tok-saver';
+    accounts.addSession(createHash('sha256').update(token).digest('hex'), id, Date.now() + 60_000);
+
+    const room: any = await ts.createRoom('mafia', base);
+    const hp = { ...base, ...profile('방장'), token };
+    const host = await join(ts, room.roomId, hp);
+    host.send('setAiSeats', 4);
+    await waitFor(() => room.state.seats.length === 5);
+    host.send('start');
+    await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
+    const hostSeat = host.seatId();
+    await host.room.leave(); // 닫히며 자동 저장
+    await waitFor(() => getReplayStore().listSaved({ profileId: hp.profileId }).length === 1 || undefined, 5000, 'saved');
+
+    // 다른 브라우저: 프로필 id 가 다르다
+    const other = { ...base, ...profile('방장'), token };
+    const list = (await ts.http.get(`/api/saved?profile=${encodeURIComponent(other.profileId)}`, { headers: { authorization: `Bearer ${token}` } })).data as any[];
+    expect(list).toHaveLength(1);
+    expect((await ts.http.get(`/api/saved?profile=${encodeURIComponent(other.profileId)}`)).data).toEqual([]);
+    const room2: any = await ts.createRoom('mafia', { ...base, resumeId: list[0].id, ...other });
+    const me = await join(ts, room2.roomId, other);
+    await waitFor(() => me.of('you').length === 1, 5000, 'seated');
+    expect(me.of('you')[0]).toEqual({ seatId: hostSeat });
+    // 토큰 없이 다른 프로필로는 못 들어온다
+    expect(await joinError(ts, room2.roomId, { ...base, ...profile('방장') })).toBe('not_member');
+    me.send('start');
+    await waitFor(() => last(me)?.phase === 'reading', 5000, 'resumed');
+    setAccountStore(undefined);
   }, 20_000);
 
   it('an unfinished game is saved automatically when the room closes', async () => {
@@ -420,7 +458,7 @@ describe('saving a paused mystery and resuming it', () => {
     host.send('start');
     await waitFor(() => last(host)?.phase === 'reading', 5000, 'reading');
     await host.room.leave();
-    await waitFor(() => getReplayStore().listSaved(hp.profileId).length === 1 || undefined, 5000, 'saved on close');
+    await waitFor(() => getReplayStore().listSaved({ profileId: hp.profileId }).length === 1 || undefined, 5000, 'saved on close');
   }, 20_000);
 });
 

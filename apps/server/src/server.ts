@@ -8,7 +8,7 @@ import type { RoomListing } from './protocol.js';
 import { scenarioCards } from './mystery/scenarios.js';
 import { getReplayStore, setReplayStore, type ReplayStore } from './replay/ReplayStore.js';
 import { setAccountStore, type AccountStore } from './auth/AccountStore.js';
-import { registerAuthRoutes } from './auth/routes.js';
+import { accountForToken, registerAuthRoutes } from './auth/routes.js';
 
 async function listings() {
   const rooms = await matchMaker.query({ name: ROOM_NAME });
@@ -120,8 +120,12 @@ export function registerRoutes(app: express.Application, store: () => ReplayStor
       res.status(400).json({ error: 'bad_request' });
       return;
     }
+    // 로그인했으면 다른 기기에서 저장한 판도 계정으로 찾는다 (사용자 2026-12-08 "로그인 해도 되게 해야지")
+    const h = req.headers.authorization;
+    const token = typeof h === 'string' && h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    const account = token && token.length <= 200 ? accountForToken(token) : null;
     try {
-      res.json(store().listSaved(profile));
+      res.json(store().listSaved({ profileId: profile, accountCode: account?.code ?? null }));
     } catch (e) {
       console.error('saved: list failed', e);
       res.status(500).json({ error: 'server_error' });

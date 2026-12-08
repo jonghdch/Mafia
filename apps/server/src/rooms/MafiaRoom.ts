@@ -8,7 +8,7 @@ import { getScenario } from '../mystery/scenarios.js';
 import { DEFAULT_THEME, limits, timers } from '../config.js';
 import { GameSession, type Outcome } from '../game/GameSession.js';
 import { hashPassword, isValidPassword, parsePersona, parseProfile } from '../profile.js';
-import { getReplayStore, type SavedGame, type SavedSeat } from '../replay/ReplayStore.js';
+import { getReplayStore, ownsSeat, type SaveOwner, type SavedGame, type SavedSeat } from '../replay/ReplayStore.js';
 import {
   GAME_MESSAGES,
   MYSTERY_MESSAGES,
@@ -58,7 +58,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
   /** 저장해 둔 판을 불러온 방: 원래 멤버가 모여 방장이 [재개]를 누를 때까지 들고 있다 (사용자 2026-12-08) */
   private resume: SavedGame | null = null;
   /** 저장한 판에서 시작한 방: 이어 한 판이 끝나 대기실로 돌아와도 원래 멤버만 들어온다 */
-  private savedMembers: Set<string> | null = null;
+  private savedMembers: SavedSeat[] | null = null;
   private openSaveId = 0;
   /** [저장하고 나가기]로 이미 저장했다 (닫힐 때 두 번 저장하지 않게) */
   private savedOnClose = false;
@@ -140,7 +140,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const id = typeof o.resumeId === 'number' && Number.isInteger(o.resumeId) && o.resumeId > 0 ? o.resumeId : 0;
     let saved: SavedGame | null = null;
     try {
-      saved = profile && id ? getReplayStore().getSaved(id, profile.profileId) : null;
+      saved = profile && id ? getReplayStore().getSaved(id, { profileId: profile.profileId, accountCode: accountOf(o) }) : null;
     } catch (e) {
       console.error('resume: load failed', e);
     }
@@ -152,7 +152,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     if (open) throw new ServerError(INVALID_OPTIONS, `resume_open:${open}`);
     this.scenario = scenario;
     this.resume = saved;
-    this.savedMembers = new Set(saved.seats.flatMap((s) => (s.profileId ? [s.profileId] : [])));
+    this.savedMembers = saved.seats.filter((s) => !s.isAI);
     const st = this.initState(name, 'private', saved.seats.length);
     st.kind = 'mystery';
     st.mode = 'mystery';
@@ -181,17 +181,25 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     const profile = parseProfile(options);
     if (!profile) throw authError('invalid_profile');
     if ((options as { spectate?: unknown } | null)?.spectate === true) throw authError('not_member');
-    const seat = this.resume!.seats.find((s) => s.profileId === profile.profileId);
+    const who: SaveOwner = { profileId: profile.profileId, accountCode: accountOf(options) };
+    const seat = this.resumeSeat(who);
     if (!seat) throw authError('not_member');
     if (this.m.humans.has(seat.id)) throw authError('invalid_profile');
     return { ...profile, spectate: false };
+  }
+
+  /** 불러온 판에서 이 사람의 자리: 프로필이 같거나 로그인한 같은 계정. 아직 아무도 앉지 않은 자리를 먼저 */
+  private resumeSeat(who: SaveOwner): SavedSeat | undefined {
+    const mine = this.resume!.seats.filter((s) => ownsSeat(s, who));
+    return mine.find((s) => !this.m.humans.has(s.id)) ?? mine[0];
   }
 
   /** 저장한 판에서 시작한 방의 대기실: 비밀번호가 없으므로 원래 멤버만 (관전 포함). 아니면 null = 보통 입장 검사 */
   private authAfterResume(options: unknown): null {
     if (!this.savedMembers) return null;
     const profile = parseProfile(options);
-    if (profile && !this.savedMembers.has(profile.profileId)) throw authError('not_member');
+    const who: SaveOwner | null = profile ? { profileId: profile.profileId, accountCode: accountOf(options) } : null;
+    if (who && !this.savedMembers.some((s) => ownsSeat(s, who))) throw authError('not_member');
     return null;
   }
 
@@ -249,7 +257,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
 
   /** 불러온 방: 원래 자리에 앉힌다. 먼저 들어온 사람이 방장 */
   private joinResume(client: Client, profile: Auth) {
-    const seat = this.resume!.seats.find((s) => s.profileId === profile.profileId);
+    const seat = this.resumeSeat({ profileId: profile.profileId, accountCode: profile.accountCode ?? null });
     const st = seat ? this.state.seats.find((s) => s.id === seat.id) : undefined;
     if (!seat || !st || this.m.humans.has(seat.id)) throw authError('invalid_profile');
     this.m.humans.set(seat.id, { seatId: seat.id, profileId: profile.profileId, accountCode: profile.accountCode, joinSeq: ++this.m.joinCounter });
@@ -553,6 +561,7 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
       aiName: s.aiName,
       aiPhoto: s.aiPhoto,
       profileId: s.isAI ? null : (this.m.humans.get(s.id)?.profileId ?? null),
+      accountCode: s.isAI ? null : (this.m.humans.get(s.id)?.accountCode ?? null),
     }));
     try {
       return getReplayStore().saveGame({
@@ -792,4 +801,10 @@ export class MafiaRoom extends Room<{ state: MafiaState; metadata: RoomListing }
     };
     this.setMetadata(meta).catch(() => {});
   }
+}
+
+/** 입장·생성 옵션의 로그인 토큰을 계정 코드로. 로그인하지 않았거나 세션이 끝났으면 null */
+function accountOf(options: unknown): string | null {
+  const token = (options as { token?: unknown } | null)?.token;
+  return typeof token === 'string' && token.length <= 200 ? (accountForToken(token)?.code ?? null) : null;
 }

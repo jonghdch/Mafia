@@ -16,6 +16,7 @@ import type {
   SavedGame,
   SavedGameSummary,
   SavedSeat,
+  SaveOwner,
 } from './types.js';
 
 export * from './types.js';
@@ -56,7 +57,8 @@ CREATE TABLE IF NOT EXISTS saved_games (
 );
 CREATE TABLE IF NOT EXISTS saved_members (
   save_id INTEGER,
-  profile_id TEXT
+  profile_id TEXT,
+  account_code TEXT
 );
 CREATE INDEX IF NOT EXISTS saved_members_profile ON saved_members (profile_id, save_id);
 `;
@@ -99,6 +101,10 @@ export class SqliteReplayStore implements ReplayStore {
     // visibility 이전에 만든 파일에는 열이 없다
     const cols = this.db.prepare('PRAGMA table_info(games)').all() as unknown as { name: string }[];
     if (!cols.some((c) => c.name === 'visibility')) this.db.exec('ALTER TABLE games ADD COLUMN visibility TEXT');
+    // 계정 코드 이전에 만든 파일에는 열이 없다
+    const mcols = this.db.prepare('PRAGMA table_info(saved_members)').all() as unknown as { name: string }[];
+    if (!mcols.some((c) => c.name === 'account_code')) this.db.exec('ALTER TABLE saved_members ADD COLUMN account_code TEXT');
+    this.db.exec('CREATE INDEX IF NOT EXISTS saved_members_account ON saved_members (account_code, save_id)');
   }
 
   save(rec: NewReplay): number {
@@ -125,8 +131,8 @@ export class SqliteReplayStore implements ReplayStore {
         .prepare('INSERT INTO saved_games (saved_at, scenario_id, story, talk_mode, phase, round, seats_json, game_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .run(rec.savedAt, rec.scenarioId, rec.story, rec.talkMode, rec.phase, rec.round, JSON.stringify(rec.seats), JSON.stringify(rec.game));
       const id = Number(r.lastInsertRowid);
-      const ins = this.db.prepare('INSERT INTO saved_members (save_id, profile_id) VALUES (?, ?)');
-      for (const s of rec.seats) if (s.profileId) ins.run(id, s.profileId);
+      const ins = this.db.prepare('INSERT INTO saved_members (save_id, profile_id, account_code) VALUES (?, ?, ?)');
+      for (const s of rec.seats) if (s.profileId || s.accountCode) ins.run(id, s.profileId ?? '', s.accountCode ?? null);
       this.db.exec('COMMIT');
       return id;
     } catch (e) {
@@ -135,14 +141,14 @@ export class SqliteReplayStore implements ReplayStore {
     }
   }
 
-  listSaved(profileId: string): SavedGameSummary[] {
+  listSaved(who: SaveOwner): SavedGameSummary[] {
     const rows = this.db
       .prepare(
-        `SELECT g.id, g.saved_at, g.scenario_id, g.story, g.talk_mode, g.phase, g.round, g.seats_json
+        `SELECT DISTINCT g.id, g.saved_at, g.scenario_id, g.story, g.talk_mode, g.phase, g.round, g.seats_json
          FROM saved_members m JOIN saved_games g ON g.id = m.save_id
-         WHERE m.profile_id = ? ORDER BY g.id DESC LIMIT 20`,
+         WHERE m.profile_id = ? OR (? IS NOT NULL AND m.account_code = ?) ORDER BY g.id DESC LIMIT 20`,
       )
-      .all(profileId) as unknown as SavedRow[];
+      .all(who.profileId, who.accountCode ?? null, who.accountCode ?? null) as unknown as SavedRow[];
     return rows.map((r) => ({
       id: r.id,
       savedAt: r.saved_at,
@@ -155,12 +161,13 @@ export class SqliteReplayStore implements ReplayStore {
     }));
   }
 
-  getSaved(id: number, profileId: string): SavedGame | null {
+  getSaved(id: number, who: SaveOwner): SavedGame | null {
     const r = this.db
       .prepare(
-        `SELECT g.* FROM saved_members m JOIN saved_games g ON g.id = m.save_id WHERE g.id = ? AND m.profile_id = ?`,
+        `SELECT g.* FROM saved_members m JOIN saved_games g ON g.id = m.save_id
+         WHERE g.id = ? AND (m.profile_id = ? OR (? IS NOT NULL AND m.account_code = ?))`,
       )
-      .get(id, profileId) as unknown as SavedRow | undefined;
+      .get(id, who.profileId, who.accountCode ?? null, who.accountCode ?? null) as unknown as SavedRow | undefined;
     if (!r) return null;
     return {
       id: r.id,
