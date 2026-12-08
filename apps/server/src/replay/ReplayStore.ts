@@ -144,11 +144,11 @@ export class SqliteReplayStore implements ReplayStore {
     }
   }
 
-  /** 보관 기간이 지난 저장본을 지운다. 목록·불러오기 전에 부른다 */
-  private pruneSaved(now: number): void {
+  /** 보관 기간이 지난 저장본을 지운다. 목록·불러오기 전과 주기 청소(cleanup.ts)에서 부른다 */
+  pruneSaved(now = Date.now()): number {
     const cut = now - SAVED_TTL_MS;
     this.db.prepare('DELETE FROM saved_members WHERE save_id IN (SELECT id FROM saved_games WHERE saved_at < ?)').run(cut);
-    this.db.prepare('DELETE FROM saved_games WHERE saved_at < ?').run(cut);
+    return Number(this.db.prepare('DELETE FROM saved_games WHERE saved_at < ?').run(cut).changes);
   }
 
   listSaved(who: SaveOwner, now = Date.now()): SavedGameSummary[] {

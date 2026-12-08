@@ -64,6 +64,8 @@ export interface AccountStore {
   addResetToken(tokenHash: string, accountId: number, expiresAt: number): void;
   /** 한 번만 쓸 수 있다: 찾으면 지우고 계정 번호를 돌려준다. 만료됐거나 없으면 null */
   takeResetToken(tokenHash: string, now: number): number | null;
+  /** 만료된 세션과 비밀번호 재설정 토큰을 지운다. 지운 줄 수를 돌려준다 */
+  pruneExpired(now: number): number;
 }
 
 interface AccountRow {
@@ -171,6 +173,12 @@ export class SqliteAccountStore implements AccountStore {
     if (!r) return null;
     this.db.prepare('DELETE FROM reset_tokens WHERE token_hash = ?').run(tokenHash);
     return r.expires_at > now ? r.account_id : null;
+  }
+
+  pruneExpired(now: number): number {
+    const a = this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now);
+    const b = this.db.prepare('DELETE FROM reset_tokens WHERE expires_at <= ?').run(now);
+    return Number(a.changes) + Number(b.changes);
   }
 }
 

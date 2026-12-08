@@ -131,6 +131,8 @@ export interface ReplayStore {
   listSaved(who: SaveOwner, now?: number): SavedGameSummary[];
   getSaved(id: number, who: SaveOwner, now?: number): SavedGame | null;
   deleteSaved(id: number): void;
+  /** 보관 기간(30일)이 지난 저장본을 지운다. 지운 판 수를 돌려준다 */
+  pruneSaved(now?: number): number;
   list(profileId: string, opts: ListOptions): ReplaySummary[];
   /** 없는 사건과 참여하지 않은 사건은 구분하지 않고 null */
   get(id: number, profileId: string): Replay | null;
